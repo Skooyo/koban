@@ -900,7 +900,7 @@ void main() {
       final s = await testServices();
       final id = await addPayment(s);
       await openEditor(tester, s, payment: id);
-      await tester.enterText(find.byType(TextField).first, '26');
+      await tester.enterText(find.byType(TextField).first, '2600');
       await tester.pumpAndSettle();
       await tester.ensureVisible(find.text('Split this bill'));
       await tester.tap(find.text('Split this bill'));
@@ -1143,13 +1143,11 @@ void main() {
             .onPressed !=
         null;
     expect(nextOn(), false);
-    await tester.enterText(field('Amount (RM)'), '1.234');
-    await tester.pump();
-    expect(fieldText(tester, 'Amount (RM)'), '');
     await tester.enterText(field('Amount (RM)'), '0');
     await tester.pump();
+    expect(fieldText(tester, 'Amount (RM)'), '');
     expect(nextOn(), false);
-    await tester.enterText(field('Amount (RM)'), '12.5');
+    await tester.enterText(field('Amount (RM)'), '1250');
     await tester.enterText(field('Name'), 'Taxi');
     await tester.pump();
     expect(nextOn(), true);
@@ -1175,13 +1173,13 @@ void main() {
     expect(fieldText(tester, 'Ali (RM)'), '9.40');
     expect(fieldText(tester, 'Me (RM)'), '9.40');
     expect(find.text('Amounts add up to RM 18.80'), findsOneWidget);
-    await typeInto(tester, field('Ali (RM)'), '10');
+    await typeInto(tester, field('Ali (RM)'), '1000');
     expect(find.text('RM 0.60 more than the total'), findsOneWidget);
     expect(bottomOn(tester, 'Save split'), false);
-    await typeInto(tester, field('Me (RM)'), '8');
+    await typeInto(tester, field('Me (RM)'), '800');
     expect(find.text('RM 0.80 left to share'), findsOneWidget);
     expect(bottomOn(tester, 'Save split'), false);
-    await typeInto(tester, field('Me (RM)'), '8.80');
+    await typeInto(tester, field('Me (RM)'), '880');
     expect(find.text('Amounts add up to RM 18.80'), findsOneWidget);
     expect(bottomOn(tester, 'Save split'), true);
     await tester.tap(find.text('Save split'));
@@ -1208,9 +1206,11 @@ void main() {
     await openEditor(tester, s, expenseId: id);
     await noReceiptToSummary(tester, 'Split RM 18.80 evenly', ['Ali', 'Bala']);
     await tapText(tester, 'Change amounts');
+    // A typed 0 empties the field, and an empty amount is RM 0.
     await typeInto(tester, field('Ali (RM)'), '0');
-    await typeInto(tester, field('Bala (RM)'), '9.40');
-    await typeInto(tester, field('Me (RM)'), '9.40');
+    expect(fieldText(tester, 'Ali (RM)'), '');
+    await typeInto(tester, field('Bala (RM)'), '940');
+    await typeInto(tester, field('Me (RM)'), '940');
     expect(find.text('Amounts add up to RM 18.80'), findsOneWidget);
     await tester.tap(find.text('Save split'));
     await tester.pumpAndSettle();
@@ -1235,8 +1235,8 @@ void main() {
     await openEditor(tester, s, expenseId: id);
     await noReceiptToSummary(tester, 'Split RM 18.80 evenly', ['Ali']);
     await tapText(tester, 'Change amounts');
-    await typeInto(tester, field('Ali (RM)'), '10');
-    await typeInto(tester, field('Me (RM)'), '8.80');
+    await typeInto(tester, field('Ali (RM)'), '1000');
+    await typeInto(tester, field('Me (RM)'), '880');
     await tester.tap(find.text('Split evenly'));
     await tester.pumpAndSettle();
     expect(fieldText(tester, 'Ali (RM)'), '9.40');

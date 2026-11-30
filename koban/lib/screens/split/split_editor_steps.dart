@@ -488,9 +488,7 @@ class SummaryStep extends StatelessWidget {
                         label: '$name (RM)',
                         value: amounts[id] ?? '',
                         onChanged: (v) => vm.setAmount(id, v),
-                        keyboard: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
+                        keyboard: TextInputType.number,
                         formatters: [AmountInput.formatter],
                       ),
                     ),
