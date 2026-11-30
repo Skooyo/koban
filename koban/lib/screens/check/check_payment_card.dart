@@ -215,9 +215,7 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => FocusScope.of(context).unfocus(),
               inputFormatters: [AmountInput.formatter],
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+              keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               style: tabular(
                 text.headlineLarge!.copyWith(

@@ -240,7 +240,7 @@ class SplitEditorState {
   );
 }
 
-/// A blank charge is zero. A bad charge is null.
+/// A blank charge or split amount is zero. A bad one is null.
 Decimal? _parseMoney(String text) =>
     text.trim().isEmpty ? Decimal.zero : AmountFormatter.parseInput(text);
 
@@ -1160,7 +1160,7 @@ class SplitEditorViewModel extends ChangeNotifier {
     }
     return [
       for (final l in lines)
-        (l.$1, l.$2, AmountFormatter.parseInput(typed[l.$1] ?? '')!),
+        (l.$1, l.$2, _parseMoney(typed[l.$1] ?? '')!),
     ];
   }
 
@@ -1168,14 +1168,16 @@ class SplitEditorViewModel extends ChangeNotifier {
   static List<(String, Decimal)>? summaryLines(SplitEditorState s) =>
       shareLines(s)?.map((l) => (l.$2, l.$3)).toList();
 
-  /// The total minus the typed amounts. Null when an amount is empty or not valid.
+  /// The total minus the typed amounts. An empty amount is RM 0, because the
+  /// amount field fills from the cents and has no way to type 0. Null when an
+  /// amount is not valid.
   static Decimal? amountsLeft(SplitEditorState s) {
     final typed = s.amounts;
     final total = totalOf(s);
     if (typed == null || total == null) return null;
     var sum = Decimal.zero;
     for (final text in typed.values) {
-      final v = AmountFormatter.parseInput(text);
+      final v = _parseMoney(text);
       if (v == null || v.sign < 0) return null;
       sum += v;
     }

@@ -8,15 +8,22 @@ import '../rules/amount_formatter.dart';
 abstract final class AmountInput {
   static const maxWholeDigits = 9;
 
-  /// Keeps only digits and one '.', at most [maxWholeDigits] whole digits and
-  /// 2 decimals. A bad edit, a paste too, leaves the old text. A leading '.' gets a '0'.
+  /// Digits fill from the cents, as in Touch 'n Go: typing 1, 2, 5, 0 shows
+  /// 0.01, 0.12, 1.25, 12.50, and Backspace goes back. Other characters are ignored
+  /// and the cursor stays at the end. More than [maxWholeDigits] whole digits leaves
+  /// the old text. No digits, or only zeros, give an empty text.
   static final formatter = TextInputFormatter.withFunction((old, next) {
-    final t = next.text;
-    if (!RegExp(r'^\d{0,9}(\.\d{0,2})?$').hasMatch(t)) return old;
-    if (!t.startsWith('.')) return next;
+    final digits = next.text
+        .replaceAll(RegExp(r'\D'), '')
+        .replaceFirst(RegExp(r'^0+'), '');
+    if (digits.length > maxWholeDigits + 2) return old;
+    final d = digits.padLeft(3, '0');
+    final text = digits.isEmpty
+        ? ''
+        : '${d.substring(0, d.length - 2)}.${d.substring(d.length - 2)}';
     return TextEditingValue(
-      text: '0$t',
-      selection: TextSelection.collapsed(offset: t.length + 1),
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
     );
   });
 

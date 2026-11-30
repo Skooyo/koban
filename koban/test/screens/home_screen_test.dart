@@ -232,7 +232,7 @@ void main() {
     await pumpHome(tester, s);
     await tester.tap(find.text('Add payment'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextField).first, '12.5');
+    await tester.enterText(find.byType(TextField).first, '1250');
     await tester.pump();
     await tester.tap(find.text('Save payment'));
     await tester.pumpAndSettle();

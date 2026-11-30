@@ -511,9 +511,7 @@ class _AmountFieldState extends State<_AmountField> {
                           onChanged: widget.onChanged,
                           onSubmitted: (_) => _focus.unfocus(),
                           inputFormatters: [AmountInput.formatter],
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
+                          keyboardType: TextInputType.number,
                           textInputAction: TextInputAction.done,
                           style: style,
                           cursorColor: scheme.primary,

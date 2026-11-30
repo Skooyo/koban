@@ -142,22 +142,19 @@ void main() {
     expect(saveOn(tester, 'Save payment'), false);
     final field = tester.widget<TextField>(amountField);
     expect(field.focusNode!.hasFocus, true);
-    expect(
-      field.keyboardType,
-      const TextInputType.numberWithOptions(decimal: true),
-    );
+    expect(field.keyboardType, TextInputType.number);
     expect(find.text('7'), findsNothing);
     expect(find.bySemanticsLabel(RegExp('Amount')), findsOneWidget);
-    await typeAmount(tester, '12.5');
-    expect(amountText(tester), '12.5');
+    await typeAmount(tester, '1250');
+    expect(amountText(tester), '12.50');
     expect(saveOn(tester, 'Save payment'), true);
     handle.dispose();
   });
 
-  testWidgets('typing 12.5 then Save stores 12.50', (tester) async {
+  testWidgets('typing 1250 then Save stores 12.50', (tester) async {
     final s = await testServices();
     await openSheet(tester, s);
-    await typeAmount(tester, '12.5');
+    await typeAmount(tester, '1250');
     await tester.tap(find.text('Save payment'));
     await tester.pumpAndSettle();
     expect(
@@ -166,23 +163,23 @@ void main() {
     );
   });
 
-  testWidgets('letters, a second dot and a third decimal are rejected', (
+  testWidgets('digits fill from the cents, and letters and dots are ignored', (
     tester,
   ) async {
     await openSheet(tester, await testServices());
-    await typeAmount(tester, '12.5');
-    await typeAmount(tester, '12.5x');
-    expect(amountText(tester), '12.5');
-    await typeAmount(tester, '12.5.');
-    expect(amountText(tester), '12.5');
-    await typeAmount(tester, '12.55');
-    expect(amountText(tester), '12.55');
-    await typeAmount(tester, '12.555');
-    expect(amountText(tester), '12.55');
-    await typeAmount(tester, '1234567890');
-    expect(amountText(tester), '12.55');
-    await typeAmount(tester, '.5');
-    expect(amountText(tester), '0.5');
+    await typeAmount(tester, '1');
+    expect(amountText(tester), '0.01');
+    await typeAmount(tester, '0.015');
+    expect(amountText(tester), '0.15');
+    await typeAmount(tester, '0.15x');
+    expect(amountText(tester), '0.15');
+    await typeAmount(tester, '0.15.');
+    expect(amountText(tester), '0.15');
+    await typeAmount(tester, '0.1');
+    expect(amountText(tester), '0.01');
+    // 10 whole digits is one too many.
+    await typeAmount(tester, '123456789012');
+    expect(amountText(tester), '0.01');
   });
 
   testWidgets('saving closes the sheet with Payment saved', (tester) async {
@@ -244,7 +241,7 @@ void main() {
     await tester.tap(find.text('Keep editing'));
     await tester.pumpAndSettle();
     expect(opener.closed, false);
-    expect(amountText(tester), '5');
+    expect(amountText(tester), '0.05');
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Discard'));

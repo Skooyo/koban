@@ -700,7 +700,7 @@ class _OneAmountDialogState extends State<_OneAmountDialog> {
             controller: _amount,
             autofocus: true,
             inputFormatters: [AmountInput.formatter],
-            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            keyboardType: TextInputType.number,
             decoration: const InputDecoration(
               labelText: 'Amount (RM)',
               border: OutlineInputBorder(),
