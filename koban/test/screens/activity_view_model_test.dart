@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koban/app/app_services.dart';
+import 'package:koban/data/activity_selection.dart';
 import 'package:koban/rules/periods.dart';
 import 'package:koban/rules/types.dart';
 import 'package:koban/screens/activity/activity_view_model.dart';
@@ -120,7 +121,7 @@ void main() {
       await pay(s, '4.00', DateTime(2026, 10, 13, 9));
       await pay(s, '6.00', DateTime(2026, 10, 14, 9), category: 'transport');
       final vm = await open(s);
-      vm.setShowAll(true);
+      vm.setView(ActivityView.all);
       await settle();
       final groups = vm.allMonths!;
       expect(
@@ -141,7 +142,7 @@ void main() {
       expect(vm.allMonths!.single.month, const YearMonth(2026, 10));
       // The month total ignores the filter, as in the Month view.
       expect(vm.allMonths!.single.total, Decimal.parse('10'));
-      vm.setShowAll(false);
+      vm.setView(ActivityView.month);
       await settle();
       expect(vm.allMonths, isNull);
     },
@@ -155,7 +156,7 @@ void main() {
     final vm = await open(s);
     expect(vm.filterTotals.total, Decimal.parse('5'));
     expect(vm.filterTotals.breakdown.map((b) => b.categoryId), ['food']);
-    vm.setShowAll(true);
+    vm.setView(ActivityView.all);
     await settle();
     expect(vm.filterTotals.total, Decimal.parse('15'));
     final byId = {

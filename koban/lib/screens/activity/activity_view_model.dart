@@ -480,7 +480,9 @@ class ActivityViewModel extends ChangeNotifier with LoadErrors {
     notifyListeners();
   }
 
-  void setShowAll(bool value) => _s.activitySelection.setShowAll(value);
+  ActivityView get view => _s.activitySelection.value.view;
+
+  void setView(ActivityView view) => _s.activitySelection.setView(view);
 
   String categoryNameFor(Expense e) {
     for (final c in _categories) {

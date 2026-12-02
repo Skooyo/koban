@@ -10,6 +10,8 @@ import 'package:koban/theme/mon.dart';
 import 'package:koban/theme/koban_theme.dart';
 import 'package:koban/ui/kit.dart';
 import 'package:koban/ui/money.dart';
+import 'package:koban/ui/scene_band.dart';
+import 'package:koban/screens/activity/activity_day.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/harness.dart';
@@ -30,11 +32,12 @@ Future<void> pay(
   type: type,
 );
 
-/// Pumps the app on the Activity tab. The harness drops the tree at the end.
+/// Pumps the app on the Activity tab, in the Month view unless [day]. The harness drops the tree at the end.
 Future<void> pumpActivity(
   WidgetTester tester,
   AppServices s, {
   double textScale = 1,
+  bool day = false,
 }) async {
   // A tall screen, so the lazy list builds all rows.
   tester.view.physicalSize = const Size(800, 2400);
@@ -52,6 +55,12 @@ Future<void> pumpActivity(
     ),
   );
   await tester.pumpAndSettle();
+  if (!day) {
+    await tester.tap(
+      find.descendant(of: find.byType(SceneBand), matching: find.text('Month')),
+    );
+    await tester.pumpAndSettle();
+  }
 }
 
 Finder inActivity(Finder f) =>
@@ -698,4 +707,138 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  group('Day view', () {
+    // Today is Fri 13 Nov 2026. November spends RM 65.00 over 13 days: RM 5.00 a day.
+    Future<AppServices> dayData() async {
+      final s = await testServices();
+      await pay(
+        s,
+        '12.50',
+        DateTime(2026, 11, 13, 9),
+        merchant: 'Mamak Corner',
+      );
+      await pay(
+        s,
+        '18.00',
+        DateTime(2026, 11, 13, 10),
+        category: 'transport',
+        merchant: 'Grab',
+      );
+      await pay(
+        s,
+        '50.00',
+        DateTime(2026, 11, 13, 11),
+        merchant: 'Ali Bin Abu',
+        type: TransactionType.receive,
+      );
+      await pay(s, '34.50', DateTime(2026, 11, 10, 9), merchant: 'Kedai Ali');
+      return s;
+    }
+
+    final card = find.byType(ActivityDayCard);
+
+    testWidgets('opens on today, and a bar opens its day', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpActivity(tester, await dayData(), day: true);
+      expect(find.text('Today, Fri 13 Nov'), findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('RM 30.50')),
+        findsOneWidget,
+      );
+      expect(find.text('RM 25.50 above your daily average'), findsOneWidget);
+      expect(find.text('+ RM 50.00 received'), findsOneWidget);
+      expect(find.text('A big day.'), findsOneWidget);
+      expect(find.text('3 payments'), findsOneWidget);
+      expect(find.text('Grab'), findsOneWidget);
+      expect(find.text('Kedai Ali'), findsNothing);
+      expect(find.text('Mon 9 Nov – Sun 15 Nov'), findsOneWidget);
+      expect(find.text('This week so far'), findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('RM 65.00')),
+        findsOneWidget,
+      );
+
+      // A day still to come is not a button.
+      await tester.tap(find.bySemanticsLabel('Saturday 14 November, not yet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Today, Fri 13 Nov'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Tuesday 10 November, RM 34.50'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tue, 10 Nov'), findsOneWidget);
+      expect(find.text('RM 29.50 above your daily average'), findsOneWidget);
+      expect(find.text('1 payment'), findsOneWidget);
+      expect(find.text('Kedai Ali'), findsOneWidget);
+      expect(find.text('Grab'), findsNothing);
+
+      await tester.tap(find.byTooltip('Day after'));
+      await tester.pumpAndSettle();
+      expect(find.text('Wed, 11 Nov'), findsOneWidget);
+      expect(find.text('No payments on this day.'), findsOneWidget);
+      expect(find.text('Nothing spent this day.'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('a category chip filters the day, the week and the list', (
+      tester,
+    ) async {
+      await pumpActivity(tester, await dayData(), day: true);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Transport'));
+      await tester.pumpAndSettle();
+      expect(find.text('Spent on Transport'), findsOneWidget);
+      // The day total and the week total.
+      expect(
+        find.descendant(of: card, matching: find.text('RM 18.00')),
+        findsNWidgets(2),
+      );
+      expect(find.text('Out of RM 30.50 that day'), findsOneWidget);
+      expect(find.text('Transport, this week so far'), findsOneWidget);
+      expect(find.text('Only Transport.'), findsOneWidget);
+      expect(find.text('1 Transport payment'), findsOneWidget);
+      expect(find.text('Mamak Corner'), findsNothing);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All'));
+      await tester.pumpAndSettle();
+      expect(find.text('Spent'), findsOneWidget);
+      expect(find.text('3 payments'), findsOneWidget);
+    });
+
+    testWidgets('the month zoom shows the month, and a day opens its week', (
+      tester,
+    ) async {
+      final semantics = tester.ensureSemantics();
+      await pumpActivity(tester, await dayData(), day: true);
+      await tester.tap(find.descendant(of: card, matching: find.text('Month')));
+      await tester.pumpAndSettle();
+      expect(find.text('November 2026'), findsOneWidget);
+      expect(find.text('November so far'), findsOneWidget);
+      expect(find.text('Tap a day to see its week.'), findsOneWidget);
+
+      await tester.tap(find.bySemanticsLabel('Tuesday 10 November, RM 34.50'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tue, 10 Nov'), findsOneWidget);
+      expect(find.text('Mon 9 Nov – Sun 15 Nov'), findsOneWidget);
+      expect(find.text('Tap a day to see its week.'), findsNothing);
+
+      await tester.tap(find.byTooltip('Previous week'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tue, 3 Nov'), findsOneWidget);
+      expect(find.text('Mon 2 Nov – Sun 8 Nov'), findsOneWidget);
+      expect(find.text('That week'), findsOneWidget);
+      semantics.dispose();
+    });
+
+    testWidgets('meets the tap target guidelines at text scale 1.3', (
+      tester,
+    ) async {
+      await pumpActivity(tester, await dayData(), day: true, textScale: 1.3);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
+      await tester.tap(find.descendant(of: card, matching: find.text('Month')));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+    });
+  });
 }

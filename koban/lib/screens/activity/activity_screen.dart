@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
 import '../../app/routes.dart';
+import '../../data/activity_selection.dart';
 import '../../data/budget_repository.dart';
 import '../../data/category_repository.dart';
 import '../../data/database.dart';
@@ -17,6 +18,7 @@ import '../../ui/payment_row.dart';
 import '../../ui/scene_band.dart';
 import '../../ui/undo_snack_bar.dart';
 import '../payment/payment_view_model.dart';
+import 'activity_day.dart';
 import 'activity_mon.dart';
 import 'activity_sheets.dart';
 import 'activity_view_model.dart';
@@ -31,18 +33,21 @@ class ActivityScreen extends StatefulWidget {
 
 class _ActivityScreenState extends State<ActivityScreen> {
   ActivityViewModel? _vm;
+  ActivityDayModel? _day;
   final _search = TextEditingController();
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _vm ??= ActivityViewModel(AppScope.of(context));
+    _day ??= ActivityDayModel(AppScope.of(context));
   }
 
   @override
   void dispose() {
     _search.dispose();
     _vm?.dispose();
+    _day?.dispose();
     super.dispose();
   }
 
@@ -85,8 +90,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
   Widget build(BuildContext context) {
     final vm = _vm!;
     final theme = Theme.of(context);
+    final dayModel = _day!;
     return ListenableBuilder(
-      listenable: vm,
+      listenable: Listenable.merge([vm, dayModel]),
       builder: (context, _) {
         // The clock is read at each build, so the day labels follow midnight.
         final now = AppScope.of(context).now();
@@ -114,34 +120,57 @@ class _ActivityScreenState extends State<ActivityScreen> {
           now: now,
         );
 
-        final say = activityMon(
-          showAll: state.showAll,
-          searching: query.isNotEmpty,
-          filtered: filter != null,
-          monthLabel: monthLabel,
-          breakdown: state.breakdown,
-          overBudget: vm.overBudget,
+        String nameOf(String? id) =>
+            state.categoryNames[id] ?? CategoryRepository.uncategorizedName;
+        final showDay = vm.view == ActivityView.day;
+        final say = showDay
+            ? () {
+                final day = dayModel.day;
+                final top = dayModel.spentOn(day, all: true).entries.toList()
+                  ..sort((a, b) => b.value.compareTo(a.value));
+                return dayMon(
+                  spent: dayModel.totalOn(day, all: true),
+                  average: dayModel.dailyAverage,
+                  topCategory: top.isEmpty ? null : nameOf(top.first.key),
+                  filterName: filterName,
+                );
+              }()
+            : activityMon(
+                showAll: state.showAll,
+                searching: query.isNotEmpty,
+                filtered: filter != null,
+                monthLabel: monthLabel,
+                breakdown: state.breakdown,
+                overBudget: vm.overBudget,
+              );
+        final band = SceneBand(
+          title: 'Activity',
+          compact: true,
+          face: say.face,
+          line: say.line,
+          detail: say.detail,
+          action: IntrinsicWidth(
+            child: SegmentedControl(
+              labels: const ['Day', 'Month', 'All'],
+              selectedIndex: vm.view.index,
+              onPick: (i) => vm.setView(ActivityView.values[i]),
+            ),
+          ),
         );
+
+        if (showDay) {
+          return _withAddButton(
+            theme,
+            _daySlivers(dayModel, band, nameOf, filterName),
+          );
+        }
 
         final slivers = <Widget>[
           SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SceneBand(
-                  title: 'Activity',
-                  compact: true,
-                  face: say.face,
-                  line: say.line,
-                  detail: say.detail,
-                  action: IntrinsicWidth(
-                    child: SegmentedControl(
-                      labels: const ['Month', 'All'],
-                      selectedIndex: state.showAll ? 1 : 0,
-                      onPick: (i) => vm.setShowAll(i == 1),
-                    ),
-                  ),
-                ),
+                band,
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
@@ -299,26 +328,98 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           );
         }
-        slivers.add(const SliverToBoxAdapter(child: SizedBox(height: 112)));
-
-        return Stack(
-          children: [
-            CustomScrollView(slivers: slivers),
-            Positioned(
-              right: 16,
-              bottom: 16,
-              child: FloatingActionButton.extended(
-                heroTag: null,
-                onPressed: () => _show(openPaymentNew(context)),
-                icon: const Icon(Icons.add),
-                label: const Text('Add payment'),
-                extendedTextStyle: weighted(theme.textTheme.titleMedium!, 700),
-              ),
-            ),
-          ],
-        );
+        return _withAddButton(theme, slivers);
       },
     );
+  }
+
+  /// The scroll view of [slivers] with room at the end, and the Add payment button over it.
+  Widget _withAddButton(ThemeData theme, List<Widget> slivers) => Stack(
+    children: [
+      CustomScrollView(
+        slivers: [
+          ...slivers,
+          const SliverToBoxAdapter(child: SizedBox(height: 112)),
+        ],
+      ),
+      Positioned(
+        right: 16,
+        bottom: 16,
+        child: FloatingActionButton.extended(
+          heroTag: null,
+          onPressed: () => _show(openPaymentNew(context)),
+          icon: const Icon(Icons.add),
+          label: const Text('Add payment'),
+          extendedTextStyle: weighted(theme.textTheme.titleMedium!, 700),
+        ),
+      ),
+    ],
+  );
+
+  /// The Day view: the band, the day card, and the payments of the day.
+  List<Widget> _daySlivers(
+    ActivityDayModel day,
+    Widget band,
+    String Function(String?) nameOf,
+    String? filterName,
+  ) {
+    final theme = Theme.of(context);
+    final expenses = day.dayExpenses;
+    final count = expenses.length;
+    final what = filterName == null ? '' : '$filterName ';
+    return [
+      SliverToBoxAdapter(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            band,
+            // Until the days load, the card would show RM 0.00 for a day that may have payments.
+            if (day.loading)
+              const LoadingLine()
+            else if (day.loadError == null)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                child: ActivityDayCard(model: day, categoryName: nameOf),
+              ),
+            if (day.loadError case final error?)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                child: WarningRow(error),
+              ),
+          ],
+        ),
+      ),
+      if (!day.loading && day.loadError == null)
+        SliverPadding(
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 0),
+          sliver: SliverList.list(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                child: Text(
+                  count == 0
+                      ? 'No ${what}payments on this day.'
+                      : '$count $what${count == 1 ? 'payment' : 'payments'}',
+                  style: weighted(theme.textTheme.titleSmall!, 700),
+                ),
+              ),
+              if (count > 0)
+                ListGroup(
+                  children: [
+                    for (final e in expenses)
+                      ExpenseListCard(
+                        key: ValueKey(e.id),
+                        expense: e,
+                        categoryName: _vm!.categoryNameFor(e),
+                        onEdit: () => _show(openPaymentEdit(context, e.id)),
+                        showConfidence: true,
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+    ];
   }
 
   Widget _emptySliver(

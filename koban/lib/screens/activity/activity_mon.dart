@@ -4,6 +4,34 @@ import '../../data/summaries.dart';
 import '../../theme/mon.dart';
 import '../home/home_mon.dart';
 
+/// Picks Mon's face and line for the Day view: a quiet or a big day against the daily average.
+MonSay dayMon({
+  required Decimal spent,
+  required Decimal average,
+  required String? topCategory,
+  required String? filterName,
+}) {
+  if (filterName != null) {
+    return MonSay(
+      MonFace.idle,
+      'Only $filterName.',
+      'Tap All to see every category.',
+    );
+  }
+  if (spent == Decimal.zero) {
+    return const MonSay(
+      MonFace.happy,
+      'Nothing spent this day.',
+      'A quiet day.',
+    );
+  }
+  return MonSay(
+    spent > average ? MonFace.idle : MonFace.happy,
+    spent > average ? 'A big day.' : 'A quiet day.',
+    topCategory == null ? null : '$topCategory was the biggest part.',
+  );
+}
+
 /// Picks Mon's face and line for Activity from what the screen shows now.
 MonSay activityMon({
   required bool showAll,
