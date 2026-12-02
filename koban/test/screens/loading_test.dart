@@ -35,10 +35,7 @@ void main() {
     release.complete();
     await tester.pumpAndSettle();
     expect(inActivity(find.text('Loading')), findsNothing);
-    expect(
-      inActivity(find.text('No payments in November 2026.')),
-      findsOneWidget,
-    );
+    expect(inActivity(find.text('No spending on this day')), findsOneWidget);
   });
 
   testWidgets('Check payments shows Loading, then closes when no card waits', (
