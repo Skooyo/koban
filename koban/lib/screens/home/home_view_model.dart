@@ -59,7 +59,6 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
   PeriodSummary? _week;
   PeriodSummary? _month;
   BudgetMonth? _budget;
-  List<Expense> _weekExpenses = const [];
   List<Expense> _lastWeekExpenses = const [];
   Map<String, String> _categoryNames = const {};
   bool _hasAnyPayment = true;
@@ -90,9 +89,6 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
 
   /// 0 for Monday to 6 for Sunday.
   int get todayIndex => _s.now().weekday - DateTime.monday;
-
-  /// The spent total of each day of this week, Monday first.
-  List<Decimal> get weekDays => spentPerDay(_weekExpenses, weekStart);
 
   /// What was spent last week from Monday to the same weekday as today.
   Decimal get lastWeekSoFar => spentPerDay(
@@ -138,7 +134,7 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
       sub.cancel();
     }
     _day = _dayStamp();
-    final (weekStart, weekEnd) = PeriodCalculator.range(
+    final (weekStart, _) = PeriodCalculator.range(
       SpendingPeriod.week,
       anchor: _s.now(),
     );
@@ -149,10 +145,6 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
       lastStart.day - 7,
     ).millisecondsSinceEpoch;
     _periodSubs = [
-      _s.expenses.watchInRange(weekStart, weekEnd).listen((v) {
-        _weekExpenses = v;
-        notifyListeners();
-      }, onError: onLoadError),
       _s.expenses.watchInRange(lastWeekStart, weekStart).listen((v) {
         _lastWeekExpenses = v;
         notifyListeners();
@@ -203,8 +195,9 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
     await refresh();
   }
 
-  /// Points the Activity tab at the current month, with the current week when [withWeek].
-  void selectActivity({required bool withWeek}) {
+  /// Points the Activity tab at the current month, with the current week when [withWeek],
+  /// filtered to [categoryFilter] when one is given.
+  void selectActivity({required bool withWeek, String? categoryFilter}) {
     final n = _s.now();
     // A week chip starts on the 1st when the week began in the month before.
     final weekStart = withWeek
@@ -213,7 +206,11 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
             PeriodCalculator.rangeForMonth(n.year, n.month - 1).$1,
           )
         : null;
-    _s.activitySelection.show(YearMonth(n.year, n.month), weekStart: weekStart);
+    _s.activitySelection.show(
+      YearMonth(n.year, n.month),
+      weekStart: weekStart,
+      categoryFilter: categoryFilter,
+    );
   }
 
   Future<void> openNotificationSettings() => _s.listener.openAccessSettings();
