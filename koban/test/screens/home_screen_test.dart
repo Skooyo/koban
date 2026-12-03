@@ -176,6 +176,45 @@ void main() {
     },
   );
 
+  testWidgets(
+    'the week card lists the week by category, and a category opens Activity filtered to it',
+    (tester) async {
+      final s = await testServices();
+      await pay(s, '12.50', DateTime(2026, 11, 13, 9));
+      await pay(
+        s,
+        '37.50',
+        DateTime(2026, 11, 10, 9),
+        merchant: 'Grab',
+        categoryId: 'transport',
+      );
+      // Last week is not in this week's categories.
+      await pay(
+        s,
+        '99.00',
+        DateTime(2026, 11, 6, 9),
+        merchant: 'Shopee',
+        categoryId: 'shopping',
+      );
+      await pumpHome(tester, s);
+      expect(find.text('Transport'), findsOneWidget);
+      expect(find.text('75%'), findsOneWidget);
+      expect(find.text('25%'), findsOneWidget);
+      expect(find.text('Shopping'), findsNothing);
+      await tester.tap(find.text('Transport'));
+      await tester.pump();
+      expect(s.activitySelection.value.categoryFilter, 'transport');
+      expect(
+        s.activitySelection.value.weekStart,
+        DateTime(2026, 11, 9).millisecondsSinceEpoch,
+      );
+      expect(
+        tester.state<HomeShellState>(find.byType(HomeShell)).tab,
+        KobanTab.activity,
+      );
+    },
+  );
+
   testWidgets('the waiting row sums the Spent payments in the review color', (
     tester,
   ) async {

@@ -19,6 +19,7 @@ import '../../ui/money.dart';
 import '../../ui/payment_row.dart';
 import '../../ui/scene_band.dart';
 import '../../ui/undo_snack_bar.dart';
+import '../activity/activity_screen.dart';
 import '../payment/payment_view_model.dart';
 import 'home_view_model.dart';
 
@@ -56,8 +57,8 @@ class _HomeScreenState extends State<HomeScreen> {
     super.dispose();
   }
 
-  void _openActivity({required bool withWeek}) {
-    _vm!.selectActivity(withWeek: withWeek);
+  void _openActivity({required bool withWeek, String? categoryFilter}) {
+    _vm!.selectActivity(withWeek: withWeek, categoryFilter: categoryFilter);
     HomeShell.of(context).select(KobanTab.activity);
   }
 
@@ -179,9 +180,9 @@ class _HomeScreenState extends State<HomeScreen> {
                         _WeekCard(
                           week: week,
                           today: today,
-                          days: vm.weekDays,
-                          todayIndex: vm.todayIndex,
                           onOpen: () => _openActivity(withWeek: true),
+                          onPick: (id) =>
+                              _openActivity(withWeek: true, categoryFilter: id),
                         ),
                         gap,
                       ],
@@ -240,22 +241,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// This week: the total, one bar for each day with today in gold, and today's total.
-/// A tap opens the Activity tab on this week.
+/// This week: the total, the week split by category, and today's total.
+/// A tap opens the Activity tab on this week. A tap on a category opens it filtered to that category.
 class _WeekCard extends StatelessWidget {
   const _WeekCard({
     required this.week,
     required this.today,
-    required this.days,
-    required this.todayIndex,
     required this.onOpen,
+    required this.onPick,
   });
 
   final PeriodSummary week;
   final PeriodSummary today;
-  final List<Decimal> days;
-  final int todayIndex;
   final VoidCallback onOpen;
+  final ValueChanged<String> onPick;
 
   @override
   Widget build(BuildContext context) {
@@ -312,10 +311,20 @@ class _WeekCard extends StatelessWidget {
                       color: MoneyColors.of(context).received,
                     ),
                   ),
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: _DayBars(days: days, todayIndex: todayIndex),
-                ),
+                if (week.breakdown.any((b) => b.total > Decimal.zero)) ...[
+                  Padding(
+                    padding: const EdgeInsets.only(top: 16, bottom: 8),
+                    child: ExcludeSemantics(
+                      child: NoteStrip(breakdown: week.breakdown, height: 12),
+                    ),
+                  ),
+                  ByCategoryList(breakdown: week.breakdown, onPick: onPick),
+                  Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: scheme.outlineVariant,
+                  ),
+                ],
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: nothingToday
@@ -343,73 +352,6 @@ class _WeekCard extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-const _dayInitials = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-const _dayNames = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-/// Seven bars, Monday first, each as tall as that day's spending. Today is gold.
-class _DayBars extends StatelessWidget {
-  const _DayBars({required this.days, required this.todayIndex});
-
-  final List<Decimal> days;
-  final int todayIndex;
-
-  static const _barMax = 60.0;
-  static const _barMin = 6.0;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    // The gold of the Add button: the primary color is a dark gold on the light theme.
-    final gold =
-        Theme.of(context).floatingActionButtonTheme.backgroundColor ??
-        scheme.primary;
-    final top = days.fold(Decimal.zero, (a, b) => b > a ? b : a);
-    double height(Decimal d) => top == Decimal.zero
-        ? _barMin
-        : _barMin + (_barMax - _barMin) * (d / top).toDouble();
-    final spoken = [
-      for (var i = 0; i < 7; i++) '${_dayNames[i]} ${rm(days[i])}',
-    ].join(', ');
-    return Semantics(
-      label: 'Spent each day: $spoken',
-      excludeSemantics: true,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (var i = 0; i < 7; i++)
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      height: height(days[i]),
-                      decoration: BoxDecoration(
-                        color: i == todayIndex ? gold : scheme.primaryContainer,
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _dayInitials[i],
-                      style: text.labelSmall!.copyWith(
-                        color: i == todayIndex
-                            ? scheme.onSurface
-                            : scheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-        ],
       ),
     );
   }

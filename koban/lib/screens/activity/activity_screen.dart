@@ -204,7 +204,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                       (b) => b.total > Decimal.zero,
                                     ))
                             ? null
-                            : _ByCategory(
+                            : ByCategoryList(
                                 breakdown: state.breakdown,
                                 budgets: vm.budgets,
                                 onPick: vm.setCategoryFilter,
@@ -753,11 +753,12 @@ const _byCategoryRows = 4;
 String _paymentsCount(int n) => n == 1 ? '1 payment' : '$n payments';
 
 /// The top categories by amount with their share and budget bar, each a tap to filter.
-/// The rest fold into one row that opens in place.
-class _ByCategory extends StatefulWidget {
-  const _ByCategory({
+/// The rest fold into one row that opens in place. Home shows it for the week, with no budgets.
+class ByCategoryList extends StatefulWidget {
+  const ByCategoryList({
+    super.key,
     required this.breakdown,
-    required this.budgets,
+    this.budgets = const {},
     required this.onPick,
   });
 
@@ -766,10 +767,10 @@ class _ByCategory extends StatefulWidget {
   final ValueChanged<String> onPick;
 
   @override
-  State<_ByCategory> createState() => _ByCategoryState();
+  State<ByCategoryList> createState() => _ByCategoryListState();
 }
 
-class _ByCategoryState extends State<_ByCategory> {
+class _ByCategoryListState extends State<ByCategoryList> {
   var _open = false;
 
   @override
