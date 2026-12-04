@@ -393,20 +393,21 @@ class GroupRepository {
     }
   }
 
-  /// One group's members with their totals for the period that holds today.
-  /// It throws when the reads fail.
+  /// One group's members with their totals for the period that holds [day]
+  /// (a Malaysia date; default today). It throws when the reads fail.
   Future<GroupDetail?> loadGroup(
     String groupId,
     Period period,
-    String currency,
-  ) async {
+    String currency, {
+    DateTime? day,
+  }) async {
     if (!_allowed) return null;
     final summary = _state.value.groups
         .where((g) => g.id == groupId)
         .firstOrNull;
     if (summary == null) return null;
     final start = GroupPeriodMath.start(
-      GroupPeriodMath.malaysiaDay(_now()),
+      day ?? GroupPeriodMath.malaysiaDay(_now()),
       period,
     );
     final sb = await _client();

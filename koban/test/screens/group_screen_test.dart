@@ -60,7 +60,10 @@ void main() {
   }
 
   /// The routes of a refresh, of the sync and of the group page.
-  void routes({bool request = true}) {
+  void routes({
+    bool request = true,
+    String myJoin = '2026-11-10T01:00:00+00:00',
+  }) {
     backend.on(
       'GET',
       '/rest/v1/profiles',
@@ -90,7 +93,7 @@ void main() {
       (r) => jsonReply([
         {
           'user_id': 'user-1',
-          'joined_at': '2026-11-10T01:00:00+00:00',
+          'joined_at': myJoin,
           'profiles': {
             'alias': 'Ali',
             'totals_updated_at': '2026-11-13T03:00:00+00:00',
@@ -212,6 +215,57 @@ void main() {
     final q = sent('/rest/v1/shared_totals').last.url.queryParameters;
     expect(q['period'], 'eq.week');
     expect(q['period_start'], 'eq.2026-11-09');
+  });
+
+  testWidgets('the month arrows show an earlier month, back to my join', (
+    tester,
+  ) async {
+    final s = await open();
+    routes(myJoin: '2026-10-20T01:00:00+00:00');
+    await openGroup(tester, s);
+
+    expect(onPageText('November 2026'), findsOneWidget);
+    final next = find.widgetWithIcon(IconButton, Icons.keyboard_arrow_right);
+    expect(tester.widget<IconButton>(next).onPressed, isNull);
+
+    await tester.tap(find.byTooltip('Previous month'));
+    await tester.pumpAndSettle();
+
+    expect(onPageText('October 2026'), findsOneWidget);
+    expect(onPageText('You spent in October'), findsOneWidget);
+    expect(onPageText('2nd most spent of 3.'), findsOneWidget);
+    final q = sent('/rest/v1/shared_totals').last.url.queryParameters;
+    expect(q['period'], 'eq.month');
+    expect(q['period_start'], 'eq.2026-10-01');
+    final previous = find.widgetWithIcon(IconButton, Icons.keyboard_arrow_left);
+    expect(tester.widget<IconButton>(previous).onPressed, isNull);
+
+    await tester.tap(next);
+    await tester.pumpAndSettle();
+    expect(onPageText('November 2026'), findsOneWidget);
+    expect(
+      sent('/rest/v1/shared_totals').last.url.queryParameters['period_start'],
+      'eq.2026-11-01',
+    );
+  });
+
+  testWidgets('the week arrows show an earlier week', (tester) async {
+    final s = await open();
+    routes(myJoin: '2026-10-20T01:00:00+00:00');
+    await openGroup(tester, s);
+    await tester.tap(onPageText('Week'));
+    await tester.pumpAndSettle();
+
+    expect(onPageText('9 Nov – 15 Nov'), findsOneWidget);
+    await tester.tap(find.byTooltip('Previous week'));
+    await tester.pumpAndSettle();
+
+    expect(onPageText('2 Nov – 8 Nov'), findsOneWidget);
+    expect(onPageText('You spent that week'), findsOneWidget);
+    expect(onPageText('2nd most spent of 3.'), findsOneWidget);
+    final q = sent('/rest/v1/shared_totals').last.url.queryParameters;
+    expect(q['period'], 'eq.week');
+    expect(q['period_start'], 'eq.2026-11-02');
   });
 
   testWidgets(
