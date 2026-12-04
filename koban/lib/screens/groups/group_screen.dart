@@ -494,48 +494,95 @@ class _GroupScreenState extends State<GroupScreen> {
           )
         : null;
     final days = GroupPeriodMath.daysLeft(period, today: today);
+    final back = vm.back;
+    final month = period == Period.month;
+    final start = vm.shownStart;
+    // The server shows the others only from the week or month I joined, so stop there.
+    final joined = mine == null
+        ? null
+        : GroupPeriodMath.start(
+            GroupPeriodMath.malaysiaDay(mine.joinedAt),
+            period,
+          );
+    final canGoBack = joined != null && start.isAfter(joined);
+    String short(DateTime x) =>
+        '${x.day} ${_months[x.month - 1].substring(0, 3)}';
+    final shownLabel = month
+        ? MonthNav.label(YearMonth(start.year, start.month))
+        : '${short(start)} – ${short(start.add(const Duration(days: 6)))}';
     final summary = card(
-      MergeSemantics(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 4,
-          children: [
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Text(
-                  period == Period.month
-                      ? 'You spent in ${_months[today.month - 1]}'
-                      : 'You spent this week',
-                  style: theme.textTheme.bodyMedium!.copyWith(color: muted),
-                ),
-                SegmentedControl(
-                  labels: const ['Week', 'Month'],
-                  selectedIndex: period == Period.week ? 0 : 1,
-                  onPick: (i) => vm.setPeriod(Period.values[i]),
-                ),
-              ],
-            ),
-            if (mine != null) ...[
-              Align(
-                alignment: Alignment.centerLeft,
-                child: MoneyText(
-                  rm(mine.total),
-                  style: theme.textTheme.displayMedium,
-                  color: scheme.onSurface,
+      Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 4,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                onPressed: canGoBack ? () => vm.setBack(back + 1) : null,
+                color: scheme.onSurface,
+                tooltip: month ? 'Previous month' : 'Previous week',
+                icon: const Icon(Icons.keyboard_arrow_left),
+              ),
+              Expanded(
+                child: Text(
+                  shownLabel,
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleSmall,
                 ),
               ),
-              Text(
-                '${ordinal(d.members.indexOf(mine) + 1)} most spent of ${d.members.length}. '
-                'Resets in $days ${days == 1 ? 'day' : 'days'}.',
-                style: theme.textTheme.bodyMedium,
+              IconButton(
+                onPressed: back > 0 ? () => vm.setBack(back - 1) : null,
+                color: scheme.onSurface,
+                tooltip: month ? 'Next month' : 'Next week',
+                icon: const Icon(Icons.keyboard_arrow_right),
               ),
             ],
-          ],
-        ),
+          ),
+          MergeSemantics(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 4,
+              children: [
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    Text(
+                      month
+                          ? 'You spent in ${_months[start.month - 1]}'
+                          : back == 0
+                          ? 'You spent this week'
+                          : 'You spent that week',
+                      style: theme.textTheme.bodyMedium!.copyWith(color: muted),
+                    ),
+                    SegmentedControl(
+                      labels: const ['Week', 'Month'],
+                      selectedIndex: period == Period.week ? 0 : 1,
+                      onPick: (i) => vm.setPeriod(Period.values[i]),
+                    ),
+                  ],
+                ),
+                if (mine != null) ...[
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: MoneyText(
+                      rm(mine.total),
+                      style: theme.textTheme.displayMedium,
+                      color: scheme.onSurface,
+                    ),
+                  ),
+                  Text(
+                    '${ordinal(d.members.indexOf(mine) + 1)} most spent of ${d.members.length}.'
+                    '${back > 0 ? '' : ' Resets in $days ${days == 1 ? 'day' : 'days'}.'}',
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
       ),
     );
     final nothing = d.members.every((m) => m.total <= Decimal.zero);

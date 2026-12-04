@@ -40,6 +40,21 @@ class GroupsViewModel extends ChangeNotifier {
   Period _period = Period.month;
   Period get period => _period;
 
+  /// How many weeks or months before the current one the page shows. 0 is the current one.
+  int _back = 0;
+  int get back => _back;
+
+  /// The first day of the shown week or month, a Malaysia date.
+  DateTime get shownStart {
+    final s = GroupPeriodMath.start(
+      GroupPeriodMath.malaysiaDay(_s.now()),
+      _period,
+    );
+    return _period == Period.month
+        ? DateTime.utc(s.year, s.month - _back, 1)
+        : DateTime.utc(s.year, s.month, s.day - 7 * _back);
+  }
+
   GroupDetail? _detail;
   GroupDetail? get detail => _detail;
 
@@ -75,6 +90,13 @@ class GroupsViewModel extends ChangeNotifier {
 
   void setPeriod(Period p) {
     _period = p;
+    _back = 0;
+    _notify();
+    unawaited(_reloadNow());
+  }
+
+  void setBack(int n) {
+    _back = n;
     _notify();
     unawaited(_reloadNow());
   }
@@ -130,12 +152,17 @@ class GroupsViewModel extends ChangeNotifier {
       _notify();
       return;
     }
+    final want = (_period, _back);
     try {
       // ponytail: RM only until the Rp account ships; then pass the Settings active account.
-      _detail = await _repo.loadGroup(id, _period, 'MYR');
+      final d = await _repo.loadGroup(id, _period, 'MYR', day: shownStart);
+      // A later pick of the period, week or month owns the screen now.
+      if (want != (_period, _back)) return;
+      _detail = d;
       _loadedAt = _s.now();
       _loadFailed = false;
     } catch (e) {
+      if (want != (_period, _back)) return;
       final unreachable =
           isNoConnection(e) &&
           !(e is AuthRetryableFetchException && e.statusCode != null);
