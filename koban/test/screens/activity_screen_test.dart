@@ -804,7 +804,7 @@ void main() {
       expect(find.text('3 payments'), findsOneWidget);
     });
 
-    testWidgets('the month zoom shows the month, and a day opens its week', (
+    testWidgets('the month zoom is a calendar, and a day opens in place', (
       tester,
     ) async {
       final semantics = tester.ensureSemantics();
@@ -813,19 +813,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('November 2026'), findsOneWidget);
       expect(find.text('November so far'), findsOneWidget);
-      expect(find.text('Tap a day to see its week.'), findsOneWidget);
+      expect(find.text('Tap a day to see its payments.'), findsOneWidget);
+      // Whole ringgit in each day: RM 30.50 on the 13th, RM 34.50 on the 10th, nothing on the 11 other days so far.
+      Finder inCard(String t) =>
+          find.descendant(of: card, matching: find.text(t));
+      expect(inCard('31'), findsOneWidget);
+      expect(inCard('35'), findsOneWidget);
+      expect(inCard('–'), findsNWidgets(11));
+
+      // A day still to come is not a button.
+      await tester.tap(find.bySemanticsLabel('Saturday 14 November, not yet'));
+      await tester.pumpAndSettle();
+      expect(find.text('Today, Fri 13 Nov'), findsOneWidget);
 
       await tester.tap(find.bySemanticsLabel('Tuesday 10 November, RM 34.50'));
       await tester.pumpAndSettle();
       expect(find.text('Tue, 10 Nov'), findsOneWidget);
-      expect(find.text('Mon 9 Nov – Sun 15 Nov'), findsOneWidget);
-      expect(find.text('Tap a day to see its week.'), findsNothing);
+      expect(find.text('November 2026'), findsOneWidget);
+      expect(find.text('Kedai Ali'), findsOneWidget);
+      expect(find.text('Mamak Corner'), findsNothing);
 
-      await tester.tap(find.byTooltip('Previous week'));
+      await tester.tap(find.byTooltip('Previous month'));
       await tester.pumpAndSettle();
-      expect(find.text('Tue, 3 Nov'), findsOneWidget);
-      expect(find.text('Mon 2 Nov – Sun 8 Nov'), findsOneWidget);
-      expect(find.text('That week'), findsOneWidget);
+      expect(find.text('Sat, 10 Oct'), findsOneWidget);
+      // The month above the calendar and the month total below it.
+      expect(inCard('October 2026'), findsNWidgets(2));
+      expect(inCard('35'), findsNothing);
       semantics.dispose();
     });
 
@@ -839,6 +852,9 @@ void main() {
       await tester.tap(find.descendant(of: card, matching: find.text('Month')));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
+      await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      await expectLater(tester, meetsGuideline(textContrastGuideline));
     });
   });
 }

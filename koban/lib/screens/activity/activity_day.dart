@@ -193,12 +193,10 @@ class ActivityDayModel extends ChangeNotifier with LoadErrors {
     _go(DateTime.utc(d.year, d.month + n, d.day > last ? last : d.day));
   }
 
-  /// Picks [d]. From the month zoom it also zooms into the week of [d].
+  /// Picks [d]. The zoom stays as it is.
   void pickDay(DateTime d) {
     if (d.isAfter(today)) return;
-    _monthZoom = false;
     _s.activitySelection.setDay(d);
-    notifyListeners();
   }
 
   void setMonthZoom(bool on) {
@@ -387,12 +385,10 @@ class ActivityDayCard extends StatelessWidget {
               ),
             ],
           ),
-          _Bars(model: model, order: model.categories),
           if (model.monthZoom)
-            Padding(
-              padding: const EdgeInsets.only(top: 4, left: 4),
-              child: Text('Tap a day to see its week.', style: muted),
-            ),
+            _Calendar(model: model)
+          else
+            _Bars(model: model, order: model.categories),
           const SizedBox(height: 12),
           Wrap(
             spacing: 8,
@@ -447,7 +443,7 @@ class ActivityDayCard extends StatelessWidget {
   }
 }
 
-/// One bar for each day, split by category, biggest category at the bottom. The chosen day is gold-soft.
+/// One bar for each day of the week, split by category, biggest category at the bottom. The chosen day is gold-soft.
 class _Bars extends StatelessWidget {
   const _Bars({required this.model, required this.order});
 
@@ -458,14 +454,13 @@ class _Bars extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    final month = model.monthZoom;
     final cols = model.columns;
     final day = model.day;
     final today = model.today;
     final totals = [for (final d in cols) model.totalOn(d)];
     final top = totals.fold(Decimal.zero, (a, b) => b > a ? b : a);
     return SizedBox(
-      height: month ? 132 : 156,
+      height: 156,
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -482,57 +477,47 @@ class _Bars extends StatelessWidget {
                   final share = total == Decimal.zero || top == Decimal.zero
                       ? 0.0
                       : (total / top).toDouble();
-                  final label = month
-                      ? (d.weekday == DateTime.monday ? '${d.day}' : '')
-                      : '${d.day}';
                   return Semantics(
                     button: !future,
                     selected: on,
                     excludeSemantics: true,
                     label:
                         '${_spokenDay.format(DateTime(d.year, d.month, d.day))}, ${future ? 'not yet' : rm(total)}',
-                    onTapHint: month ? 'Show this week' : 'Show this day',
+                    onTapHint: 'Show this day',
                     onTap: future ? null : () => model.pickDay(d),
                     child: Material(
                       color: on ? scheme.primaryContainer : Colors.transparent,
-                      borderRadius: BorderRadius.circular(month ? 4 : 14),
-                      // A month column is thinner than its date, so the date may spill over.
-                      clipBehavior: month ? Clip.none : Clip.antiAlias,
+                      borderRadius: BorderRadius.circular(14),
+                      clipBehavior: Clip.antiAlias,
                       child: InkWell(
                         onTap: future ? null : () => model.pickDay(d),
                         child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            month ? 1 : 2,
-                            0,
-                            month ? 1 : 2,
-                            6,
-                          ),
+                          padding: const EdgeInsets.fromLTRB(2, 0, 2, 6),
                           child: Column(
                             mainAxisAlignment: MainAxisAlignment.end,
                             children: [
-                              if (!month)
-                                Text(
-                                  on && total > Decimal.zero
-                                      ? AmountFormatter.formatGrouped(total)
-                                      : '',
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.visible,
-                                  style: tabular(
-                                    weighted(theme.textTheme.labelSmall!, 800),
-                                  ).copyWith(color: scheme.onPrimaryContainer),
-                                ),
+                              Text(
+                                on && total > Decimal.zero
+                                    ? AmountFormatter.formatGrouped(total)
+                                    : '',
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.visible,
+                                style: tabular(
+                                  weighted(theme.textTheme.labelSmall!, 800),
+                                ).copyWith(color: scheme.onPrimaryContainer),
+                              ),
                               const SizedBox(height: 4),
                               Expanded(
                                 child: LayoutBuilder(
                                   builder: (context, box) => Align(
                                     alignment: Alignment.bottomCenter,
                                     child: _Stack(
-                                      width: month ? double.infinity : 28,
+                                      width: 28,
                                       height: share == 0
                                           ? 4
                                           : 6 + (box.maxHeight - 6) * share,
-                                      radius: month ? 3 : 6,
+                                      radius: 6,
                                       parts: [
                                         for (final id in order)
                                           if (parts[id] case final v?)
@@ -547,7 +532,7 @@ class _Bars extends StatelessWidget {
                               ),
                               const SizedBox(height: 4),
                               Text(
-                                label,
+                                '${d.day}',
                                 maxLines: 1,
                                 softWrap: false,
                                 overflow: TextOverflow.visible,
@@ -563,22 +548,21 @@ class _Bars extends StatelessWidget {
                                           : scheme.onSurfaceVariant,
                                     ),
                               ),
-                              if (!month)
-                                Text(
-                                  d == today ? 'Today' : _initials[i],
-                                  maxLines: 1,
-                                  softWrap: false,
-                                  overflow: TextOverflow.visible,
-                                  style:
-                                      weighted(
-                                        theme.textTheme.labelSmall!,
-                                        d == today ? 800 : 500,
-                                      ).copyWith(
-                                        color: d == today
-                                            ? scheme.onSurface
-                                            : scheme.onSurfaceVariant,
-                                      ),
-                                ),
+                              Text(
+                                d == today ? 'Today' : _initials[i],
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.visible,
+                                style:
+                                    weighted(
+                                      theme.textTheme.labelSmall!,
+                                      d == today ? 800 : 500,
+                                    ).copyWith(
+                                      color: d == today
+                                          ? scheme.onSurface
+                                          : scheme.onSurfaceVariant,
+                                    ),
+                              ),
                             ],
                           ),
                         ),
@@ -590,6 +574,196 @@ class _Bars extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// The month of the chosen day as a calendar, Monday first. Each day shows what it spent,
+/// in whole ringgit, on a gold shade: the darker, the more of the month's biggest day.
+class _Calendar extends StatelessWidget {
+  const _Calendar({required this.model});
+
+  final ActivityDayModel model;
+
+  static final _whole = NumberFormat('#,##0', 'en_US');
+  static const _alphas = [0.3, 0.62, 1.0];
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final gold = MoneyColors.of(context).gold;
+    final muted = theme.textTheme.bodySmall!.copyWith(
+      color: scheme.onSurfaceVariant,
+    );
+    final days = model.columns;
+    final day = model.day;
+    final today = model.today;
+    final totals = [for (final d in days) model.totalOn(d)];
+    final top = totals.fold(Decimal.zero, (a, b) => b > a ? b : a);
+    Color shade(Decimal total) {
+      if (total == Decimal.zero || top == Decimal.zero) {
+        return scheme.surfaceContainerHigh;
+      }
+      final share = (total / top).toDouble();
+      return gold.withValues(
+        alpha: _alphas[share < 1 / 3 ? 0 : (share < 2 / 3 ? 1 : 2)],
+      );
+    }
+
+    // Text on a shade: dark ink on a light shade, light ink on a dark one, in both themes.
+    Color inkOn(Color shade) =>
+        ThemeData.estimateBrightnessForColor(
+              Color.alphaBlend(shade, scheme.surfaceContainer),
+            ) ==
+            Brightness.light
+        ? Color(KobanColors.light.ink)
+        : Color(KobanColors.dark.ink);
+
+    Widget cell(DateTime d, Decimal total) {
+      final on = d == day;
+      final future = d.isAfter(today);
+      final fill = future ? Colors.transparent : shade(total);
+      final ink = future ? scheme.onSurfaceVariant : inkOn(fill);
+      return Semantics(
+        button: !future,
+        selected: on,
+        excludeSemantics: true,
+        label:
+            '${_spokenDay.format(DateTime(d.year, d.month, d.day))}, ${future ? 'not yet' : rm(total)}',
+        onTapHint: 'Show this day',
+        onTap: future ? null : () => model.pickDay(d),
+        child: Material(
+          type: MaterialType.transparency,
+          child: InkWell(
+            onTap: future ? null : () => model.pickDay(d),
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(2),
+              child: Ink(
+                decoration: BoxDecoration(
+                  color: fill,
+                  borderRadius: BorderRadius.circular(10),
+                  border: on
+                      ? Border.all(color: scheme.onSurface, width: 2)
+                      : null,
+                ),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 44),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        '${d.day}',
+                        style:
+                            tabular(
+                              weighted(
+                                theme.textTheme.labelMedium!,
+                                d == today ? 800 : 600,
+                              ),
+                            ).copyWith(
+                              color: ink,
+                              decoration: d == today
+                                  ? TextDecoration.underline
+                                  : null,
+                              decorationColor: ink,
+                            ),
+                      ),
+                      Text(
+                        future
+                            ? ''
+                            : total == Decimal.zero
+                            ? '–'
+                            : _whole.format(total.round().toBigInt().toInt()),
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.visible,
+                        style: tabular(
+                          weighted(theme.textTheme.labelSmall!, 600),
+                        ).copyWith(color: ink),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    // Blank cells before the 1st and after the last day, so each row is Monday to Sunday.
+    final slots = <Widget>[
+      for (var i = 1; i < days.first.weekday; i++) const SizedBox.shrink(),
+      for (var i = 0; i < days.length; i++) cell(days[i], totals[i]),
+    ];
+    while (slots.length % 7 != 0) {
+      slots.add(const SizedBox.shrink());
+    }
+    Widget swatch(Color c) => Container(
+      width: 14,
+      height: 14,
+      decoration: BoxDecoration(
+        color: c,
+        borderRadius: BorderRadius.circular(4),
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        ExcludeSemantics(
+          child: Row(
+            children: [
+              for (final w in _initials)
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(bottom: 4),
+                    child: Text(
+                      w,
+                      textAlign: TextAlign.center,
+                      style: weighted(
+                        theme.textTheme.labelMedium!,
+                        700,
+                      ).copyWith(color: scheme.onSurfaceVariant),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        for (var r = 0; r < slots.length; r += 7)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (final s in slots.sublist(r, r + 7)) Expanded(child: s),
+            ],
+          ),
+        const SizedBox(height: 8),
+        Semantics(
+          label: 'A darker gold day spent more',
+          excludeSemantics: true,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.end,
+            spacing: 6,
+            children: [
+              Text('Less', style: muted),
+              swatch(scheme.surfaceContainerHigh),
+              for (final a in _alphas) swatch(gold.withValues(alpha: a)),
+              Text('More', style: muted),
+            ],
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(top: 4, left: 4),
+          child: Text(
+            'Tap a day to see its payments.',
+            style: theme.textTheme.bodyMedium!.copyWith(
+              color: scheme.onSurfaceVariant,
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
