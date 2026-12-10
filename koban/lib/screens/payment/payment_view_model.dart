@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart' show ChangeNotifier, immutable;
 
 import '../../app/app_services.dart';
 import '../../data/database.dart';
+import '../../data/expense_repository.dart' show ShopUpdate;
 import '../../data/undoable.dart';
 import '../../data/user_error.dart';
 import '../../rules/types.dart';
@@ -268,12 +269,16 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   /// What a save of [f] does to the shop. Past payments change only when the box showed and
   /// was ticked. Unticked: only this payment. A shop with no default learns the category when
   /// the category or the shop changed. A payment left as it was never touches the shop.
-  ({bool remember, bool past}) _shopSave(PaymentForm f) {
-    if (_asksShop(f)) return (remember: _useForShop, past: _useForShop);
+  ShopUpdate _shopUpdate(PaymentForm f) {
+    if (_asksShop(f)) {
+      return _useForShop ? ShopUpdate.setDefaultAndPast : ShopUpdate.none;
+    }
     String shop(PaymentForm? f) => f?.merchant.trim().toLowerCase() ?? '';
     final changed =
         f.categoryId != _loadedCategoryId || shop(f) != shop(_initial);
-    return (remember: changed && _defaultOf(f.merchant) == null, past: false);
+    return changed && _defaultOf(f.merchant) == null
+        ? ShopUpdate.setDefault
+        : ShopUpdate.none;
   }
 
   /// Set when the page must close at once: the edited payment does not exist.
@@ -390,7 +395,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     if (f == null || amount == null || _saving) return null;
     _saving = true;
     notifyListeners();
-    final shop = _shopSave(f);
+    final shop = _shopUpdate(f);
     final merchant = f.merchant.trim().isEmpty ? null : f.merchant;
     final notes = f.notes.trim().isEmpty ? null : f.notes;
     final id = _expenseId;
@@ -404,8 +409,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
         notes: notes,
         type: f.type,
         privateToGroups: f.privateToGroups,
-        rememberShop: shop.remember,
-        applyToPast: shop.past,
+        shop: shop,
       );
       undo = added.undo;
       if (split) {
@@ -425,8 +429,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
         notes: notes,
         type: f.type,
         privateToGroups: f.privateToGroups,
-        rememberShop: shop.remember,
-        applyToPast: shop.past,
+        shop: shop,
       );
       if (split) {
         return PaymentOpenSplit(

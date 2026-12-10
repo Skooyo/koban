@@ -363,9 +363,9 @@ void main() {
       expect(await categoryOf(oldId), 'food');
       expect((opener.result as PaymentClosed).undo, null);
       expect(await s.merchants.categoryIdForMerchant('Kedai Contoh'), 'food');
-      final newId = (await s.db.select(
-        s.db.expenses,
-      ).get()).singleWhere((e) => e.id != oldId).id;
+      final newId = (await s.db.select(s.db.expenses).get())
+          .singleWhere((e) => e.id != oldId)
+          .id;
       expect(await categoryOf(newId), 'health');
 
       // An edit that leaves the category as it was asks nothing and keeps the default.
@@ -392,7 +392,7 @@ void main() {
         postTime: DateTime(2026, 11, 12, 9).millisecondsSinceEpoch,
         categoryId: 'health',
         type: TransactionType.withdraw,
-        rememberShop: false,
+        shop: ShopUpdate.none,
       );
       await openSheet(tester, s);
       await tester.tap(find.widgetWithText(ChoiceChip, 'Kedai Contoh'));
@@ -868,8 +868,7 @@ class _GatedExpenses extends ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
-    bool rememberShop = true,
-    bool applyToPast = true,
+    ShopUpdate shop = ShopUpdate.setDefaultAndPast,
   }) async {
     await gate.future;
     return super.addManualExpense(
@@ -880,8 +879,7 @@ class _GatedExpenses extends ExpenseRepository {
       notes: notes,
       type: type,
       privateToGroups: privateToGroups,
-      rememberShop: rememberShop,
-      applyToPast: applyToPast,
+      shop: shop,
     );
   }
 

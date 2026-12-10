@@ -18,6 +18,18 @@ import 'watch.dart';
 
 const _recentInPeriod = 5;
 
+/// What saving a payment does to its shop's default category.
+enum ShopUpdate {
+  /// Only this payment gets the category.
+  none,
+
+  /// The category becomes the shop's default. Past payments stay.
+  setDefault,
+
+  /// The category becomes the shop's default, and the shop's past payments get it too.
+  setDefaultAndPast,
+}
+
 String? _blankToNull(String? text) {
   final trimmed = text?.trim();
   return trimmed == null || trimmed.isEmpty ? null : trimmed;
@@ -201,8 +213,8 @@ class ExpenseRepository {
     return true;
   });
 
-  /// Saves the edit. With [rememberShop], the category becomes the shop's default, and with
-  /// [applyToPast] a new category also changes the past payments from the shop.
+  /// Saves the edit, and changes the shop as [shop] says. Past payments change only when the
+  /// category is new.
   /// Returns an Undo for the change of past payments, or null when no past payment changed.
   Future<Undoable?> updateExpense(
     String id, {
@@ -213,21 +225,22 @@ class ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
-    bool rememberShop = true,
-    bool applyToPast = true,
+    ShopUpdate shop = ShopUpdate.setDefaultAndPast,
   }) async {
     final existing = await getById(id);
     if (existing == null) return null;
     // A new category applies to every payment from this shop in the same direction, past ones included.
-    final undo = rememberShop
-        ? await _rememberShop(
+    final undo = shop == ShopUpdate.none
+        ? null
+        : await _rememberShop(
             merchant,
             type,
             categoryId,
-            applyToPast: applyToPast && categoryId != existing.categoryId,
+            applyToPast:
+                shop == ShopUpdate.setDefaultAndPast &&
+                categoryId != existing.categoryId,
             excludeId: id,
-          )
-        : null;
+          );
     await _db
         .update(_db.expenses)
         .replace(
@@ -256,8 +269,7 @@ class ExpenseRepository {
   }
 
   /// A payment that the owner types in, for one that came without a readable notification.
-  /// With [rememberShop], the category becomes the shop's default, and with [applyToPast]
-  /// it changes the shop's past payments too.
+  /// It changes the shop as [shop] says.
   /// Returns its id, and an Undo for the change of past payments from the shop, if any.
   Future<({String id, Undoable? undo})> addManualExpense({
     required Decimal amount,
@@ -267,19 +279,18 @@ class ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
-    bool rememberShop = true,
-    bool applyToPast = true,
+    ShopUpdate shop = ShopUpdate.setDefaultAndPast,
   }) async {
     final id = newId();
-    final undo = rememberShop
-        ? await _rememberShop(
+    final undo = shop == ShopUpdate.none
+        ? null
+        : await _rememberShop(
             merchant,
             type,
             categoryId,
-            applyToPast: applyToPast,
+            applyToPast: shop == ShopUpdate.setDefaultAndPast,
             excludeId: id,
-          )
-        : null;
+          );
     final expense = Expense(
       id: id,
       amount: AmountFormatter.toMoney(amount),
