@@ -410,6 +410,8 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
             mostUsedIds: vm.mostUsedIds,
             onEdit: vm.edit,
             onMoreCategories: () => _pickCategory(card),
+            useForShop: vm.useForShop(card.payment.id),
+            onUseForShop: (on) => vm.setUseForShop(card.payment.id, on),
           ),
         ),
       ),

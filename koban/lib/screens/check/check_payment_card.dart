@@ -39,6 +39,8 @@ class CheckPaymentCard extends StatefulWidget {
     required this.mostUsedIds,
     required this.onEdit,
     required this.onMoreCategories,
+    this.useForShop = true,
+    this.onUseForShop,
   });
 
   final CheckCard card;
@@ -46,6 +48,10 @@ class CheckPaymentCard extends StatefulWidget {
   final List<String> mostUsedIds;
   final Future<void> Function(PendingPayment edited) onEdit;
   final VoidCallback onMoreCategories;
+
+  /// The box "Use this category for new payments from the shop", when the card asks it.
+  final bool useForShop;
+  final ValueChanged<bool>? onUseForShop;
 
   @override
   State<CheckPaymentCard> createState() => CheckPaymentCardState();
@@ -83,6 +89,10 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
     if (edited != p) await widget.onEdit(edited);
     return true;
   }
+
+  String _nameOf(String? id) =>
+      widget.categories.where((c) => c.id == id).firstOrNull?.name ??
+      'Uncategorized';
 
   Future<void> _pickDate() async {
     final picked = await showPastDatePicker(
@@ -261,6 +271,29 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
             onMore: widget.onMoreCategories,
             padding: EdgeInsets.zero,
           ),
+          if (CheckPaymentsViewModel.asksShop(card))
+            // Its own see-through Material, so the white card does not hide the tap ripple.
+            Material(
+              type: MaterialType.transparency,
+              child: CheckboxListTile(
+                value: widget.useForShop,
+                onChanged: (v) => widget.onUseForShop?.call(v ?? false),
+                contentPadding: EdgeInsets.zero,
+                controlAffinity: ListTileControlAffinity.leading,
+                title: Text(
+                  'Use ${card.categoryName} for new '
+                  '${payment.merchant!.trim()} payments',
+                ),
+                subtitle: Text(
+                  widget.useForShop
+                      ? 'New ${payment.merchant!.trim()} payments get '
+                            '${card.categoryName}.'
+                      : 'Only this payment is ${card.categoryName}. '
+                            '${payment.merchant!.trim()} stays '
+                            '${_nameOf(card.shopDefaultId)}.',
+                ),
+              ),
+            ),
           if (topUp)
             _Note(
               icon: Icons.swap_horiz,

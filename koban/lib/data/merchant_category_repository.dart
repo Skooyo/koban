@@ -15,6 +15,12 @@ class MerchantCategoryRepository {
     return key == null || key.isEmpty ? null : key;
   }
 
+  /// Every shop's default category, by [normalizeKey] of the shop.
+  Stream<Map<String, String>> watchAll() => _db
+      .select(_db.merchantCategoryMap)
+      .watch()
+      .map((rows) => {for (final r in rows) r.merchantKey: r.categoryId});
+
   Future<String?> categoryIdForMerchant(String? merchant) async {
     final key = normalizeKey(merchant);
     if (key == null) return null;

@@ -18,6 +18,18 @@ import 'watch.dart';
 
 const _recentInPeriod = 5;
 
+/// What saving a payment does to its shop's default category.
+enum ShopUpdate {
+  /// Only this payment gets the category.
+  none,
+
+  /// The category becomes the shop's default. Past payments stay.
+  setDefault,
+
+  /// The category becomes the shop's default, and the shop's past payments get it too.
+  setDefaultAndPast,
+}
+
 String? _blankToNull(String? text) {
   final trimmed = text?.trim();
   return trimmed == null || trimmed.isEmpty ? null : trimmed;
@@ -146,63 +158,69 @@ class ExpenseRepository {
   Future<Expense?> getById(String id) => _db.expenseById(id).getSingleOrNull();
 
   /// Saves a waiting payment that the owner confirmed, with the values of the card.
+  /// An edited card teaches the shop its category, unless [oneOff]: then only this payment
+  /// gets it. Past payments never change from here.
   /// Returns false when a payment already covers it. One transaction, so a
   /// capture of another connection cannot race the duplicate check.
-  Future<bool> saveConfirmed(PendingPayment p) => _db.transaction(() async {
-    final amount = AmountFormatter.toMoney(p.amount);
-    final duplicate =
-        !p.dedupKey.startsWith(forcedDedupPrefix) &&
-        await _db.hasExpenseFor(
+  Future<bool> saveConfirmed(PendingPayment p, {bool oneOff = false}) =>
+      _db.transaction(() async {
+        final amount = AmountFormatter.toMoney(p.amount);
+        final duplicate =
+            !p.dedupKey.startsWith(forcedDedupPrefix) &&
+            await _db.hasExpenseFor(
+              amount: amount,
+              transactionType: p.transactionType,
+              merchant: p.merchant,
+              postTime: p.notificationPostTime,
+              dedupKey: p.dedupKey,
+              notificationKey: p.notificationKey,
+            );
+        if (duplicate) return false;
+
+        // The category of the card wins over the merchant memory.
+        final categoryId =
+            p.categoryId ?? await _merchants.categoryIdForMerchant(p.merchant);
+        final expense = Expense(
+          id: newId(),
           amount: amount,
-          transactionType: p.transactionType,
+          currency: p.currency,
           merchant: p.merchant,
-          postTime: p.notificationPostTime,
+          rawNotificationText: p.rawNotificationText,
+          sourcePackage: p.sourcePackage,
+          notificationPostTime: p.notificationPostTime,
+          createdAt: _now().millisecondsSinceEpoch,
           dedupKey: p.dedupKey,
+          status: p.edited ? ExpenseStatus.edited : ExpenseStatus.autoSaved,
+          // The owner checked this payment.
+          confidence: ParseConfidence.high,
           notificationKey: p.notificationKey,
+          categoryId: categoryId,
+          transactionType: p.transactionType,
+          privateToGroups: false,
         );
-    if (duplicate) return false;
+        // A new id cannot conflict, so the insert always adds the row.
+        await _db.into(_db.expenses).insert(expense);
+        if (p.edited && !oneOff) {
+          await _merchants.saveMapping(p.merchant, categoryId);
+        }
+        if (expense.transactionType == TransactionType.receive) {
+          try {
+            await _splits.suggestRepayment(expense);
+          } catch (e, s) {
+            developer.log(
+              'Repayment suggestion failed',
+              name: 'ExpenseRepository',
+              error: e,
+              stackTrace: s,
+            );
+          }
+        }
+        return true;
+      });
 
-    // The category of the card wins over the merchant memory.
-    final categoryId =
-        p.categoryId ?? await _merchants.categoryIdForMerchant(p.merchant);
-    final expense = Expense(
-      id: newId(),
-      amount: amount,
-      currency: p.currency,
-      merchant: p.merchant,
-      rawNotificationText: p.rawNotificationText,
-      sourcePackage: p.sourcePackage,
-      notificationPostTime: p.notificationPostTime,
-      createdAt: _now().millisecondsSinceEpoch,
-      dedupKey: p.dedupKey,
-      status: p.edited ? ExpenseStatus.edited : ExpenseStatus.autoSaved,
-      // The owner checked this payment.
-      confidence: ParseConfidence.high,
-      notificationKey: p.notificationKey,
-      categoryId: categoryId,
-      transactionType: p.transactionType,
-      privateToGroups: false,
-    );
-    // A new id cannot conflict, so the insert always adds the row.
-    await _db.into(_db.expenses).insert(expense);
-    if (p.edited) await _merchants.saveMapping(p.merchant, categoryId);
-    if (expense.transactionType == TransactionType.receive) {
-      try {
-        await _splits.suggestRepayment(expense);
-      } catch (e, s) {
-        developer.log(
-          'Repayment suggestion failed',
-          name: 'ExpenseRepository',
-          error: e,
-          stackTrace: s,
-        );
-      }
-    }
-    return true;
-  });
-
-  /// Saves the edit. A new category also changes the past payments from the shop, unless
-  /// [applyToPast] is false. Returns an Undo for that change, or null when no past payment changed.
+  /// Saves the edit, and changes the shop as [shop] says. Past payments change only when the
+  /// category is new.
+  /// Returns an Undo for the change of past payments, or null when no past payment changed.
   Future<Undoable?> updateExpense(
     String id, {
     required Decimal amount,
@@ -212,18 +230,22 @@ class ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
-    bool applyToPast = true,
+    ShopUpdate shop = ShopUpdate.setDefaultAndPast,
   }) async {
     final existing = await getById(id);
     if (existing == null) return null;
     // A new category applies to every payment from this shop in the same direction, past ones included.
-    final undo = await _rememberShop(
-      merchant,
-      type,
-      categoryId,
-      applyToPast: applyToPast && categoryId != existing.categoryId,
-      excludeId: id,
-    );
+    final undo = shop == ShopUpdate.none
+        ? null
+        : await _rememberShop(
+            merchant,
+            type,
+            categoryId,
+            applyToPast:
+                shop == ShopUpdate.setDefaultAndPast &&
+                categoryId != existing.categoryId,
+            excludeId: id,
+          );
     await _db
         .update(_db.expenses)
         .replace(
@@ -252,6 +274,7 @@ class ExpenseRepository {
   }
 
   /// A payment that the owner types in, for one that came without a readable notification.
+  /// It changes the shop as [shop] says.
   /// Returns its id, and an Undo for the change of past payments from the shop, if any.
   Future<({String id, Undoable? undo})> addManualExpense({
     required Decimal amount,
@@ -261,16 +284,18 @@ class ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
-    bool applyToPast = true,
+    ShopUpdate shop = ShopUpdate.setDefaultAndPast,
   }) async {
     final id = newId();
-    final undo = await _rememberShop(
-      merchant,
-      type,
-      categoryId,
-      applyToPast: applyToPast,
-      excludeId: id,
-    );
+    final undo = shop == ShopUpdate.none
+        ? null
+        : await _rememberShop(
+            merchant,
+            type,
+            categoryId,
+            applyToPast: shop == ShopUpdate.setDefaultAndPast,
+            excludeId: id,
+          );
     final expense = Expense(
       id: id,
       amount: AmountFormatter.toMoney(amount),

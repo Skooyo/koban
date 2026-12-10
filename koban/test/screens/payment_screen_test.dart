@@ -286,7 +286,7 @@ void main() {
   });
 
   testWidgets(
-    'a new category with a shop offers to change past payments, and Undo puts them back',
+    'a new category with a shop offers to use it for all, and Undo puts the past back',
     (tester) async {
       final s = await testServices();
       final oldId = await addOne(s);
@@ -294,12 +294,18 @@ void main() {
       await typeAmount(tester, '9');
       await tester.enterText(find.byType(TextField).at(1), 'Kedai Contoh');
       await tester.pump();
-      const text = 'Also change 1 past Kedai Contoh payment to Health';
+      const text = 'Use Health for all Kedai Contoh payments';
       expect(find.text(text), findsNothing);
       await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Health'));
       await tester.tap(find.widgetWithText(ChoiceChip, 'Health'));
       await tester.pumpAndSettle();
       expect(find.text(text), findsOneWidget);
+      expect(
+        find.text(
+          'New Kedai Contoh payments get Health, and 1 past payment changes too.',
+        ),
+        findsOneWidget,
+      );
       expect(
         tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).value,
         true,
@@ -310,6 +316,7 @@ void main() {
         s.db.expenses,
       )..where((e) => e.id.equals(id))).getSingle()).categoryId;
       expect(await categoryOf(oldId), 'health');
+      expect(await s.merchants.categoryIdForMerchant('Kedai Contoh'), 'health');
       final saved = opener.result as PaymentClosed;
       expect(
         saved.message,
@@ -321,27 +328,98 @@ void main() {
     },
   );
 
-  testWidgets('the past payments box, unchecked, leaves them as they are', (
+  testWidgets(
+    'unticked, only this payment changes, and a later edit keeps the shop default',
+    (tester) async {
+      final s = await testServices();
+      final oldId = await addOne(s);
+      final opener = await openSheet(tester, s);
+      await typeAmount(tester, '9');
+      await tester.enterText(find.byType(TextField).at(1), 'Kedai Contoh');
+      await tester.ensureVisible(
+        find.widgetWithText(ChoiceChip, 'Food & Dining'),
+      );
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Food & Dining'));
+      await tester.pumpAndSettle();
+      // The shop's own default asks nothing.
+      expect(find.byType(CheckboxListTile), findsNothing);
+      await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Health'));
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Health'));
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(find.byType(CheckboxListTile));
+      await tester.tap(find.byType(CheckboxListTile));
+      await tester.pump();
+      expect(
+        find.text(
+          'Only this payment is Health. Kedai Contoh stays Food & Dining.',
+        ),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Save payment'));
+      await tester.pumpAndSettle();
+      Future<String?> categoryOf(String id) async => (await (s.db.select(
+        s.db.expenses,
+      )..where((e) => e.id.equals(id))).getSingle()).categoryId;
+      expect(await categoryOf(oldId), 'food');
+      expect((opener.result as PaymentClosed).undo, null);
+      expect(await s.merchants.categoryIdForMerchant('Kedai Contoh'), 'food');
+      final newId = (await s.db.select(s.db.expenses).get())
+          .singleWhere((e) => e.id != oldId)
+          .id;
+      expect(await categoryOf(newId), 'health');
+
+      // An edit that leaves the category as it was asks nothing and keeps the default.
+      await openSheet(tester, s, expenseId: newId);
+      await tester.enterText(find.byType(TextField).first, '1200');
+      await tester.pumpAndSettle();
+      expect(find.byType(CheckboxListTile), findsNothing);
+      await tester.tap(find.text('Save payment'));
+      await tester.pumpAndSettle();
+      expect(await categoryOf(newId), 'health');
+      expect(await categoryOf(oldId), 'food');
+      expect(await s.merchants.categoryIdForMerchant('Kedai Contoh'), 'food');
+    },
+  );
+
+  testWidgets(
+    'a recent shop chip fills the shop default, not its last one-off category',
+    (tester) async {
+      final s = await testServices();
+      await addOne(s);
+      await s.expenses.addManualExpense(
+        amount: Decimal.parse('8.00'),
+        merchant: 'Kedai Contoh',
+        postTime: DateTime(2026, 11, 12, 9).millisecondsSinceEpoch,
+        categoryId: 'health',
+        type: TransactionType.withdraw,
+        shop: ShopUpdate.none,
+      );
+      await openSheet(tester, s);
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Kedai Contoh'));
+      await tester.pumpAndSettle();
+      expect(
+        tester
+            .widget<ChoiceChip>(
+              find.widgetWithText(ChoiceChip, 'Food & Dining'),
+            )
+            .selected,
+        true,
+      );
+      expect(find.byType(CheckboxListTile), findsNothing);
+    },
+  );
+
+  testWidgets('a new shop name on an edit learns the payment category', (
     tester,
   ) async {
     final s = await testServices();
-    final oldId = await addOne(s);
-    final opener = await openSheet(tester, s);
-    await typeAmount(tester, '9');
-    await tester.enterText(find.byType(TextField).at(1), 'Kedai Contoh');
-    await tester.ensureVisible(find.widgetWithText(ChoiceChip, 'Health'));
-    await tester.tap(find.widgetWithText(ChoiceChip, 'Health'));
+    final id = await addOne(s);
+    await openSheet(tester, s, expenseId: id);
+    await tester.enterText(find.byType(TextField).at(1), 'Kedai Baru');
     await tester.pumpAndSettle();
-    await tester.ensureVisible(find.byType(CheckboxListTile));
-    await tester.tap(find.byType(CheckboxListTile));
-    await tester.pump();
     await tester.tap(find.text('Save payment'));
     await tester.pumpAndSettle();
-    final old = await (s.db.select(
-      s.db.expenses,
-    )..where((e) => e.id.equals(oldId))).getSingle();
-    expect(old.categoryId, 'food');
-    expect((opener.result as PaymentClosed).undo, null);
+    expect(await s.merchants.categoryIdForMerchant('Kedai Baru'), 'food');
   });
 
   testWidgets(
@@ -790,7 +868,7 @@ class _GatedExpenses extends ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
-    bool applyToPast = true,
+    ShopUpdate shop = ShopUpdate.setDefaultAndPast,
   }) async {
     await gate.future;
     return super.addManualExpense(
@@ -801,7 +879,7 @@ class _GatedExpenses extends ExpenseRepository {
       notes: notes,
       type: type,
       privateToGroups: privateToGroups,
-      applyToPast: applyToPast,
+      shop: shop,
     );
   }
 
