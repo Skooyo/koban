@@ -137,7 +137,6 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final editing = _vm.isEditing;
     final valid = AmountInput.toAmount(f.amountText) != null;
     final splitting = _vm.splitWithFriends && !income;
-    final pastCount = _vm.pastCount;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -205,17 +204,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         onChanged: _vm.setMerchant,
                         singleLine: true,
                       ),
-                      if (pastCount > 0)
+                      if (_vm.showShopChoice)
                         CheckboxListTile(
-                          value: _vm.changePast,
-                          onChanged: (v) => _vm.setChangePast(v ?? false),
+                          value: _vm.useForShop,
+                          onChanged: (v) => _vm.setUseForShop(v ?? false),
                           contentPadding: EdgeInsets.zero,
                           controlAffinity: ListTileControlAffinity.leading,
                           title: Text(
-                            'Also change $pastCount past ${f.merchant.trim()} '
-                            '${pastCount == 1 ? 'payment' : 'payments'} '
-                            'to ${_categoryName(f.categoryId)}',
+                            'Use ${_categoryName(f.categoryId)} for all '
+                            '${f.merchant.trim()} payments',
                           ),
+                          subtitle: Text(_shopChoiceHint(f)),
                         ),
                       _LabeledField(
                         label: 'Note (optional)',
@@ -318,6 +317,24 @@ class _PaymentScreenState extends State<PaymentScreen> {
       if (c.id == id) return c.name;
     }
     return 'this category';
+  }
+
+  /// What the shop checkbox does, ticked or not.
+  String _shopChoiceHint(PaymentForm f) {
+    final shop = f.merchant.trim();
+    final category = _categoryName(f.categoryId);
+    if (!_vm.useForShop) {
+      final shopDefault = _vm.shopDefaultId;
+      return shopDefault == null
+          ? 'Only this payment is $category.'
+          : 'Only this payment is $category. $shop stays '
+                '${_categoryName(shopDefault)}.';
+    }
+    final n = _vm.pastCount;
+    return n == 0
+        ? 'New $shop payments get $category.'
+        : 'New $shop payments get $category, and $n past '
+              '${n == 1 ? 'payment changes' : 'payments change'} too.';
   }
 }
 

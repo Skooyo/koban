@@ -201,8 +201,9 @@ class ExpenseRepository {
     return true;
   });
 
-  /// Saves the edit. A new category also changes the past payments from the shop, unless
-  /// [applyToPast] is false. Returns an Undo for that change, or null when no past payment changed.
+  /// Saves the edit. With [rememberShop], the category becomes the shop's default, and a new
+  /// category also changes the past payments from the shop. Without it, only this payment changes.
+  /// Returns an Undo for the change of past payments, or null when no past payment changed.
   Future<Undoable?> updateExpense(
     String id, {
     required Decimal amount,
@@ -212,18 +213,20 @@ class ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
-    bool applyToPast = true,
+    bool rememberShop = true,
   }) async {
     final existing = await getById(id);
     if (existing == null) return null;
     // A new category applies to every payment from this shop in the same direction, past ones included.
-    final undo = await _rememberShop(
-      merchant,
-      type,
-      categoryId,
-      applyToPast: applyToPast && categoryId != existing.categoryId,
-      excludeId: id,
-    );
+    final undo = rememberShop
+        ? await _rememberShop(
+            merchant,
+            type,
+            categoryId,
+            applyToPast: categoryId != existing.categoryId,
+            excludeId: id,
+          )
+        : null;
     await _db
         .update(_db.expenses)
         .replace(
@@ -252,6 +255,7 @@ class ExpenseRepository {
   }
 
   /// A payment that the owner types in, for one that came without a readable notification.
+  /// With [rememberShop], the category becomes the shop's default and changes its past payments.
   /// Returns its id, and an Undo for the change of past payments from the shop, if any.
   Future<({String id, Undoable? undo})> addManualExpense({
     required Decimal amount,
@@ -261,16 +265,18 @@ class ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
-    bool applyToPast = true,
+    bool rememberShop = true,
   }) async {
     final id = newId();
-    final undo = await _rememberShop(
-      merchant,
-      type,
-      categoryId,
-      applyToPast: applyToPast,
-      excludeId: id,
-    );
+    final undo = rememberShop
+        ? await _rememberShop(
+            merchant,
+            type,
+            categoryId,
+            applyToPast: true,
+            excludeId: id,
+          )
+        : null;
     final expense = Expense(
       id: id,
       amount: AmountFormatter.toMoney(amount),

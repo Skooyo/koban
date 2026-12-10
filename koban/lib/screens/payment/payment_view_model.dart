@@ -191,9 +191,13 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   bool _saving = false;
   bool _disposed = false;
   bool _splitWithFriends = false;
-  bool _changePast = true;
+  bool _useForShop = true;
   int _pastCount = 0;
+  String? _shopDefaultId;
   String _pastKey = '';
+
+  /// The latest read of the shop's default and past count. Save waits for it.
+  Future<void>? _shopLookup;
   PaymentResult? _closeNow;
 
   bool get isEditing => _expenseId != null;
@@ -229,19 +233,37 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   /// True: Save opens the split editor for the new payment. Only when adding a payment.
   bool get splitWithFriends => _splitWithFriends;
 
-  /// How many past payments from this shop the picked category would change. Zero hides the checkbox.
-  int get pastCount {
+  /// How many past payments from this shop the picked category would change.
+  int get pastCount => _pastCount;
+
+  /// The category the shop gets by default. Null when Koban has none for it.
+  String? get shopDefaultId => _shopDefaultId;
+
+  /// True when the owner picked a category that is not the shop's default, so the page asks
+  /// whether it is for all payments from the shop or only this one. A new shop asks nothing.
+  bool get showShopChoice {
     final f = _form;
-    final changes =
-        f != null &&
+    return f != null &&
         f.categoryId != null &&
         f.categoryId != _loadedCategoryId &&
-        f.merchant.trim().isNotEmpty;
-    return changes ? _pastCount : 0;
+        f.merchant.trim().isNotEmpty &&
+        f.categoryId != _shopDefaultId &&
+        (_shopDefaultId != null || _pastCount > 0);
   }
 
-  /// The checkbox "Also change N past payments". On by default.
-  bool get changePast => _changePast;
+  /// The checkbox "Use this category for all payments from the shop". On by default.
+  bool get useForShop => _useForShop;
+
+  /// Off: only this payment gets the category. A shop with no default learns it when the
+  /// category or the shop changed. A payment left as it was never touches the shop.
+  bool get _rememberShop {
+    if (showShopChoice) return _useForShop;
+    final f = _form;
+    String shop(PaymentForm? f) => f?.merchant.trim().toLowerCase() ?? '';
+    final changed =
+        f?.categoryId != _loadedCategoryId || shop(f) != shop(_initial);
+    return changed && _shopDefaultId == null;
+  }
 
   /// Set when the page must close at once: the edited payment does not exist.
   PaymentResult? get closeNow => _closeNow;
@@ -284,10 +306,11 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     if (f == null) return;
     _form = change(f);
     notifyListeners();
-    _countPast();
+    _shopLookup = _countPast();
   }
 
-  /// Counts the past payments the picked category would change, when the shop, category or direction changed.
+  /// Reads the shop's default and counts the past payments the picked category would change,
+  /// when the shop, category or direction changed.
   Future<void> _countPast() async {
     final f = _form;
     final category = f?.categoryId;
@@ -296,7 +319,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     if (key == _pastKey) return;
     _pastKey = key;
     _pastCount = 0;
-    _changePast = true;
+    _useForShop = true;
+    final shopDefault = await _s.merchants.categoryIdForMerchant(f.merchant);
     final count = await _s.expenses.countPastForShop(
       f.merchant,
       f.type,
@@ -304,6 +328,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
       excludeId: _expenseId,
     );
     if (_disposed || key != _pastKey) return;
+    _shopDefaultId = shopDefault;
     _pastCount = count;
     notifyListeners();
   }
@@ -313,13 +338,18 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   void setCategory(String? id) => _edit((f) => f.copyWith(categoryId: id));
   void setDate(int ms) => _edit((f) => f.copyWith(postTime: ms));
 
-  /// A recent-shop chip: fills Shop, and the category that shop last had.
-  void pickRecentShop(RecentShop shop) => _edit(
-    (f) => f.copyWith(
-      merchant: shop.name,
-      categoryId: shop.categoryId ?? f.categoryId,
-    ),
-  );
+  /// A recent-shop chip: fills Shop, and the shop's default category, else the one it last had.
+  /// Not only the last one: that may be a one-off, and would offer to become the default.
+  Future<void> pickRecentShop(RecentShop shop) async {
+    final shopDefault = await _s.merchants.categoryIdForMerchant(shop.name);
+    if (_disposed) return;
+    _edit(
+      (f) => f.copyWith(
+        merchant: shop.name,
+        categoryId: shopDefault ?? shop.categoryId ?? f.categoryId,
+      ),
+    );
+  }
 
   void setMerchant(String s) => _edit((f) => f.copyWith(merchant: s));
   void setNotes(String s) => _edit((f) => f.copyWith(notes: s));
@@ -329,8 +359,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     notifyListeners();
   }
 
-  void setChangePast(bool on) {
-    _changePast = on;
+  void setUseForShop(bool on) {
+    _useForShop = on;
     notifyListeners();
   }
 
@@ -356,6 +386,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     if (f == null || amount == null || _saving) return null;
     _saving = true;
     notifyListeners();
+    // The shop choice needs the shop's real default, not one still on its way.
+    await _shopLookup;
     final merchant = f.merchant.trim().isEmpty ? null : f.merchant;
     final notes = f.notes.trim().isEmpty ? null : f.notes;
     final id = _expenseId;
@@ -369,7 +401,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
         notes: notes,
         type: f.type,
         privateToGroups: f.privateToGroups,
-        applyToPast: _changePast,
+        rememberShop: _rememberShop,
       );
       undo = added.undo;
       if (split) {
@@ -389,7 +421,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
         notes: notes,
         type: f.type,
         privateToGroups: f.privateToGroups,
-        applyToPast: _changePast,
+        rememberShop: _rememberShop,
       );
       if (split) {
         return PaymentOpenSplit(
