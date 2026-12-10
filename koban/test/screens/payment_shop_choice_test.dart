@@ -7,6 +7,9 @@ import 'package:koban/screens/payment/payment_view_model.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/harness.dart';
+import 'check_payments_screen_test.dart' show endHold, openCheck, saveButton;
+import 'check_payments_ux_test.dart' as check show addOne;
+import 'check_payments_view_model_test.dart' show maeDevice;
 import 'payment_screen_test.dart' show addOne, openSheet, typeAmount;
 
 /// The shop choice on the payment page: a category that is not the shop's default asks
@@ -155,5 +158,57 @@ void main() {
     await save(tester);
     expect(await categoryOf(s, oneOff), 'health');
     expect(await s.merchants.categoryIdForMerchant('Kedai Contoh'), 'food');
+  });
+
+  /// A Check payments card from RESTORAN CONTOH, a shop whose default is Food & Dining.
+  /// The owner picks Health on the card, then saves it with the box as [tick] leaves it.
+  Future<AppServices> saveCardAsHealth(
+    WidgetTester tester, {
+    required bool tick,
+  }) async {
+    final s = await testServices(device: maeDevice());
+    await s.merchants.saveMapping('RESTORAN CONTOH', 'food');
+    await check.addOne(s);
+    await openCheck(tester, s);
+    expect(box, findsNothing);
+    await pick(tester, 'Health');
+    expect(
+      find.text('Use Health for new RESTORAN CONTOH payments'),
+      findsOneWidget,
+    );
+    expect(tester.widget<CheckboxListTile>(box).value, true);
+    if (!tick) {
+      await tester.tap(box);
+      await tester.pumpAndSettle();
+      expect(
+        find.text(
+          'Only this payment is Health. RESTORAN CONTOH stays Food & Dining.',
+        ),
+        findsOneWidget,
+      );
+    }
+    await tester.tap(saveButton);
+    await tester.pumpAndSettle();
+    await endHold(tester);
+    final saved = (await s.db.select(s.db.expenses).get()).single;
+    expect(saved.categoryId, 'health');
+    return s;
+  }
+
+  testWidgets('a card picked as a one-off keeps the shop default', (
+    tester,
+  ) async {
+    final s = await saveCardAsHealth(tester, tick: false);
+    expect(await s.merchants.categoryIdForMerchant('RESTORAN CONTOH'), 'food');
+  });
+
+  testWidgets('a card with the box ticked makes the pick the shop default', (
+    tester,
+  ) async {
+    final s = await saveCardAsHealth(tester, tick: true);
+    expect(
+      await s.merchants.categoryIdForMerchant('RESTORAN CONTOH'),
+      'health',
+    );
   });
 }

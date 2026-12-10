@@ -42,6 +42,16 @@ class PaymentChecks {
   final int Function() _now;
   final Duration _hold;
 
+  // ponytail: kept in memory, so an app restart before the save ticks the box again.
+  // The box shows again then, so the owner sees it. Upgrade: a column on pending_payments.
+  final _oneOff = <String>{};
+
+  /// True when the owner unticked "Use this category for new payments from the shop" on the card.
+  bool isOneOff(String id) => _oneOff.contains(id);
+
+  void setOneOff(String id, bool on) =>
+      on ? _oneOff.add(id) : _oneOff.remove(id);
+
   /// The hold and Undo window: 6000 ms (DESIGN.md; 0.1.1 had 4000 ms).
   Duration get holdWindow => _hold;
 
@@ -198,8 +208,12 @@ class PaymentChecks {
             _db.pendingPayments,
           )..where((t) => t.id.equals(id))).getSingleOrNull();
           if (payment == null) continue;
+          final oneOff = _oneOff.remove(id);
           if (entry.save) {
-            final inserted = await _expenses.saveConfirmed(payment);
+            final inserted = await _expenses.saveConfirmed(
+              payment,
+              oneOff: oneOff,
+            );
             // A payment covers the card in both outcomes, so the card goes.
             await _deleteCard(payment.id);
             done.add((

@@ -20,12 +20,16 @@ class CheckCard {
     required this.appName,
     required this.categoryId,
     required this.categoryName,
+    this.shopDefaultId,
   });
 
   final PendingPayment payment;
   final String appName;
   final String? categoryId;
   final String categoryName;
+
+  /// The category the shop gets by default. Null when Koban has none for it.
+  final String? shopDefaultId;
 }
 
 /// The state of Check payments. A port of `CheckPaymentsViewModel.kt`.
@@ -127,8 +131,8 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
     }
     final cards = <CheckCard>[];
     for (final p in rows) {
-      final id =
-          p.categoryId ?? await _s.merchants.categoryIdForMerchant(p.merchant);
+      final shopDefault = await _s.merchants.categoryIdForMerchant(p.merchant);
+      final id = p.categoryId ?? shopDefault;
       final known = names.containsKey(id) ? id : null;
       cards.add(
         CheckCard(
@@ -136,6 +140,7 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
           appName: _appNames[p.sourcePackage]!,
           categoryId: known,
           categoryName: names[known] ?? CategoryRepository.uncategorizedName,
+          shopDefaultId: shopDefault,
         ),
       );
     }
@@ -156,6 +161,24 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
 
   void _notify() {
     if (!_disposed) notifyListeners();
+  }
+
+  /// True when the owner picked a category on the card that is not the shop's default, so the
+  /// card asks whether it is for new payments from the shop or only this one.
+  /// A shop with no default asks nothing: it learns the category.
+  static bool asksShop(CheckCard c) =>
+      c.payment.edited &&
+      c.categoryId != null &&
+      c.shopDefaultId != null &&
+      c.categoryId != c.shopDefaultId &&
+      (c.payment.merchant ?? '').trim().isNotEmpty;
+
+  /// The card's box "Use this category for new payments from the shop". On by default.
+  bool useForShop(String id) => !_s.paymentChecks.isOneOff(id);
+
+  void setUseForShop(String id, bool on) {
+    _s.paymentChecks.setOneOff(id, !on);
+    notifyListeners();
   }
 
   /// True when Koban is sure of every field of the card: the direction, the shop,
