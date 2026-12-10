@@ -869,6 +869,7 @@ class _GatedExpenses extends ExpenseRepository {
     required TransactionType type,
     bool privateToGroups = false,
     bool rememberShop = true,
+    bool applyToPast = true,
   }) async {
     await gate.future;
     return super.addManualExpense(
@@ -880,6 +881,7 @@ class _GatedExpenses extends ExpenseRepository {
       type: type,
       privateToGroups: privateToGroups,
       rememberShop: rememberShop,
+      applyToPast: applyToPast,
     );
   }
 

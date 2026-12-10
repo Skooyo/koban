@@ -201,8 +201,8 @@ class ExpenseRepository {
     return true;
   });
 
-  /// Saves the edit. With [rememberShop], the category becomes the shop's default, and a new
-  /// category also changes the past payments from the shop. Without it, only this payment changes.
+  /// Saves the edit. With [rememberShop], the category becomes the shop's default, and with
+  /// [applyToPast] a new category also changes the past payments from the shop.
   /// Returns an Undo for the change of past payments, or null when no past payment changed.
   Future<Undoable?> updateExpense(
     String id, {
@@ -214,6 +214,7 @@ class ExpenseRepository {
     required TransactionType type,
     bool privateToGroups = false,
     bool rememberShop = true,
+    bool applyToPast = true,
   }) async {
     final existing = await getById(id);
     if (existing == null) return null;
@@ -223,7 +224,7 @@ class ExpenseRepository {
             merchant,
             type,
             categoryId,
-            applyToPast: categoryId != existing.categoryId,
+            applyToPast: applyToPast && categoryId != existing.categoryId,
             excludeId: id,
           )
         : null;
@@ -255,7 +256,8 @@ class ExpenseRepository {
   }
 
   /// A payment that the owner types in, for one that came without a readable notification.
-  /// With [rememberShop], the category becomes the shop's default and changes its past payments.
+  /// With [rememberShop], the category becomes the shop's default, and with [applyToPast]
+  /// it changes the shop's past payments too.
   /// Returns its id, and an Undo for the change of past payments from the shop, if any.
   Future<({String id, Undoable? undo})> addManualExpense({
     required Decimal amount,
@@ -266,6 +268,7 @@ class ExpenseRepository {
     required TransactionType type,
     bool privateToGroups = false,
     bool rememberShop = true,
+    bool applyToPast = true,
   }) async {
     final id = newId();
     final undo = rememberShop
@@ -273,7 +276,7 @@ class ExpenseRepository {
             merchant,
             type,
             categoryId,
-            applyToPast: true,
+            applyToPast: applyToPast,
             excludeId: id,
           )
         : null;
