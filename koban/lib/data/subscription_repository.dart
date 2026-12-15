@@ -103,6 +103,34 @@ class TrackedTrial extends TrackedSubscription {
       : SubscriptionRules.monthlyCost(priceAfterTrial!, period);
 }
 
+/// The subscription of a shop, as a payment of that shop shows it.
+class SubscriptionMark {
+  const SubscriptionMark({
+    required this.id,
+    required this.name,
+    required this.period,
+  });
+
+  final String id;
+  final String name;
+  final SubscriptionPeriod period;
+}
+
+/// The tracked and cancelled subscriptions by shop key. Payments of these shops show a marker.
+class SubscriptionMarks {
+  const SubscriptionMarks(this._byKey);
+
+  static const none = SubscriptionMarks({});
+
+  final Map<String, SubscriptionMark> _byKey;
+
+  /// The subscription of the shop [merchant] as a payment names it, or null.
+  SubscriptionMark? of(String? merchant) {
+    final key = MerchantNormalizer.key(merchant);
+    return key == null ? null : _byKey[key];
+  }
+}
+
 /// The subscriptions the owner tracks (issue: subscription tracking, phase 1).
 /// It finds shops that charge on a schedule, keeps the owner's answer for each, and
 /// gives back what the payments say. Money is MYR in the screens for now.
@@ -186,6 +214,21 @@ class SubscriptionRepository {
   Stream<Set<String>> watchSubscriptionMerchantKeys() =>
       watchTables(_db, {_db.subscriptions}, () async {
         return {for (final key in await _db.trackedMerchantKeys().get()) ?key};
+      });
+
+  /// The subscription of each shop that is tracked or cancelled. Activity, Home and the payment page mark its payments.
+  Stream<SubscriptionMarks> watchMarks() =>
+      watchTables(_db, {_db.subscriptions}, () async {
+        final rows = await _db.select(_db.subscriptions).get();
+        return SubscriptionMarks({
+          for (final r in rows)
+            if (r.merchantKey != null && r.state != SubscriptionState.ignored)
+              r.merchantKey!: SubscriptionMark(
+                id: r.id,
+                name: r.name,
+                period: r.period,
+              ),
+        });
       });
 
   /// Tracks the shop of [candidate]. A shop that is tracked or cancelled already stays as it is.

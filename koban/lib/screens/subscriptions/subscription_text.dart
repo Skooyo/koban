@@ -1,5 +1,7 @@
 import 'package:decimal/decimal.dart';
 
+import '../../data/subscription_alerts.dart';
+import '../../data/subscription_overview.dart';
 import '../../data/subscription_repository.dart';
 import '../../rules/amount_formatter.dart';
 import '../../rules/subscription_rules.dart';
@@ -56,4 +58,56 @@ String nextChargeText(int nextChargeAt, int nowMs, DateTime now) {
   final late = SubscriptionRules.daysBetween(nowMs, nextChargeAt) < 0;
   final date = shortDateLabel(nextChargeAt, now);
   return late ? 'Expected $date, no charge seen yet' : 'About $date';
+}
+
+/// "RM 89" for the nearest ringgit: a charge that comes later is only about this much.
+String wholeMoneyIn(Decimal amount, String currency) =>
+    '${AmountFormatter.currencySymbol(currency)} '
+    '${AmountFormatter.formatGrouped(amount.round()).split('.').first}';
+
+/// "today", "tomorrow" or "in 3 days".
+String _when(int days) => switch (days) {
+  0 => 'today',
+  1 => 'tomorrow',
+  _ => 'in $days days',
+};
+
+/// The Home row title: "ChatGPT charges in 3 days", "Canva Pro trial ends tomorrow"
+/// or "ChatGPT charged you RM 89.40 after you cancelled".
+String alertTitle(SubscriptionAlert a) {
+  final sub = a.subscription;
+  return switch (a.kind) {
+    SubscriptionAlertKind.chargedAfterCancel =>
+      '${sub.name} charged you ${moneyIn(a.amount!, sub.currency)} after you cancelled',
+    SubscriptionAlertKind.chargeDue =>
+      '${sub.name} charges ${_when(a.daysAway)}',
+    SubscriptionAlertKind.trialEnding =>
+      '${sub.name} trial ends ${_when(a.daysAway)}',
+  };
+}
+
+/// The Home row line under the title. [now] only picks the year of a date.
+String alertSubtitle(SubscriptionAlert a, DateTime now) {
+  final sub = a.subscription;
+  return switch (a.kind) {
+    SubscriptionAlertKind.chargedAfterCancel =>
+      'You cancelled on ${shortDateLabel(sub.cancelledAt!, now)}',
+    SubscriptionAlertKind.chargeDue =>
+      'About ${wholeMoneyIn(a.amount!, sub.currency)} on ${weekdayDateLabel(a.atMs)}',
+    SubscriptionAlertKind.trialEnding =>
+      a.amount == null
+          ? 'Cancel it before then'
+          : 'Then ${moneyIn(a.amount!, sub.currency)} ${perPeriod(sub.period)}',
+  };
+}
+
+/// "4 active, 1 free trial, 1 cancelled". A part with none is left out. "None yet" when all are none.
+String overviewCounts(SubscriptionOverview o) {
+  final parts = [
+    if (o.comingUp.isNotEmpty) '${o.comingUp.length} active',
+    if (o.trials.isNotEmpty)
+      '${o.trials.length} free ${o.trials.length == 1 ? 'trial' : 'trials'}',
+    if (o.cancelled.isNotEmpty) '${o.cancelled.length} cancelled',
+  ];
+  return parts.isEmpty ? 'None yet' : parts.join(', ');
 }

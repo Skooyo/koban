@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart' hide Category;
 import '../../app/app_services.dart';
 import '../../capture/listener_control.dart';
 import '../../data/database.dart';
+import '../../data/subscription_overview.dart';
 import '../../data/undoable.dart';
 import '../../data/user_error.dart';
 import '../../rules/amount_formatter.dart';
@@ -47,6 +48,12 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
         notifyListeners();
       }, onError: onLoadError),
     );
+    _subs.add(
+      _s.subscriptions.watchTracked().listen((rows) {
+        _subscriptions = SubscriptionOverview(rows);
+        notifyListeners();
+      }, onError: onLoadError),
+    );
     for (final l in _listenables) {
       l.addListener(notifyListeners);
     }
@@ -74,6 +81,7 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
   String _versionName = '';
   List<Category> _categories = const [];
   Map<String, Decimal> _limits = const {};
+  SubscriptionOverview _subscriptions = SubscriptionOverview(const []);
   String? _reconnectMessage;
   String? _parserResult;
   var _inviteBusy = false;
@@ -99,6 +107,9 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
 
   /// The limit of this month for each category that has one.
   Map<String, Decimal> get limits => _limits;
+
+  /// The subscriptions the owner decided about, for the Settings row.
+  SubscriptionOverview get subscriptions => _subscriptions;
   String? get reconnectMessage => _reconnectMessage;
   String? get parserResult => _parserResult;
   bool get inviteBusy => _inviteBusy;

@@ -5,6 +5,7 @@ import '../../app/routes.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/kit.dart';
 import '../../ui/scene_band.dart';
+import '../subscriptions/subscription_text.dart';
 import 'categories_screen.dart';
 import 'online_screen.dart';
 import 'settings_view_model.dart';
@@ -108,6 +109,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           showChevron: true,
                           onTap: () =>
                               pushPage<void>(context, CategoriesScreen(vm: vm)),
+                        ),
+                        KobanRow(
+                          title: 'All subscriptions',
+                          subtitle: overviewCounts(vm.subscriptions),
+                          leading: const RowIcon(Icons.repeat),
+                          showChevron: true,
+                          onTap: () => openSubscriptions(context),
                         ),
                         KobanRow(
                           title: 'Online features',

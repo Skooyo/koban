@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart' show ChangeNotifier, immutable;
 import '../../app/app_services.dart';
 import '../../data/database.dart';
 import '../../data/expense_repository.dart' show ShopUpdate;
+import '../../data/subscription_repository.dart'
+    show SubscriptionMark, SubscriptionMarks;
 import '../../data/undoable.dart';
 import '../../data/user_error.dart';
 import '../../rules/types.dart';
@@ -161,6 +163,10 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
       _recentShops = _recentShopsOf(list);
       notifyListeners();
     }, onError: onLoadError);
+    _marksSub = _s.subscriptions.watchMarks().listen((v) {
+      _marks = v;
+      notifyListeners();
+    }, onError: onLoadError);
     if (expenseId == null) {
       _setLoaded(
         PaymentForm(
@@ -183,6 +189,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   StreamSubscription<List<Category>>? _categorySub;
   StreamSubscription<List<String>>? _mostUsedSub;
   StreamSubscription<List<Expense>>? _recentSub;
+  StreamSubscription<SubscriptionMarks>? _marksSub;
+  SubscriptionMarks _marks = SubscriptionMarks.none;
   List<String> _mostUsed = const [];
   List<RecentShop> _recentShops = const [];
 
@@ -228,6 +236,11 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     _form?.categoryId,
     count: paymentChipCount,
   );
+
+  /// The subscription of the shop this payment was saved with, or null. The page links to it.
+  /// A shop typed in the form does not count until it is saved.
+  SubscriptionMark? get subscription =>
+      isEditing ? _marks.of(_initial?.merchant) : null;
 
   /// Up to four recent shops, newest first, for the chips above the categories.
   List<RecentShop> get recentShops => _recentShops;
@@ -478,6 +491,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     _shopDefaultsSub?.cancel();
     _mostUsedSub?.cancel();
     _recentSub?.cancel();
+    _marksSub?.cancel();
     super.dispose();
   }
 }
