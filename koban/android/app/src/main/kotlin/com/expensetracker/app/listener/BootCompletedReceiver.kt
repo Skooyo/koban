@@ -3,6 +3,7 @@ package com.expensetracker.app.listener
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import io.github.skooyo.koban.SubscriptionReminders
 
 class BootCompletedReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
@@ -11,6 +12,8 @@ class BootCompletedReceiver : BroadcastReceiver() {
             Intent.ACTION_MY_PACKAGE_REPLACED -> {
                 NotificationAccessHelper.ensureListenerActive(context.applicationContext)
                 CaptureSignal.wakeIfQueued(context.applicationContext)
+                // Alarms do not survive a reboot or an app update: set the stored reminders again.
+                runCatching { SubscriptionReminders.restore(context.applicationContext) }
             }
         }
     }

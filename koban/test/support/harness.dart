@@ -9,6 +9,7 @@ import 'package:http/testing.dart';
 import 'package:koban/app/app_services.dart';
 import 'package:koban/app/home_shell.dart';
 import 'package:koban/app/koban_app.dart';
+import 'package:koban/app/open_target.dart';
 import 'package:koban/capture/listener_control.dart';
 import 'package:koban/capture/payment_apps.dart';
 import 'package:koban/data/database.dart';
@@ -177,6 +178,8 @@ Future<AppServices> testServices({
     'isConnected': true,
   });
   device ??= FakeChannel(deviceChannelName, {});
+  // No tapped notification. A test that needs one makes its own channel after this one.
+  FakeChannel(OpenTargets.channelName, {});
   final db = KobanDatabase(NativeDatabase.memory(setup: configureConnection));
   addTearDown(db.close);
   if (filesDir == null) {

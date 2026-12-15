@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart';
 
 import '../../app/app_services.dart';
 import '../../rules/periods.dart';
 import '../../rules/subscription_rules.dart';
+import '../../ui/alerts_off_row.dart';
 import '../../ui/amount_input.dart';
 
 /// How the trial end is chosen.
@@ -147,6 +150,8 @@ class TrialViewModel extends ChangeNotifier {
         period: _period,
         remindDaysBefore: _remind,
       );
+      // Reminders need the notification permission. A refusal leaves the trial saved.
+      unawaited(askForAlerts(_s.device));
       return true;
     } finally {
       _saving = false;

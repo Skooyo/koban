@@ -7,14 +7,33 @@ import com.expensetracker.app.listener.ListenerDisconnectNotifier
 import com.expensetracker.app.listener.NotificationAccessHelper
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
 
 class MainActivity : FlutterActivity() {
+    private var openChannel: MethodChannel? = null
+
+    // The page that a tapped notification asks for. Dart takes it, so it opens one page.
+    private var openTarget: String? = null
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         flutterEngine.plugins.add(KobanNativePlugin())
+        openChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, OPEN_CHANNEL).also { channel ->
+            channel.setMethodCallHandler { call, result ->
+                if (call.method == "takeTarget") {
+                    result.success(openTarget)
+                    openTarget = null
+                } else {
+                    result.notImplemented()
+                }
+            }
+        }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        openTarget = intent?.getStringExtra(EXTRA_OPEN_TARGET)
+        // A restart of the activity gives the same intent again: it must not open the page again.
+        intent?.removeExtra(EXTRA_OPEN_TARGET)
         super.onCreate(savedInstanceState)
         reconnectIfAsked(intent)
     }
@@ -23,6 +42,11 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         reconnectIfAsked(intent)
+        // The app already runs: keep the target and tell Dart to take it.
+        intent.getStringExtra(EXTRA_OPEN_TARGET)?.let {
+            openTarget = it
+            openChannel?.invokeMethod("target", null)
+        }
     }
 
     override fun onResume() {
@@ -40,5 +64,7 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         const val EXTRA_RECONNECT_LISTENER = "reconnect_listener"
+        const val EXTRA_OPEN_TARGET = "open_target"
+        const val OPEN_CHANNEL = "io.github.skooyo.koban/open"
     }
 }

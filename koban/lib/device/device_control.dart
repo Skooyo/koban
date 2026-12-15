@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 
 import '../data/user_error.dart';
 import '../online/online_config.dart';
+import '../rules/subscription_reminders.dart';
 
 /// One launcher app on the phone.
 class InstalledApp {
@@ -120,5 +121,33 @@ class DeviceControl {
   }) => _channel.invokeMethod<void>('shareText', {
     'text': text,
     'chooserTitle': chooserTitle,
+  });
+
+  /// Gives the phone the full list of reminders. It replaces the list from before:
+  /// the alarms of the old list are cancelled and one alarm is set for each reminder.
+  Future<void> scheduleSubscriptionReminders(List<Reminder> reminders) =>
+      _channel.invokeMethod<void>('scheduleSubscriptionReminders', [
+        for (final r in reminders)
+          {
+            'id': r.id,
+            'atMs': r.atMs,
+            'title': r.title,
+            'text': r.text,
+            'subscriptionId': r.subscriptionId,
+          },
+      ]);
+
+  /// Shows a subscription notification at once. A tap opens the subscription [subscriptionId].
+  /// The same [id] again replaces the notification.
+  Future<void> showSubscriptionAlert({
+    required int id,
+    required String title,
+    required String text,
+    required String subscriptionId,
+  }) => _channel.invokeMethod<void>('showSubscriptionAlert', {
+    'id': id,
+    'title': title,
+    'text': text,
+    'subscriptionId': subscriptionId,
   });
 }

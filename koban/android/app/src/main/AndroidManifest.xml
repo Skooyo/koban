@@ -78,6 +78,10 @@
             android:exported="false" />
 
         <receiver
+            android:name="io.github.skooyo.koban.SubscriptionReminderReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name="com.expensetracker.app.update.UpdateInstallReceiver"
             android:exported="false" />
     </application>

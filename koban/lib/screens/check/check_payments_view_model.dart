@@ -13,6 +13,7 @@ import '../../rules/amount_formatter.dart';
 import '../../rules/subscription_rules.dart';
 import '../../rules/top_up.dart';
 import '../../rules/types.dart';
+import '../../ui/alerts_off_row.dart';
 import '../../ui/category_chips.dart';
 import '../../ui/date_labels.dart';
 
@@ -221,6 +222,10 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
     _notify();
     try {
       await write(c);
+      // Reminders need the notification permission. A refusal leaves the tracking as it is.
+      if (answer == SuggestionAnswer.tracked) {
+        unawaited(askForAlerts(_s.device));
+      }
     } catch (e, st) {
       _answers.remove(c.merchantKey);
       _notify();

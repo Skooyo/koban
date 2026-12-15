@@ -30,6 +30,17 @@ Future<void> turnOnAlerts(DeviceControl device) async {
   }
 }
 
+/// Asks for the notification permission when it is off, so the reminders of a subscription can show.
+/// It does not open the settings: the owner turns it on later from the subscription page.
+Future<void> askForAlerts(DeviceControl device) async {
+  if (!await alertsBlocked(device)) return;
+  try {
+    await device.requestNotificationPermission();
+  } catch (e, s) {
+    developer.log('Alerts not asked', name: 'Alerts', error: e, stackTrace: s);
+  }
+}
+
 /// "Koban notifications are off" with a Turn on button.
 class AlertsOffRow extends StatelessWidget {
   const AlertsOffRow({super.key, required this.onTurnOn});

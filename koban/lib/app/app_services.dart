@@ -35,6 +35,7 @@ import '../receipts/receipt_photos.dart';
 import '../receipts/receipt_reader.dart';
 import '../rules/periods.dart';
 import '../update/update_installer.dart';
+import 'subscription_reminder_sync.dart';
 import '../update/update_repository.dart';
 
 /// Makes the picker open the Android photo picker, as 0.1.1 did.
@@ -193,6 +194,12 @@ class AppServices {
       now: now,
     );
     await services.categories.seedIfEmpty();
+    // It lives as long as the process, as the database does.
+    SubscriptionReminderSync(
+      tracked: services.subscriptions.watchTracked(),
+      device: device,
+      now: now,
+    ).start();
     return services;
   }
 }

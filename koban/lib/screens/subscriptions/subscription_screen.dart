@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
@@ -27,17 +29,31 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
   // Read early: a page that closes after an action still shows its snackbar.
   late ScaffoldMessengerState _messenger;
   bool _closing = false;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    // The owner can turn the notifications on in the settings and come back.
+    _lifecycle = AppLifecycleListener(
+      onResume: () => unawaited(_vm?.refreshAlerts()),
+    );
+  }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _messenger = ScaffoldMessenger.of(context);
-    _vm ??= SubscriptionViewModel(AppScope.of(context), widget.id)
-      ..addListener(_onChange);
+    if (_vm == null) {
+      _vm = SubscriptionViewModel(AppScope.of(context), widget.id)
+        ..addListener(_onChange);
+      unawaited(_vm!.refreshAlerts());
+    }
   }
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _vm
       ?..removeListener(_onChange)
       ..dispose();
@@ -201,6 +217,15 @@ class _Details extends StatelessWidget {
             : '${perPeriod(s.period)} after the trial';
     }
 
+    // "Remind me" says so when Android blocks the notifications, and a tap opens the settings.
+    Widget remindFact(int days) => vm.alertsOff
+        ? _Fact(
+            'Remind me',
+            'Off: notifications are off for Koban',
+            onTap: vm.openAlertSettings,
+          )
+        : _Fact('Remind me', remindText(days));
+
     // The rows of facts.
     final facts = <Widget>[];
     switch (s) {
@@ -211,7 +236,7 @@ class _Details extends StatelessWidget {
           );
         }
         if (!cancelled) {
-          facts.add(_Fact('Remind me', remindText(s.remindDaysBefore)));
+          facts.add(remindFact(s.remindDaysBefore));
         }
         if (s.charges.isNotEmpty) {
           facts.add(
@@ -232,7 +257,7 @@ class _Details extends StatelessWidget {
         if (!cancelled) {
           facts
             ..add(_Fact(ended ? 'Trial ended' : 'Trial ends', 'On $on'))
-            ..add(_Fact('Remind me', remindText(s.remindDaysBefore)));
+            ..add(remindFact(s.remindDaysBefore));
         }
     }
 
@@ -298,18 +323,21 @@ class _Details extends StatelessWidget {
 
 /// A label on the left and its value on the right. A long value wraps under large text.
 class _Fact extends StatelessWidget {
-  const _Fact(this.label, this.value, {this.valueIsMoney = false});
+  const _Fact(this.label, this.value, {this.valueIsMoney = false, this.onTap});
 
   final String label;
   final String value;
   final bool valueIsMoney;
+
+  /// Makes the row a button.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final valueStyle = weighted(theme.textTheme.bodyLarge!, 700);
-    return MergeSemantics(
+    final row = MergeSemantics(
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: 52),
         child: Padding(
@@ -339,6 +367,7 @@ class _Fact extends StatelessWidget {
         ),
       ),
     );
+    return onTap == null ? row : InkWell(onTap: onTap, child: row);
   }
 }
 
