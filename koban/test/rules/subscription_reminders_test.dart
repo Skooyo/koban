@@ -73,7 +73,7 @@ void main() {
       expect(r.title, 'ChatGPT renews in 3 days');
       expect(
         r.text,
-        "About RM 89.00 on 15 Jan. Cancel before then if you don't use it.",
+        "About RM 89 on 15 Jan. Cancel before then if you don't use it.",
       );
       expect(r.subscriptionId, 'sub-chatgpt');
       expect(r.id, SubscriptionReminders.stableId('sub-chatgpt'));

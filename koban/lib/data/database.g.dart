@@ -6819,14 +6819,6 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
     ).asyncMap(this.subscriptions.mapFromRow);
   }
 
-  Selectable<String?> trackedMerchantKeys() {
-    return customSelect(
-      'SELECT merchantKey FROM subscriptions WHERE merchantKey IS NOT NULL AND state IN (\'TRACKING\', \'CANCELLED\')',
-      variables: [],
-      readsFrom: {this.subscriptions},
-    ).map((QueryRow row) => row.readNullable<String>('merchantKey'));
-  }
-
   Future<int> cancelSubscription(int? at, String id) {
     return customUpdate(
       'UPDATE subscriptions SET state = \'CANCELLED\', cancelledAt = ?1 WHERE id = ?2 AND state = \'TRACKING\'',

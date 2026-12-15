@@ -29,10 +29,6 @@ CREATE TABLE subscriptions (
 subscriptionByMerchantKey:
 SELECT * FROM subscriptions WHERE merchantKey = :merchantKey;
 
-trackedMerchantKeys:
-SELECT merchantKey FROM subscriptions
-WHERE merchantKey IS NOT NULL AND state IN ('TRACKING', 'CANCELLED');
-
 cancelSubscription:
 UPDATE subscriptions SET state = 'CANCELLED', cancelledAt = :at
 WHERE id = :id AND state = 'TRACKING';

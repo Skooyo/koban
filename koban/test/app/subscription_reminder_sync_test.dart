@@ -42,7 +42,7 @@ void main() {
         'atMs': at(2026, 11, 22) - const Duration(hours: 3).inMilliseconds,
         'title': 'OpenAI ChatGPT renews in 3 days',
         'text':
-            "About RM 89.40 on 25 Nov. Cancel before then if you don't use it.",
+            "About RM 89 on 25 Nov. Cancel before then if you don't use it.",
         'subscriptionId': id,
       },
     ]);

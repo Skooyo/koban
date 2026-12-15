@@ -141,9 +141,10 @@ void main() {
     expect(row.paidSoFar, d('267.90'));
     expect(row.monthlyCost, d('89.40'));
     expect(dayOf(row.nextChargeAt!), DateTime.utc(2027, 1, 15));
-    expect(await repo.watchSubscriptionMerchantKeys().first, {
-      'openai chatgpt',
-    });
+    expect(
+      (await repo.watchMarks().first).of('OpenAI ChatGPT')?.name,
+      'OpenAI ChatGPT',
+    );
   });
 
   test(
@@ -176,7 +177,7 @@ void main() {
       expect(await repo.getSuggestions(), isEmpty);
       final row = (await repo.getTracked()).single;
       expect(row.state, SubscriptionState.ignored);
-      expect(await repo.watchSubscriptionMerchantKeys().first, isEmpty);
+      expect((await repo.watchMarks().first).of('OpenAI ChatGPT'), isNull);
     },
   );
 
@@ -222,9 +223,10 @@ void main() {
     expect(row.state, SubscriptionState.cancelled);
     expect(row.cancelledAt, cancelAt);
     expect(row.chargesAfterCancel, isEmpty);
-    expect(await repo.watchSubscriptionMerchantKeys().first, {
-      'openai chatgpt',
-    });
+    expect(
+      (await repo.watchMarks().first).of('OpenAI ChatGPT')?.name,
+      'OpenAI ChatGPT',
+    );
 
     await pay('OpenAI ChatGPT', '89.40', at(2027, 1, 15));
     row = (await repo.getTracked()).single as TrackedCharges;
@@ -273,7 +275,7 @@ void main() {
     expect(t.currency, 'MYR');
     expect(t.monthlyCost, d('9.08'));
     // A trial has no shop key, so Activity marks nothing.
-    expect(await repo.watchSubscriptionMerchantKeys().first, isEmpty);
+    expect((await repo.watchMarks().first).of('Canva Pro'), isNull);
 
     // A trial can be cancelled and deleted.
     await repo.markCancelled(id, at(2027, 1, 1));

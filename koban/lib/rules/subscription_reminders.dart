@@ -76,7 +76,7 @@ abstract final class SubscriptionReminders {
       atMs: at,
       title: '${s.name} renews ${_when(s.remindDaysBefore)}',
       text:
-          'About ${moneyIn(amount, s.currency)} on ${_date(next, at)}. '
+          'About ${wholeMoneyIn(amount, s.currency)} on ${_date(next, at)}. '
           "Cancel before then if you don't use it.",
       subscriptionId: s.id,
     );

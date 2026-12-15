@@ -210,12 +210,6 @@ class SubscriptionRepository {
     ];
   }
 
-  /// The shop keys of the subscriptions that are tracked or cancelled. Activity marks their payments.
-  Stream<Set<String>> watchSubscriptionMerchantKeys() =>
-      watchTables(_db, {_db.subscriptions}, () async {
-        return {for (final key in await _db.trackedMerchantKeys().get()) ?key};
-      });
-
   /// The subscription of each shop that is tracked or cancelled. Activity, Home and the payment page mark its payments.
   Stream<SubscriptionMarks> watchMarks() =>
       watchTables(_db, {_db.subscriptions}, () async {
