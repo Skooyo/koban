@@ -207,7 +207,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
                             : ByCategoryList(
                                 breakdown: state.breakdown,
                                 budgets: vm.budgets,
-                                onPick: vm.setCategoryFilter,
+                                selected: filter,
+                                // A tap on the chosen category clears the filter.
+                                onPick: (id) => vm.setCategoryFilter(
+                                  id == filter ? null : id,
+                                ),
                               ),
                         filter: filter == null
                             ? _FilterButton(onOpen: _openFilter)
@@ -673,20 +677,21 @@ class _MonthCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-      decoration: BoxDecoration(
-        color: Theme.of(context).colorScheme.surfaceContainer,
-        borderRadius: BorderRadius.circular(KobanRadius.r24),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          ?monthBar,
-          ?chart,
-          ?categories,
-          Align(alignment: Alignment.centerLeft, child: filter),
-        ],
+    // A Material, not a Container color, so the rows' tap ripples show on the card.
+    return Material(
+      color: Theme.of(context).colorScheme.surfaceContainer,
+      borderRadius: BorderRadius.circular(KobanRadius.r24),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?monthBar,
+            ?chart,
+            ?categories,
+            Align(alignment: Alignment.centerLeft, child: filter),
+          ],
+        ),
       ),
     );
   }
@@ -759,11 +764,15 @@ class ByCategoryList extends StatefulWidget {
     super.key,
     required this.breakdown,
     this.budgets = const {},
+    this.selected,
     required this.onPick,
   });
 
   final List<CategoryBreakdown> breakdown;
   final Map<String, CategoryBudget> budgets;
+
+  /// The category filter that is on, as [onPick] gives it. Its row shows a check.
+  final String? selected;
   final ValueChanged<String> onPick;
 
   @override
@@ -806,6 +815,7 @@ class _ByCategoryListState extends State<ByCategoryList> {
           _CategoryRow(
             item: b,
             budget: widget.budgets[b.categoryId],
+            selected: widget.selected == (b.categoryId ?? uncategorizedFilter),
             onTap: () => widget.onPick(b.categoryId ?? uncategorizedFilter),
           ),
         ],
@@ -856,11 +866,13 @@ class _CategoryRow extends StatelessWidget {
   const _CategoryRow({
     required this.item,
     required this.budget,
+    required this.selected,
     required this.onTap,
   });
 
   final CategoryBreakdown item;
   final CategoryBudget? budget;
+  final bool selected;
   final VoidCallback onTap;
 
   @override
@@ -921,7 +933,10 @@ class _CategoryRow extends StatelessWidget {
       );
     }
     return Semantics(
-      onTapHint: 'Show ${item.name} payments only',
+      selected: selected,
+      onTapHint: selected
+          ? 'Show all payments'
+          : 'Show ${item.name} payments only',
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
@@ -936,11 +951,30 @@ class _CategoryRow extends StatelessWidget {
                     CategoryDot(dotColor, size: 12),
                     const SizedBox(width: 12),
                     Expanded(
-                      child: Text(
-                        item.name,
-                        style: theme.textTheme.titleMedium!.copyWith(
-                          color: scheme.onSurface,
-                        ),
+                      child: Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              item.name,
+                              style:
+                                  (selected
+                                          ? weighted(
+                                              theme.textTheme.titleMedium!,
+                                              800,
+                                            )
+                                          : theme.textTheme.titleMedium!)
+                                      .copyWith(color: scheme.onSurface),
+                            ),
+                          ),
+                          if (selected) ...[
+                            const SizedBox(width: 6),
+                            Icon(
+                              Icons.check_circle,
+                              size: 18,
+                              color: scheme.primary,
+                            ),
+                          ],
+                        ],
                       ),
                     ),
                     const SizedBox(width: 8),
