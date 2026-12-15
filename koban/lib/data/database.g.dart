@@ -3,22 +3,110 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
-class BudgetLimits extends Table with TableInfo<BudgetLimits, BudgetLimit> {
+class Subscriptions extends Table with TableInfo<Subscriptions, Subscription> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
-  BudgetLimits(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
-    'categoryId',
+  Subscriptions(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
   );
-  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
-    'categoryId',
+  late final GeneratedColumnWithTypeConverter<SubscriptionKind, String> kind =
+      GeneratedColumn<String>(
+        'kind',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      ).withConverter<SubscriptionKind>(Subscriptions.$converterkind);
+  static const VerificationMeta _merchantKeyMeta = const VerificationMeta(
+    'merchantKey',
+  );
+  late final GeneratedColumn<String> merchantKey = GeneratedColumn<String>(
+    'merchantKey',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'UNIQUE',
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
     aliasedName,
     false,
     type: DriftSqlType.string,
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
+  late final GeneratedColumnWithTypeConverter<SubscriptionState, String> state =
+      GeneratedColumn<String>(
+        'state',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      ).withConverter<SubscriptionState>(Subscriptions.$converterstate);
+  static const VerificationMeta _cancelledAtMeta = const VerificationMeta(
+    'cancelledAt',
+  );
+  late final GeneratedColumn<int> cancelledAt = GeneratedColumn<int>(
+    'cancelledAt',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  late final GeneratedColumnWithTypeConverter<SubscriptionPeriod, String>
+  period = GeneratedColumn<String>(
+    'period',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  ).withConverter<SubscriptionPeriod>(Subscriptions.$converterperiod);
+  static const VerificationMeta _remindDaysBeforeMeta = const VerificationMeta(
+    'remindDaysBefore',
+  );
+  late final GeneratedColumn<int> remindDaysBefore = GeneratedColumn<int>(
+    'remindDaysBefore',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 3',
+    defaultValue: const CustomExpression('3'),
+  );
+  static const VerificationMeta _trialEndsAtMeta = const VerificationMeta(
+    'trialEndsAt',
+  );
+  late final GeneratedColumn<int> trialEndsAt = GeneratedColumn<int>(
+    'trialEndsAt',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  late final GeneratedColumnWithTypeConverter<Decimal?, String>
+  priceAfterTrial = GeneratedColumn<String>(
+    'priceAfterTrial',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  ).withConverter<Decimal?>(Subscriptions.$converterpriceAfterTrialn);
   static const VerificationMeta _currencyMeta = const VerificationMeta(
     'currency',
   );
@@ -27,275 +115,551 @@ class BudgetLimits extends Table with TableInfo<BudgetLimits, BudgetLimit> {
     aliasedName,
     false,
     type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'MYR\'',
+    defaultValue: const CustomExpression('\'MYR\''),
   );
-  static const VerificationMeta _startMonthMeta = const VerificationMeta(
-    'startMonth',
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
   );
-  late final GeneratedColumn<String> startMonth = GeneratedColumn<String>(
-    'startMonth',
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'createdAt',
     aliasedName,
     false,
-    type: DriftSqlType.string,
+    type: DriftSqlType.int,
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  late final GeneratedColumnWithTypeConverter<Decimal?, String> amount =
-      GeneratedColumn<String>(
-        'amount',
-        aliasedName,
-        true,
-        type: DriftSqlType.string,
-        requiredDuringInsert: false,
-        $customConstraints: '',
-      ).withConverter<Decimal?>(BudgetLimits.$converteramountn);
   @override
   List<GeneratedColumn> get $columns => [
-    categoryId,
+    id,
+    kind,
+    merchantKey,
+    name,
+    state,
+    cancelledAt,
+    period,
+    remindDaysBefore,
+    trialEndsAt,
+    priceAfterTrial,
     currency,
-    startMonth,
-    amount,
+    createdAt,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
   String get actualTableName => $name;
-  static const String $name = 'budget_limits';
+  static const String $name = 'subscriptions';
   @override
   VerificationContext validateIntegrity(
-    Insertable<BudgetLimit> instance, {
+    Insertable<Subscription> instance, {
     bool isInserting = false,
   }) {
     final context = VerificationContext();
     final data = instance.toColumns(true);
-    if (data.containsKey('categoryId')) {
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('merchantKey')) {
       context.handle(
-        _categoryIdMeta,
-        categoryId.isAcceptableOrUnknown(data['categoryId']!, _categoryIdMeta),
+        _merchantKeyMeta,
+        merchantKey.isAcceptableOrUnknown(
+          data['merchantKey']!,
+          _merchantKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
       );
     } else if (isInserting) {
-      context.missing(_categoryIdMeta);
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('cancelledAt')) {
+      context.handle(
+        _cancelledAtMeta,
+        cancelledAt.isAcceptableOrUnknown(
+          data['cancelledAt']!,
+          _cancelledAtMeta,
+        ),
+      );
+    }
+    if (data.containsKey('remindDaysBefore')) {
+      context.handle(
+        _remindDaysBeforeMeta,
+        remindDaysBefore.isAcceptableOrUnknown(
+          data['remindDaysBefore']!,
+          _remindDaysBeforeMeta,
+        ),
+      );
+    }
+    if (data.containsKey('trialEndsAt')) {
+      context.handle(
+        _trialEndsAtMeta,
+        trialEndsAt.isAcceptableOrUnknown(
+          data['trialEndsAt']!,
+          _trialEndsAtMeta,
+        ),
+      );
     }
     if (data.containsKey('currency')) {
       context.handle(
         _currencyMeta,
         currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
       );
-    } else if (isInserting) {
-      context.missing(_currencyMeta);
     }
-    if (data.containsKey('startMonth')) {
+    if (data.containsKey('createdAt')) {
       context.handle(
-        _startMonthMeta,
-        startMonth.isAcceptableOrUnknown(data['startMonth']!, _startMonthMeta),
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['createdAt']!, _createdAtMeta),
       );
     } else if (isInserting) {
-      context.missing(_startMonthMeta);
+      context.missing(_createdAtMeta);
     }
     return context;
   }
 
   @override
-  Set<GeneratedColumn> get $primaryKey => {categoryId, currency, startMonth};
+  Set<GeneratedColumn> get $primaryKey => {id};
   @override
-  BudgetLimit map(Map<String, dynamic> data, {String? tablePrefix}) {
+  Subscription map(Map<String, dynamic> data, {String? tablePrefix}) {
     final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return BudgetLimit(
-      categoryId: attachedDatabase.typeMapping.read(
+    return Subscription(
+      id: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
-        data['${effectivePrefix}categoryId'],
+        data['${effectivePrefix}id'],
       )!,
+      kind: Subscriptions.$converterkind.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}kind'],
+        )!,
+      ),
+      merchantKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}merchantKey'],
+      ),
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      state: Subscriptions.$converterstate.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}state'],
+        )!,
+      ),
+      cancelledAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}cancelledAt'],
+      ),
+      period: Subscriptions.$converterperiod.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}period'],
+        )!,
+      ),
+      remindDaysBefore: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}remindDaysBefore'],
+      )!,
+      trialEndsAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}trialEndsAt'],
+      ),
+      priceAfterTrial: Subscriptions.$converterpriceAfterTrialn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}priceAfterTrial'],
+        ),
+      ),
       currency: attachedDatabase.typeMapping.read(
         DriftSqlType.string,
         data['${effectivePrefix}currency'],
       )!,
-      startMonth: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}startMonth'],
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}createdAt'],
       )!,
-      amount: BudgetLimits.$converteramountn.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}amount'],
-        ),
-      ),
     );
   }
 
   @override
-  BudgetLimits createAlias(String alias) {
-    return BudgetLimits(attachedDatabase, alias);
+  Subscriptions createAlias(String alias) {
+    return Subscriptions(attachedDatabase, alias);
   }
 
-  static TypeConverter<Decimal, String> $converteramount =
+  static TypeConverter<SubscriptionKind, String> $converterkind =
+      const SubscriptionKindConverter();
+  static TypeConverter<SubscriptionState, String> $converterstate =
+      const SubscriptionStateConverter();
+  static TypeConverter<SubscriptionPeriod, String> $converterperiod =
+      const SubscriptionPeriodConverter();
+  static TypeConverter<Decimal, String> $converterpriceAfterTrial =
       const MoneyConverter();
-  static TypeConverter<Decimal?, String?> $converteramountn =
-      NullAwareTypeConverter.wrap($converteramount);
+  static TypeConverter<Decimal?, String?> $converterpriceAfterTrialn =
+      NullAwareTypeConverter.wrap($converterpriceAfterTrial);
   @override
   List<String> get customConstraints => const [
-    'PRIMARY KEY(categoryId, currency, startMonth)',
+    'CHECK((state = \'CANCELLED\')=(cancelledAt IS NOT NULL))',
+    'CHECK(kind = \'TRIAL\' OR merchantKey IS NOT NULL)',
+    'CHECK(kind = \'CHARGES\' OR trialEndsAt IS NOT NULL)',
+    'CHECK(remindDaysBefore >= 0)',
   ];
   @override
   bool get dontWriteConstraints => true;
 }
 
-class BudgetLimit extends DataClass implements Insertable<BudgetLimit> {
-  final String categoryId;
+class Subscription extends DataClass implements Insertable<Subscription> {
+  final String id;
+  final SubscriptionKind kind;
+  final String? merchantKey;
+  final String name;
+  final SubscriptionState state;
+  final int? cancelledAt;
+  final SubscriptionPeriod period;
+  final int remindDaysBefore;
+  final int? trialEndsAt;
+  final Decimal? priceAfterTrial;
   final String currency;
-  final String startMonth;
-  final Decimal? amount;
-  const BudgetLimit({
-    required this.categoryId,
+  final int createdAt;
+  const Subscription({
+    required this.id,
+    required this.kind,
+    this.merchantKey,
+    required this.name,
+    required this.state,
+    this.cancelledAt,
+    required this.period,
+    required this.remindDaysBefore,
+    this.trialEndsAt,
+    this.priceAfterTrial,
     required this.currency,
-    required this.startMonth,
-    this.amount,
+    required this.createdAt,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    map['categoryId'] = Variable<String>(categoryId);
-    map['currency'] = Variable<String>(currency);
-    map['startMonth'] = Variable<String>(startMonth);
-    if (!nullToAbsent || amount != null) {
-      map['amount'] = Variable<String>(
-        BudgetLimits.$converteramountn.toSql(amount),
+    map['id'] = Variable<String>(id);
+    {
+      map['kind'] = Variable<String>(Subscriptions.$converterkind.toSql(kind));
+    }
+    if (!nullToAbsent || merchantKey != null) {
+      map['merchantKey'] = Variable<String>(merchantKey);
+    }
+    map['name'] = Variable<String>(name);
+    {
+      map['state'] = Variable<String>(
+        Subscriptions.$converterstate.toSql(state),
       );
     }
+    if (!nullToAbsent || cancelledAt != null) {
+      map['cancelledAt'] = Variable<int>(cancelledAt);
+    }
+    {
+      map['period'] = Variable<String>(
+        Subscriptions.$converterperiod.toSql(period),
+      );
+    }
+    map['remindDaysBefore'] = Variable<int>(remindDaysBefore);
+    if (!nullToAbsent || trialEndsAt != null) {
+      map['trialEndsAt'] = Variable<int>(trialEndsAt);
+    }
+    if (!nullToAbsent || priceAfterTrial != null) {
+      map['priceAfterTrial'] = Variable<String>(
+        Subscriptions.$converterpriceAfterTrialn.toSql(priceAfterTrial),
+      );
+    }
+    map['currency'] = Variable<String>(currency);
+    map['createdAt'] = Variable<int>(createdAt);
     return map;
   }
 
-  BudgetLimitsCompanion toCompanion(bool nullToAbsent) {
-    return BudgetLimitsCompanion(
-      categoryId: Value(categoryId),
-      currency: Value(currency),
-      startMonth: Value(startMonth),
-      amount: amount == null && nullToAbsent
+  SubscriptionsCompanion toCompanion(bool nullToAbsent) {
+    return SubscriptionsCompanion(
+      id: Value(id),
+      kind: Value(kind),
+      merchantKey: merchantKey == null && nullToAbsent
           ? const Value.absent()
-          : Value(amount),
+          : Value(merchantKey),
+      name: Value(name),
+      state: Value(state),
+      cancelledAt: cancelledAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cancelledAt),
+      period: Value(period),
+      remindDaysBefore: Value(remindDaysBefore),
+      trialEndsAt: trialEndsAt == null && nullToAbsent
+          ? const Value.absent()
+          : Value(trialEndsAt),
+      priceAfterTrial: priceAfterTrial == null && nullToAbsent
+          ? const Value.absent()
+          : Value(priceAfterTrial),
+      currency: Value(currency),
+      createdAt: Value(createdAt),
     );
   }
 
-  factory BudgetLimit.fromJson(
+  factory Subscription.fromJson(
     Map<String, dynamic> json, {
     ValueSerializer? serializer,
   }) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
-    return BudgetLimit(
-      categoryId: serializer.fromJson<String>(json['categoryId']),
+    return Subscription(
+      id: serializer.fromJson<String>(json['id']),
+      kind: serializer.fromJson<SubscriptionKind>(json['kind']),
+      merchantKey: serializer.fromJson<String?>(json['merchantKey']),
+      name: serializer.fromJson<String>(json['name']),
+      state: serializer.fromJson<SubscriptionState>(json['state']),
+      cancelledAt: serializer.fromJson<int?>(json['cancelledAt']),
+      period: serializer.fromJson<SubscriptionPeriod>(json['period']),
+      remindDaysBefore: serializer.fromJson<int>(json['remindDaysBefore']),
+      trialEndsAt: serializer.fromJson<int?>(json['trialEndsAt']),
+      priceAfterTrial: serializer.fromJson<Decimal?>(json['priceAfterTrial']),
       currency: serializer.fromJson<String>(json['currency']),
-      startMonth: serializer.fromJson<String>(json['startMonth']),
-      amount: serializer.fromJson<Decimal?>(json['amount']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
     );
   }
   @override
   Map<String, dynamic> toJson({ValueSerializer? serializer}) {
     serializer ??= driftRuntimeOptions.defaultSerializer;
     return <String, dynamic>{
-      'categoryId': serializer.toJson<String>(categoryId),
+      'id': serializer.toJson<String>(id),
+      'kind': serializer.toJson<SubscriptionKind>(kind),
+      'merchantKey': serializer.toJson<String?>(merchantKey),
+      'name': serializer.toJson<String>(name),
+      'state': serializer.toJson<SubscriptionState>(state),
+      'cancelledAt': serializer.toJson<int?>(cancelledAt),
+      'period': serializer.toJson<SubscriptionPeriod>(period),
+      'remindDaysBefore': serializer.toJson<int>(remindDaysBefore),
+      'trialEndsAt': serializer.toJson<int?>(trialEndsAt),
+      'priceAfterTrial': serializer.toJson<Decimal?>(priceAfterTrial),
       'currency': serializer.toJson<String>(currency),
-      'startMonth': serializer.toJson<String>(startMonth),
-      'amount': serializer.toJson<Decimal?>(amount),
+      'createdAt': serializer.toJson<int>(createdAt),
     };
   }
 
-  BudgetLimit copyWith({
-    String? categoryId,
+  Subscription copyWith({
+    String? id,
+    SubscriptionKind? kind,
+    Value<String?> merchantKey = const Value.absent(),
+    String? name,
+    SubscriptionState? state,
+    Value<int?> cancelledAt = const Value.absent(),
+    SubscriptionPeriod? period,
+    int? remindDaysBefore,
+    Value<int?> trialEndsAt = const Value.absent(),
+    Value<Decimal?> priceAfterTrial = const Value.absent(),
     String? currency,
-    String? startMonth,
-    Value<Decimal?> amount = const Value.absent(),
-  }) => BudgetLimit(
-    categoryId: categoryId ?? this.categoryId,
+    int? createdAt,
+  }) => Subscription(
+    id: id ?? this.id,
+    kind: kind ?? this.kind,
+    merchantKey: merchantKey.present ? merchantKey.value : this.merchantKey,
+    name: name ?? this.name,
+    state: state ?? this.state,
+    cancelledAt: cancelledAt.present ? cancelledAt.value : this.cancelledAt,
+    period: period ?? this.period,
+    remindDaysBefore: remindDaysBefore ?? this.remindDaysBefore,
+    trialEndsAt: trialEndsAt.present ? trialEndsAt.value : this.trialEndsAt,
+    priceAfterTrial: priceAfterTrial.present
+        ? priceAfterTrial.value
+        : this.priceAfterTrial,
     currency: currency ?? this.currency,
-    startMonth: startMonth ?? this.startMonth,
-    amount: amount.present ? amount.value : this.amount,
+    createdAt: createdAt ?? this.createdAt,
   );
-  BudgetLimit copyWithCompanion(BudgetLimitsCompanion data) {
-    return BudgetLimit(
-      categoryId: data.categoryId.present
-          ? data.categoryId.value
-          : this.categoryId,
+  Subscription copyWithCompanion(SubscriptionsCompanion data) {
+    return Subscription(
+      id: data.id.present ? data.id.value : this.id,
+      kind: data.kind.present ? data.kind.value : this.kind,
+      merchantKey: data.merchantKey.present
+          ? data.merchantKey.value
+          : this.merchantKey,
+      name: data.name.present ? data.name.value : this.name,
+      state: data.state.present ? data.state.value : this.state,
+      cancelledAt: data.cancelledAt.present
+          ? data.cancelledAt.value
+          : this.cancelledAt,
+      period: data.period.present ? data.period.value : this.period,
+      remindDaysBefore: data.remindDaysBefore.present
+          ? data.remindDaysBefore.value
+          : this.remindDaysBefore,
+      trialEndsAt: data.trialEndsAt.present
+          ? data.trialEndsAt.value
+          : this.trialEndsAt,
+      priceAfterTrial: data.priceAfterTrial.present
+          ? data.priceAfterTrial.value
+          : this.priceAfterTrial,
       currency: data.currency.present ? data.currency.value : this.currency,
-      startMonth: data.startMonth.present
-          ? data.startMonth.value
-          : this.startMonth,
-      amount: data.amount.present ? data.amount.value : this.amount,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
     );
   }
 
   @override
   String toString() {
-    return (StringBuffer('BudgetLimit(')
-          ..write('categoryId: $categoryId, ')
+    return (StringBuffer('Subscription(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('merchantKey: $merchantKey, ')
+          ..write('name: $name, ')
+          ..write('state: $state, ')
+          ..write('cancelledAt: $cancelledAt, ')
+          ..write('period: $period, ')
+          ..write('remindDaysBefore: $remindDaysBefore, ')
+          ..write('trialEndsAt: $trialEndsAt, ')
+          ..write('priceAfterTrial: $priceAfterTrial, ')
           ..write('currency: $currency, ')
-          ..write('startMonth: $startMonth, ')
-          ..write('amount: $amount')
+          ..write('createdAt: $createdAt')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(categoryId, currency, startMonth, amount);
+  int get hashCode => Object.hash(
+    id,
+    kind,
+    merchantKey,
+    name,
+    state,
+    cancelledAt,
+    period,
+    remindDaysBefore,
+    trialEndsAt,
+    priceAfterTrial,
+    currency,
+    createdAt,
+  );
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
-      (other is BudgetLimit &&
-          other.categoryId == this.categoryId &&
+      (other is Subscription &&
+          other.id == this.id &&
+          other.kind == this.kind &&
+          other.merchantKey == this.merchantKey &&
+          other.name == this.name &&
+          other.state == this.state &&
+          other.cancelledAt == this.cancelledAt &&
+          other.period == this.period &&
+          other.remindDaysBefore == this.remindDaysBefore &&
+          other.trialEndsAt == this.trialEndsAt &&
+          other.priceAfterTrial == this.priceAfterTrial &&
           other.currency == this.currency &&
-          other.startMonth == this.startMonth &&
-          other.amount == this.amount);
+          other.createdAt == this.createdAt);
 }
 
-class BudgetLimitsCompanion extends UpdateCompanion<BudgetLimit> {
-  final Value<String> categoryId;
+class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
+  final Value<String> id;
+  final Value<SubscriptionKind> kind;
+  final Value<String?> merchantKey;
+  final Value<String> name;
+  final Value<SubscriptionState> state;
+  final Value<int?> cancelledAt;
+  final Value<SubscriptionPeriod> period;
+  final Value<int> remindDaysBefore;
+  final Value<int?> trialEndsAt;
+  final Value<Decimal?> priceAfterTrial;
   final Value<String> currency;
-  final Value<String> startMonth;
-  final Value<Decimal?> amount;
+  final Value<int> createdAt;
   final Value<int> rowid;
-  const BudgetLimitsCompanion({
-    this.categoryId = const Value.absent(),
+  const SubscriptionsCompanion({
+    this.id = const Value.absent(),
+    this.kind = const Value.absent(),
+    this.merchantKey = const Value.absent(),
+    this.name = const Value.absent(),
+    this.state = const Value.absent(),
+    this.cancelledAt = const Value.absent(),
+    this.period = const Value.absent(),
+    this.remindDaysBefore = const Value.absent(),
+    this.trialEndsAt = const Value.absent(),
+    this.priceAfterTrial = const Value.absent(),
     this.currency = const Value.absent(),
-    this.startMonth = const Value.absent(),
-    this.amount = const Value.absent(),
+    this.createdAt = const Value.absent(),
     this.rowid = const Value.absent(),
   });
-  BudgetLimitsCompanion.insert({
-    required String categoryId,
-    required String currency,
-    required String startMonth,
-    this.amount = const Value.absent(),
+  SubscriptionsCompanion.insert({
+    required String id,
+    required SubscriptionKind kind,
+    this.merchantKey = const Value.absent(),
+    required String name,
+    required SubscriptionState state,
+    this.cancelledAt = const Value.absent(),
+    required SubscriptionPeriod period,
+    this.remindDaysBefore = const Value.absent(),
+    this.trialEndsAt = const Value.absent(),
+    this.priceAfterTrial = const Value.absent(),
+    this.currency = const Value.absent(),
+    required int createdAt,
     this.rowid = const Value.absent(),
-  }) : categoryId = Value(categoryId),
-       currency = Value(currency),
-       startMonth = Value(startMonth);
-  static Insertable<BudgetLimit> custom({
-    Expression<String>? categoryId,
+  }) : id = Value(id),
+       kind = Value(kind),
+       name = Value(name),
+       state = Value(state),
+       period = Value(period),
+       createdAt = Value(createdAt);
+  static Insertable<Subscription> custom({
+    Expression<String>? id,
+    Expression<String>? kind,
+    Expression<String>? merchantKey,
+    Expression<String>? name,
+    Expression<String>? state,
+    Expression<int>? cancelledAt,
+    Expression<String>? period,
+    Expression<int>? remindDaysBefore,
+    Expression<int>? trialEndsAt,
+    Expression<String>? priceAfterTrial,
     Expression<String>? currency,
-    Expression<String>? startMonth,
-    Expression<String>? amount,
+    Expression<int>? createdAt,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
-      if (categoryId != null) 'categoryId': categoryId,
+      if (id != null) 'id': id,
+      if (kind != null) 'kind': kind,
+      if (merchantKey != null) 'merchantKey': merchantKey,
+      if (name != null) 'name': name,
+      if (state != null) 'state': state,
+      if (cancelledAt != null) 'cancelledAt': cancelledAt,
+      if (period != null) 'period': period,
+      if (remindDaysBefore != null) 'remindDaysBefore': remindDaysBefore,
+      if (trialEndsAt != null) 'trialEndsAt': trialEndsAt,
+      if (priceAfterTrial != null) 'priceAfterTrial': priceAfterTrial,
       if (currency != null) 'currency': currency,
-      if (startMonth != null) 'startMonth': startMonth,
-      if (amount != null) 'amount': amount,
+      if (createdAt != null) 'createdAt': createdAt,
       if (rowid != null) 'rowid': rowid,
     });
   }
 
-  BudgetLimitsCompanion copyWith({
-    Value<String>? categoryId,
+  SubscriptionsCompanion copyWith({
+    Value<String>? id,
+    Value<SubscriptionKind>? kind,
+    Value<String?>? merchantKey,
+    Value<String>? name,
+    Value<SubscriptionState>? state,
+    Value<int?>? cancelledAt,
+    Value<SubscriptionPeriod>? period,
+    Value<int>? remindDaysBefore,
+    Value<int?>? trialEndsAt,
+    Value<Decimal?>? priceAfterTrial,
     Value<String>? currency,
-    Value<String>? startMonth,
-    Value<Decimal?>? amount,
+    Value<int>? createdAt,
     Value<int>? rowid,
   }) {
-    return BudgetLimitsCompanion(
-      categoryId: categoryId ?? this.categoryId,
+    return SubscriptionsCompanion(
+      id: id ?? this.id,
+      kind: kind ?? this.kind,
+      merchantKey: merchantKey ?? this.merchantKey,
+      name: name ?? this.name,
+      state: state ?? this.state,
+      cancelledAt: cancelledAt ?? this.cancelledAt,
+      period: period ?? this.period,
+      remindDaysBefore: remindDaysBefore ?? this.remindDaysBefore,
+      trialEndsAt: trialEndsAt ?? this.trialEndsAt,
+      priceAfterTrial: priceAfterTrial ?? this.priceAfterTrial,
       currency: currency ?? this.currency,
-      startMonth: startMonth ?? this.startMonth,
-      amount: amount ?? this.amount,
+      createdAt: createdAt ?? this.createdAt,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -303,19 +667,49 @@ class BudgetLimitsCompanion extends UpdateCompanion<BudgetLimit> {
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
     final map = <String, Expression>{};
-    if (categoryId.present) {
-      map['categoryId'] = Variable<String>(categoryId.value);
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (kind.present) {
+      map['kind'] = Variable<String>(
+        Subscriptions.$converterkind.toSql(kind.value),
+      );
+    }
+    if (merchantKey.present) {
+      map['merchantKey'] = Variable<String>(merchantKey.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(
+        Subscriptions.$converterstate.toSql(state.value),
+      );
+    }
+    if (cancelledAt.present) {
+      map['cancelledAt'] = Variable<int>(cancelledAt.value);
+    }
+    if (period.present) {
+      map['period'] = Variable<String>(
+        Subscriptions.$converterperiod.toSql(period.value),
+      );
+    }
+    if (remindDaysBefore.present) {
+      map['remindDaysBefore'] = Variable<int>(remindDaysBefore.value);
+    }
+    if (trialEndsAt.present) {
+      map['trialEndsAt'] = Variable<int>(trialEndsAt.value);
+    }
+    if (priceAfterTrial.present) {
+      map['priceAfterTrial'] = Variable<String>(
+        Subscriptions.$converterpriceAfterTrialn.toSql(priceAfterTrial.value),
+      );
     }
     if (currency.present) {
       map['currency'] = Variable<String>(currency.value);
     }
-    if (startMonth.present) {
-      map['startMonth'] = Variable<String>(startMonth.value);
-    }
-    if (amount.present) {
-      map['amount'] = Variable<String>(
-        BudgetLimits.$converteramountn.toSql(amount.value),
-      );
+    if (createdAt.present) {
+      map['createdAt'] = Variable<int>(createdAt.value);
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -325,11 +719,19 @@ class BudgetLimitsCompanion extends UpdateCompanion<BudgetLimit> {
 
   @override
   String toString() {
-    return (StringBuffer('BudgetLimitsCompanion(')
-          ..write('categoryId: $categoryId, ')
+    return (StringBuffer('SubscriptionsCompanion(')
+          ..write('id: $id, ')
+          ..write('kind: $kind, ')
+          ..write('merchantKey: $merchantKey, ')
+          ..write('name: $name, ')
+          ..write('state: $state, ')
+          ..write('cancelledAt: $cancelledAt, ')
+          ..write('period: $period, ')
+          ..write('remindDaysBefore: $remindDaysBefore, ')
+          ..write('trialEndsAt: $trialEndsAt, ')
+          ..write('priceAfterTrial: $priceAfterTrial, ')
           ..write('currency: $currency, ')
-          ..write('startMonth: $startMonth, ')
-          ..write('amount: $amount, ')
+          ..write('createdAt: $createdAt, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -1318,6 +1720,339 @@ class ExpensesCompanion extends UpdateCompanion<Expense> {
           ..write('transactionType: $transactionType, ')
           ..write('countedAmount: $countedAmount, ')
           ..write('privateToGroups: $privateToGroups, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class BudgetLimits extends Table with TableInfo<BudgetLimits, BudgetLimit> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  BudgetLimits(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'categoryId',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _startMonthMeta = const VerificationMeta(
+    'startMonth',
+  );
+  late final GeneratedColumn<String> startMonth = GeneratedColumn<String>(
+    'startMonth',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumnWithTypeConverter<Decimal?, String> amount =
+      GeneratedColumn<String>(
+        'amount',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      ).withConverter<Decimal?>(BudgetLimits.$converteramountn);
+  @override
+  List<GeneratedColumn> get $columns => [
+    categoryId,
+    currency,
+    startMonth,
+    amount,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'budget_limits';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<BudgetLimit> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('categoryId')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['categoryId']!, _categoryIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_categoryIdMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('startMonth')) {
+      context.handle(
+        _startMonthMeta,
+        startMonth.isAcceptableOrUnknown(data['startMonth']!, _startMonthMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startMonthMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {categoryId, currency, startMonth};
+  @override
+  BudgetLimit map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return BudgetLimit(
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}categoryId'],
+      )!,
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      startMonth: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}startMonth'],
+      )!,
+      amount: BudgetLimits.$converteramountn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}amount'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  BudgetLimits createAlias(String alias) {
+    return BudgetLimits(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $converteramount =
+      const MoneyConverter();
+  static TypeConverter<Decimal?, String?> $converteramountn =
+      NullAwareTypeConverter.wrap($converteramount);
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(categoryId, currency, startMonth)',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class BudgetLimit extends DataClass implements Insertable<BudgetLimit> {
+  final String categoryId;
+  final String currency;
+  final String startMonth;
+  final Decimal? amount;
+  const BudgetLimit({
+    required this.categoryId,
+    required this.currency,
+    required this.startMonth,
+    this.amount,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['categoryId'] = Variable<String>(categoryId);
+    map['currency'] = Variable<String>(currency);
+    map['startMonth'] = Variable<String>(startMonth);
+    if (!nullToAbsent || amount != null) {
+      map['amount'] = Variable<String>(
+        BudgetLimits.$converteramountn.toSql(amount),
+      );
+    }
+    return map;
+  }
+
+  BudgetLimitsCompanion toCompanion(bool nullToAbsent) {
+    return BudgetLimitsCompanion(
+      categoryId: Value(categoryId),
+      currency: Value(currency),
+      startMonth: Value(startMonth),
+      amount: amount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(amount),
+    );
+  }
+
+  factory BudgetLimit.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return BudgetLimit(
+      categoryId: serializer.fromJson<String>(json['categoryId']),
+      currency: serializer.fromJson<String>(json['currency']),
+      startMonth: serializer.fromJson<String>(json['startMonth']),
+      amount: serializer.fromJson<Decimal?>(json['amount']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'categoryId': serializer.toJson<String>(categoryId),
+      'currency': serializer.toJson<String>(currency),
+      'startMonth': serializer.toJson<String>(startMonth),
+      'amount': serializer.toJson<Decimal?>(amount),
+    };
+  }
+
+  BudgetLimit copyWith({
+    String? categoryId,
+    String? currency,
+    String? startMonth,
+    Value<Decimal?> amount = const Value.absent(),
+  }) => BudgetLimit(
+    categoryId: categoryId ?? this.categoryId,
+    currency: currency ?? this.currency,
+    startMonth: startMonth ?? this.startMonth,
+    amount: amount.present ? amount.value : this.amount,
+  );
+  BudgetLimit copyWithCompanion(BudgetLimitsCompanion data) {
+    return BudgetLimit(
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      startMonth: data.startMonth.present
+          ? data.startMonth.value
+          : this.startMonth,
+      amount: data.amount.present ? data.amount.value : this.amount,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetLimit(')
+          ..write('categoryId: $categoryId, ')
+          ..write('currency: $currency, ')
+          ..write('startMonth: $startMonth, ')
+          ..write('amount: $amount')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(categoryId, currency, startMonth, amount);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is BudgetLimit &&
+          other.categoryId == this.categoryId &&
+          other.currency == this.currency &&
+          other.startMonth == this.startMonth &&
+          other.amount == this.amount);
+}
+
+class BudgetLimitsCompanion extends UpdateCompanion<BudgetLimit> {
+  final Value<String> categoryId;
+  final Value<String> currency;
+  final Value<String> startMonth;
+  final Value<Decimal?> amount;
+  final Value<int> rowid;
+  const BudgetLimitsCompanion({
+    this.categoryId = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.startMonth = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  BudgetLimitsCompanion.insert({
+    required String categoryId,
+    required String currency,
+    required String startMonth,
+    this.amount = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : categoryId = Value(categoryId),
+       currency = Value(currency),
+       startMonth = Value(startMonth);
+  static Insertable<BudgetLimit> custom({
+    Expression<String>? categoryId,
+    Expression<String>? currency,
+    Expression<String>? startMonth,
+    Expression<String>? amount,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (categoryId != null) 'categoryId': categoryId,
+      if (currency != null) 'currency': currency,
+      if (startMonth != null) 'startMonth': startMonth,
+      if (amount != null) 'amount': amount,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  BudgetLimitsCompanion copyWith({
+    Value<String>? categoryId,
+    Value<String>? currency,
+    Value<String>? startMonth,
+    Value<Decimal?>? amount,
+    Value<int>? rowid,
+  }) {
+    return BudgetLimitsCompanion(
+      categoryId: categoryId ?? this.categoryId,
+      currency: currency ?? this.currency,
+      startMonth: startMonth ?? this.startMonth,
+      amount: amount ?? this.amount,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (categoryId.present) {
+      map['categoryId'] = Variable<String>(categoryId.value);
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (startMonth.present) {
+      map['startMonth'] = Variable<String>(startMonth.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<String>(
+        BudgetLimits.$converteramountn.toSql(amount.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('BudgetLimitsCompanion(')
+          ..write('categoryId: $categoryId, ')
+          ..write('currency: $currency, ')
+          ..write('startMonth: $startMonth, ')
+          ..write('amount: $amount, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6031,8 +6766,9 @@ class DroppedNotificationsCompanion
 abstract class _$KobanDatabase extends GeneratedDatabase {
   _$KobanDatabase(QueryExecutor e) : super(e);
   $KobanDatabaseManager get managers => $KobanDatabaseManager(this);
-  late final BudgetLimits budgetLimits = BudgetLimits(this);
+  late final Subscriptions subscriptions = Subscriptions(this);
   late final Expenses expenses = Expenses(this);
+  late final BudgetLimits budgetLimits = BudgetLimits(this);
   late final Categories categories = Categories(this);
   late final MerchantCategoryMap merchantCategoryMap = MerchantCategoryMap(
     this,
@@ -6075,6 +6811,73 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
     'index_split_items_billId',
     'CREATE INDEX index_split_items_billId ON split_items (billId)',
   );
+  Selectable<Subscription> subscriptionByMerchantKey(String? merchantKey) {
+    return customSelect(
+      'SELECT * FROM subscriptions WHERE merchantKey = ?1',
+      variables: [Variable<String>(merchantKey)],
+      readsFrom: {this.subscriptions},
+    ).asyncMap(this.subscriptions.mapFromRow);
+  }
+
+  Selectable<String?> trackedMerchantKeys() {
+    return customSelect(
+      'SELECT merchantKey FROM subscriptions WHERE merchantKey IS NOT NULL AND state IN (\'TRACKING\', \'CANCELLED\')',
+      variables: [],
+      readsFrom: {this.subscriptions},
+    ).map((QueryRow row) => row.readNullable<String>('merchantKey'));
+  }
+
+  Future<int> cancelSubscription(int? at, String id) {
+    return customUpdate(
+      'UPDATE subscriptions SET state = \'CANCELLED\', cancelledAt = ?1 WHERE id = ?2 AND state = \'TRACKING\'',
+      variables: [Variable<int>(at), Variable<String>(id)],
+      updates: {this.subscriptions},
+      updateKind: UpdateKind.update,
+    );
+  }
+
+  Future<int> reactivateSubscription(String id) {
+    return customUpdate(
+      'UPDATE subscriptions SET state = \'TRACKING\', cancelledAt = NULL WHERE id = ?1 AND state = \'CANCELLED\'',
+      variables: [Variable<String>(id)],
+      updates: {this.subscriptions},
+      updateKind: UpdateKind.update,
+    );
+  }
+
+  Future<int> deleteSubscription(String id) {
+    return customUpdate(
+      'DELETE FROM subscriptions WHERE id = ?1',
+      variables: [Variable<String>(id)],
+      updates: {this.subscriptions},
+      updateKind: UpdateKind.delete,
+    );
+  }
+
+  Future<int> deleteSubscriptionOfMerchant(String? merchantKey) {
+    return customUpdate(
+      'DELETE FROM subscriptions WHERE merchantKey = ?1',
+      variables: [Variable<String>(merchantKey)],
+      updates: {this.subscriptions},
+      updateKind: UpdateKind.delete,
+    );
+  }
+
+  Selectable<SubscriptionChargeRowsResult> subscriptionChargeRows() {
+    return customSelect(
+      'SELECT merchant, currency, notificationPostTime AS timeMs, CAST(COALESCE(countedAmount, amount) AS TEXT) AS charged FROM expenses WHERE status != \'DISMISSED\' AND transactionType != \'RECEIVE\' AND merchant IS NOT NULL AND TRIM(merchant) != \'\'',
+      variables: [],
+      readsFrom: {this.expenses},
+    ).map(
+      (QueryRow row) => SubscriptionChargeRowsResult(
+        merchant: row.readNullable<String>('merchant'),
+        currency: row.read<String>('currency'),
+        timeMs: row.read<int>('timeMs'),
+        charged: const MoneyConverter().fromSql(row.read<String>('charged')),
+      ),
+    );
+  }
+
   Selectable<BudgetLimit> allLimitRows(String currency) {
     return customSelect(
       'SELECT * FROM budget_limits WHERE currency = ?1',
@@ -6668,8 +7471,9 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
-    budgetLimits,
+    subscriptions,
     expenses,
+    budgetLimits,
     categories,
     merchantCategoryMap,
     splitBills,
@@ -6690,33 +7494,98 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
   ];
 }
 
-typedef $BudgetLimitsCreateCompanionBuilder = BudgetLimitsCompanion Function({
-  required String categoryId,
-  required String currency,
-  required String startMonth,
-  Value<Decimal?> amount,
+typedef $SubscriptionsCreateCompanionBuilder = SubscriptionsCompanion Function({
+  required String id,
+  required SubscriptionKind kind,
+  Value<String?> merchantKey,
+  required String name,
+  required SubscriptionState state,
+  Value<int?> cancelledAt,
+  required SubscriptionPeriod period,
+  Value<int> remindDaysBefore,
+  Value<int?> trialEndsAt,
+  Value<Decimal?> priceAfterTrial,
+  Value<String> currency,
+  required int createdAt,
   Value<int> rowid,
 });
-typedef $BudgetLimitsUpdateCompanionBuilder = BudgetLimitsCompanion Function({
-  Value<String> categoryId,
+typedef $SubscriptionsUpdateCompanionBuilder = SubscriptionsCompanion Function({
+  Value<String> id,
+  Value<SubscriptionKind> kind,
+  Value<String?> merchantKey,
+  Value<String> name,
+  Value<SubscriptionState> state,
+  Value<int?> cancelledAt,
+  Value<SubscriptionPeriod> period,
+  Value<int> remindDaysBefore,
+  Value<int?> trialEndsAt,
+  Value<Decimal?> priceAfterTrial,
   Value<String> currency,
-  Value<String> startMonth,
-  Value<Decimal?> amount,
+  Value<int> createdAt,
   Value<int> rowid,
 });
 
-class $BudgetLimitsFilterComposer
-    extends Composer<_$KobanDatabase, BudgetLimits> {
-  $BudgetLimitsFilterComposer({
+class $SubscriptionsFilterComposer
+    extends Composer<_$KobanDatabase, Subscriptions> {
+  $SubscriptionsFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnFilters<String> get categoryId => $composableBuilder(
-    column: $table.categoryId,
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
     builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SubscriptionKind, SubscriptionKind, String>
+  get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get merchantKey => $composableBuilder(
+    column: $table.merchantKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SubscriptionState, SubscriptionState, String>
+  get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get cancelledAt => $composableBuilder(
+    column: $table.cancelledAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<SubscriptionPeriod, SubscriptionPeriod, String>
+  get period => $composableBuilder(
+    column: $table.period,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<int> get remindDaysBefore => $composableBuilder(
+    column: $table.remindDaysBefore,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get trialEndsAt => $composableBuilder(
+    column: $table.trialEndsAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String>
+  get priceAfterTrial => $composableBuilder(
+    column: $table.priceAfterTrial,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
   );
 
   ColumnFilters<String> get currency => $composableBuilder(
@@ -6724,29 +7593,68 @@ class $BudgetLimitsFilterComposer
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnFilters<String> get startMonth => $composableBuilder(
-    column: $table.startMonth,
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnFilters(column),
   );
-
-  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get amount =>
-      $composableBuilder(
-        column: $table.amount,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
 }
 
-class $BudgetLimitsOrderingComposer
-    extends Composer<_$KobanDatabase, BudgetLimits> {
-  $BudgetLimitsOrderingComposer({
+class $SubscriptionsOrderingComposer
+    extends Composer<_$KobanDatabase, Subscriptions> {
+  $SubscriptionsOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  ColumnOrderings<String> get categoryId => $composableBuilder(
-    column: $table.categoryId,
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get kind => $composableBuilder(
+    column: $table.kind,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get merchantKey => $composableBuilder(
+    column: $table.merchantKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get cancelledAt => $composableBuilder(
+    column: $table.cancelledAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get period => $composableBuilder(
+    column: $table.period,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get remindDaysBefore => $composableBuilder(
+    column: $table.remindDaysBefore,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get trialEndsAt => $composableBuilder(
+    column: $table.trialEndsAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get priceAfterTrial => $composableBuilder(
+    column: $table.priceAfterTrial,
     builder: (column) => ColumnOrderings(column),
   );
 
@@ -6755,105 +7663,163 @@ class $BudgetLimitsOrderingComposer
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get startMonth => $composableBuilder(
-    column: $table.startMonth,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get amount => $composableBuilder(
-    column: $table.amount,
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
     builder: (column) => ColumnOrderings(column),
   );
 }
 
-class $BudgetLimitsAnnotationComposer
-    extends Composer<_$KobanDatabase, BudgetLimits> {
-  $BudgetLimitsAnnotationComposer({
+class $SubscriptionsAnnotationComposer
+    extends Composer<_$KobanDatabase, Subscriptions> {
+  $SubscriptionsAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
     super.$addJoinBuilderToRootComposer,
     super.$removeJoinBuilderFromRootComposer,
   });
-  GeneratedColumn<String> get categoryId => $composableBuilder(
-    column: $table.categoryId,
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SubscriptionKind, String> get kind =>
+      $composableBuilder(column: $table.kind, builder: (column) => column);
+
+  GeneratedColumn<String> get merchantKey => $composableBuilder(
+    column: $table.merchantKey,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<SubscriptionState, String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<int> get cancelledAt => $composableBuilder(
+    column: $table.cancelledAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<SubscriptionPeriod, String> get period =>
+      $composableBuilder(column: $table.period, builder: (column) => column);
+
+  GeneratedColumn<int> get remindDaysBefore => $composableBuilder(
+    column: $table.remindDaysBefore,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get trialEndsAt => $composableBuilder(
+    column: $table.trialEndsAt,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get priceAfterTrial =>
+      $composableBuilder(
+        column: $table.priceAfterTrial,
+        builder: (column) => column,
+      );
 
   GeneratedColumn<String> get currency =>
       $composableBuilder(column: $table.currency, builder: (column) => column);
 
-  GeneratedColumn<String> get startMonth => $composableBuilder(
-    column: $table.startMonth,
-    builder: (column) => column,
-  );
-
-  GeneratedColumnWithTypeConverter<Decimal?, String> get amount =>
-      $composableBuilder(column: $table.amount, builder: (column) => column);
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
 }
 
-class $BudgetLimitsTableManager
+class $SubscriptionsTableManager
     extends
         RootTableManager<
           _$KobanDatabase,
-          BudgetLimits,
-          BudgetLimit,
-          $BudgetLimitsFilterComposer,
-          $BudgetLimitsOrderingComposer,
-          $BudgetLimitsAnnotationComposer,
-          $BudgetLimitsCreateCompanionBuilder,
-          $BudgetLimitsUpdateCompanionBuilder,
+          Subscriptions,
+          Subscription,
+          $SubscriptionsFilterComposer,
+          $SubscriptionsOrderingComposer,
+          $SubscriptionsAnnotationComposer,
+          $SubscriptionsCreateCompanionBuilder,
+          $SubscriptionsUpdateCompanionBuilder,
           (
-            BudgetLimit,
-            BaseReferences<_$KobanDatabase, BudgetLimits, BudgetLimit>,
+            Subscription,
+            BaseReferences<_$KobanDatabase, Subscriptions, Subscription>,
           ),
-          BudgetLimit,
+          Subscription,
           PrefetchHooks Function()
         > {
-  $BudgetLimitsTableManager(_$KobanDatabase db, BudgetLimits table)
+  $SubscriptionsTableManager(_$KobanDatabase db, Subscriptions table)
     : super(
         TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              $BudgetLimitsFilterComposer($db: db, $table: table),
+              $SubscriptionsFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              $BudgetLimitsOrderingComposer($db: db, $table: table),
+              $SubscriptionsOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              $BudgetLimitsAnnotationComposer($db: db, $table: table),
+              $SubscriptionsAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
-                Value<String> categoryId = const Value.absent(),
+                Value<String> id = const Value.absent(),
+                Value<SubscriptionKind> kind = const Value.absent(),
+                Value<String?> merchantKey = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<SubscriptionState> state = const Value.absent(),
+                Value<int?> cancelledAt = const Value.absent(),
+                Value<SubscriptionPeriod> period = const Value.absent(),
+                Value<int> remindDaysBefore = const Value.absent(),
+                Value<int?> trialEndsAt = const Value.absent(),
+                Value<Decimal?> priceAfterTrial = const Value.absent(),
                 Value<String> currency = const Value.absent(),
-                Value<String> startMonth = const Value.absent(),
-                Value<Decimal?> amount = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
-              }) => BudgetLimitsCompanion(
-                categoryId: categoryId,
+              }) => SubscriptionsCompanion(
+                id: id,
+                kind: kind,
+                merchantKey: merchantKey,
+                name: name,
+                state: state,
+                cancelledAt: cancelledAt,
+                period: period,
+                remindDaysBefore: remindDaysBefore,
+                trialEndsAt: trialEndsAt,
+                priceAfterTrial: priceAfterTrial,
                 currency: currency,
-                startMonth: startMonth,
-                amount: amount,
+                createdAt: createdAt,
                 rowid: rowid,
               ),
           createCompanionCallback:
               ({
-                required String categoryId,
-                required String currency,
-                required String startMonth,
-                Value<Decimal?> amount = const Value.absent(),
+                required String id,
+                required SubscriptionKind kind,
+                Value<String?> merchantKey = const Value.absent(),
+                required String name,
+                required SubscriptionState state,
+                Value<int?> cancelledAt = const Value.absent(),
+                required SubscriptionPeriod period,
+                Value<int> remindDaysBefore = const Value.absent(),
+                Value<int?> trialEndsAt = const Value.absent(),
+                Value<Decimal?> priceAfterTrial = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                required int createdAt,
                 Value<int> rowid = const Value.absent(),
-              }) => BudgetLimitsCompanion.insert(
-                categoryId: categoryId,
+              }) => SubscriptionsCompanion.insert(
+                id: id,
+                kind: kind,
+                merchantKey: merchantKey,
+                name: name,
+                state: state,
+                cancelledAt: cancelledAt,
+                period: period,
+                remindDaysBefore: remindDaysBefore,
+                trialEndsAt: trialEndsAt,
+                priceAfterTrial: priceAfterTrial,
                 currency: currency,
-                startMonth: startMonth,
-                amount: amount,
+                createdAt: createdAt,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
               .map(
                 (e) => (
-                  e.readTable<BudgetLimits, BudgetLimit>(table),
-                  BaseReferences<_$KobanDatabase, BudgetLimits, BudgetLimit>(
+                  e.readTable<Subscriptions, Subscription>(table),
+                  BaseReferences<_$KobanDatabase, Subscriptions, Subscription>(
                     db,
                     table,
                     e,
@@ -6866,18 +7832,21 @@ class $BudgetLimitsTableManager
       );
 }
 
-typedef $BudgetLimitsProcessedTableManager =
+typedef $SubscriptionsProcessedTableManager =
     ProcessedTableManager<
       _$KobanDatabase,
-      BudgetLimits,
-      BudgetLimit,
-      $BudgetLimitsFilterComposer,
-      $BudgetLimitsOrderingComposer,
-      $BudgetLimitsAnnotationComposer,
-      $BudgetLimitsCreateCompanionBuilder,
-      $BudgetLimitsUpdateCompanionBuilder,
-      (BudgetLimit, BaseReferences<_$KobanDatabase, BudgetLimits, BudgetLimit>),
-      BudgetLimit,
+      Subscriptions,
+      Subscription,
+      $SubscriptionsFilterComposer,
+      $SubscriptionsOrderingComposer,
+      $SubscriptionsAnnotationComposer,
+      $SubscriptionsCreateCompanionBuilder,
+      $SubscriptionsUpdateCompanionBuilder,
+      (
+        Subscription,
+        BaseReferences<_$KobanDatabase, Subscriptions, Subscription>,
+      ),
+      Subscription,
       PrefetchHooks Function()
     >;
 typedef $ExpensesCreateCompanionBuilder = ExpensesCompanion Function({
@@ -7332,6 +8301,196 @@ typedef $ExpensesProcessedTableManager =
       $ExpensesUpdateCompanionBuilder,
       (Expense, BaseReferences<_$KobanDatabase, Expenses, Expense>),
       Expense,
+      PrefetchHooks Function()
+    >;
+typedef $BudgetLimitsCreateCompanionBuilder = BudgetLimitsCompanion Function({
+  required String categoryId,
+  required String currency,
+  required String startMonth,
+  Value<Decimal?> amount,
+  Value<int> rowid,
+});
+typedef $BudgetLimitsUpdateCompanionBuilder = BudgetLimitsCompanion Function({
+  Value<String> categoryId,
+  Value<String> currency,
+  Value<String> startMonth,
+  Value<Decimal?> amount,
+  Value<int> rowid,
+});
+
+class $BudgetLimitsFilterComposer
+    extends Composer<_$KobanDatabase, BudgetLimits> {
+  $BudgetLimitsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startMonth => $composableBuilder(
+    column: $table.startMonth,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get amount =>
+      $composableBuilder(
+        column: $table.amount,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $BudgetLimitsOrderingComposer
+    extends Composer<_$KobanDatabase, BudgetLimits> {
+  $BudgetLimitsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startMonth => $composableBuilder(
+    column: $table.startMonth,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $BudgetLimitsAnnotationComposer
+    extends Composer<_$KobanDatabase, BudgetLimits> {
+  $BudgetLimitsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get startMonth => $composableBuilder(
+    column: $table.startMonth,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+}
+
+class $BudgetLimitsTableManager
+    extends
+        RootTableManager<
+          _$KobanDatabase,
+          BudgetLimits,
+          BudgetLimit,
+          $BudgetLimitsFilterComposer,
+          $BudgetLimitsOrderingComposer,
+          $BudgetLimitsAnnotationComposer,
+          $BudgetLimitsCreateCompanionBuilder,
+          $BudgetLimitsUpdateCompanionBuilder,
+          (
+            BudgetLimit,
+            BaseReferences<_$KobanDatabase, BudgetLimits, BudgetLimit>,
+          ),
+          BudgetLimit,
+          PrefetchHooks Function()
+        > {
+  $BudgetLimitsTableManager(_$KobanDatabase db, BudgetLimits table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $BudgetLimitsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $BudgetLimitsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $BudgetLimitsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> categoryId = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String> startMonth = const Value.absent(),
+                Value<Decimal?> amount = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BudgetLimitsCompanion(
+                categoryId: categoryId,
+                currency: currency,
+                startMonth: startMonth,
+                amount: amount,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String categoryId,
+                required String currency,
+                required String startMonth,
+                Value<Decimal?> amount = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => BudgetLimitsCompanion.insert(
+                categoryId: categoryId,
+                currency: currency,
+                startMonth: startMonth,
+                amount: amount,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<BudgetLimits, BudgetLimit>(table),
+                  BaseReferences<_$KobanDatabase, BudgetLimits, BudgetLimit>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $BudgetLimitsProcessedTableManager =
+    ProcessedTableManager<
+      _$KobanDatabase,
+      BudgetLimits,
+      BudgetLimit,
+      $BudgetLimitsFilterComposer,
+      $BudgetLimitsOrderingComposer,
+      $BudgetLimitsAnnotationComposer,
+      $BudgetLimitsCreateCompanionBuilder,
+      $BudgetLimitsUpdateCompanionBuilder,
+      (BudgetLimit, BaseReferences<_$KobanDatabase, BudgetLimits, BudgetLimit>),
+      BudgetLimit,
       PrefetchHooks Function()
     >;
 typedef $CategoriesCreateCompanionBuilder = CategoriesCompanion Function({
@@ -9829,10 +10988,12 @@ typedef $DroppedNotificationsProcessedTableManager =
 class $KobanDatabaseManager {
   final _$KobanDatabase _db;
   $KobanDatabaseManager(this._db);
-  $BudgetLimitsTableManager get budgetLimits =>
-      $BudgetLimitsTableManager(_db, _db.budgetLimits);
+  $SubscriptionsTableManager get subscriptions =>
+      $SubscriptionsTableManager(_db, _db.subscriptions);
   $ExpensesTableManager get expenses =>
       $ExpensesTableManager(_db, _db.expenses);
+  $BudgetLimitsTableManager get budgetLimits =>
+      $BudgetLimitsTableManager(_db, _db.budgetLimits);
   $CategoriesTableManager get categories =>
       $CategoriesTableManager(_db, _db.categories);
   $MerchantCategoryMapTableManager get merchantCategoryMap =>
@@ -9853,6 +11014,19 @@ class $KobanDatabaseManager {
       $PendingPaymentsTableManager(_db, _db.pendingPayments);
   $DroppedNotificationsTableManager get droppedNotifications =>
       $DroppedNotificationsTableManager(_db, _db.droppedNotifications);
+}
+
+class SubscriptionChargeRowsResult {
+  final String? merchant;
+  final String currency;
+  final int timeMs;
+  final Decimal charged;
+  SubscriptionChargeRowsResult({
+    this.merchant,
+    required this.currency,
+    required this.timeMs,
+    required this.charged,
+  });
 }
 
 class SpentByCategoryInResult {

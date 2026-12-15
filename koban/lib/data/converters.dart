@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 
 import '../rules/amount_formatter.dart';
+import '../rules/subscription_rules.dart';
 import '../rules/types.dart';
 
 /// Stores money as text with 2 decimals, the same as Room (for example "12.50").
@@ -81,4 +82,43 @@ class BoolConverter extends TypeConverter<bool, int> {
 
   @override
   int toSql(bool value) => value ? 1 : 0;
+}
+
+/// Stores a [SubscriptionKind] as its upper-case name.
+class SubscriptionKindConverter
+    extends TypeConverter<SubscriptionKind, String> {
+  const SubscriptionKindConverter();
+
+  @override
+  SubscriptionKind fromSql(String fromDb) =>
+      SubscriptionKind.fromDbName(fromDb);
+
+  @override
+  String toSql(SubscriptionKind value) => value.dbName;
+}
+
+/// Stores a [SubscriptionState] as its upper-case name.
+class SubscriptionStateConverter
+    extends TypeConverter<SubscriptionState, String> {
+  const SubscriptionStateConverter();
+
+  @override
+  SubscriptionState fromSql(String fromDb) =>
+      SubscriptionState.fromDbName(fromDb);
+
+  @override
+  String toSql(SubscriptionState value) => value.dbName;
+}
+
+/// Stores a [SubscriptionPeriod] as its upper-case name.
+class SubscriptionPeriodConverter
+    extends TypeConverter<SubscriptionPeriod, String> {
+  const SubscriptionPeriodConverter();
+
+  @override
+  SubscriptionPeriod fromSql(String fromDb) =>
+      SubscriptionPeriod.fromDbName(fromDb);
+
+  @override
+  String toSql(SubscriptionPeriod value) => value.dbName;
 }

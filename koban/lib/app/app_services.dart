@@ -27,6 +27,7 @@ import '../data/pending_payment_repository.dart';
 import '../data/qr_store.dart';
 import '../data/settings_store.dart';
 import '../data/split_repository.dart';
+import '../data/subscription_repository.dart';
 import '../device/device_control.dart';
 import '../online/online_services.dart';
 import '../online/secret_store.dart';
@@ -69,6 +70,7 @@ class AppServices {
     receiptPhotos = photos ?? PhoneReceiptPhotos();
     categories = CategoryRepository(db);
     budgets = BudgetRepository(db, now: now);
+    subscriptions = SubscriptionRepository(db, now: now);
     merchants = MerchantCategoryRepository(db, now: nowMs);
     splits = SplitRepository(db, now: nowMs);
     qr = QrStore(filesDir: filesDir, device: device);
@@ -133,6 +135,9 @@ class AppServices {
 
   /// The personal monthly limits of the categories.
   late final BudgetRepository budgets;
+
+  /// The subscriptions the owner tracks, and the shops that look like one.
+  late final SubscriptionRepository subscriptions;
   late final MerchantCategoryRepository merchants;
   late final SplitRepository splits;
   late final QrStore qr;
