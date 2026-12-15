@@ -120,14 +120,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         gap,
                       ],
-                      if (vm.waitingCount > 0) ...[
+                      if (vm.waitingCount > 0 || vm.suggestionCount > 0) ...[
                         ListGroup(
                           children: [
                             KobanRow(
-                              title: vm.waitingCount == 1
-                                  ? '1 payment to check'
-                                  : '${vm.waitingCount} payments to check',
-                              subtitle: vm.waitingSpent > Decimal.zero
+                              title: _toCheckTitle(
+                                vm.waitingCount,
+                                vm.suggestionCount,
+                              ),
+                              subtitle: vm.waitingCount == 0
+                                  ? (vm.suggestionCount == 1
+                                        ? 'Looks like a subscription'
+                                        : 'Look like subscriptions')
+                                  : vm.waitingSpent > Decimal.zero
                                   ? '${rm(vm.waitingSpent)} found, not saved yet'
                                   : 'Found by Koban, not saved yet',
                               leading: Icon(
@@ -423,6 +428,18 @@ class _PeriodRow extends StatelessWidget {
       onTap: onTap,
     );
   }
+}
+
+/// The Check payments row: "2 payments to check", "1 subscription to check",
+/// or "2 payments and 1 subscription to check".
+String _toCheckTitle(int payments, int subscriptions) {
+  final p = payments == 1 ? '1 payment' : '$payments payments';
+  final s = subscriptions == 1
+      ? '1 subscription'
+      : '$subscriptions subscriptions';
+  if (subscriptions == 0) return '$p to check';
+  if (payments == 0) return '$s to check';
+  return '$p and $s to check';
 }
 
 /// The empty Home after setup: Mon waits.

@@ -10,6 +10,9 @@ import '../screens/payment_apps/payment_apps_screen.dart';
 import '../screens/person/person_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/split/split_editor_screen.dart';
+import '../screens/subscriptions/subscription_screen.dart';
+import '../screens/subscriptions/subscriptions_screen.dart';
+import '../screens/subscriptions/trial_screen.dart';
 
 // Screen motion of 0.1.1 (`ExpenseTrackerNavHost.kt`): an opened page slides in
 // across the full width while the page below moves 30% left and darkens. Back
@@ -266,3 +269,15 @@ Future<void> openGroup(
   String groupId, {
   String? madeName,
 }) => pushPage<void>(context, GroupScreen(groupId, madeName: madeName));
+
+/// Opens the Subscriptions list.
+Future<void> openSubscriptions(BuildContext context) =>
+    pushPage<void>(context, const SubscriptionsScreen());
+
+/// Opens the page of the subscription [id]. It closes itself when the row is gone.
+Future<void> openSubscription(BuildContext context, String id) =>
+    pushPage<void>(context, SubscriptionScreen(id));
+
+/// Opens the sheet that adds a free trial. It gives true after a save.
+Future<bool?> openTrialNew(BuildContext context) =>
+    pushSheet<bool>(context, const TrialScreen());

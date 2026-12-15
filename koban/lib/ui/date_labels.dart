@@ -1,5 +1,7 @@
 import 'package:intl/intl.dart';
 
+import '../rules/periods.dart';
+
 DateTime _local(int ms) => DateTime.fromMillisecondsSinceEpoch(ms);
 
 bool _sameDay(DateTime a, DateTime b) =>
@@ -33,3 +35,27 @@ String dayHeaderLabel(int ms, DateTime now) {
         'en_US',
       ).format(day);
 }
+
+/// The date of [ms] in Malaysia, as a UTC date at 00:00. Subscriptions count days in Malaysia time.
+DateTime _malaysiaDate(int ms) => GroupPeriodMath.malaysiaDay(
+  DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
+);
+
+/// "15 Jan", or "15 Jan 2027" when the year is not that of [now]. The date is the Malaysia date.
+String shortDateLabel(int ms, DateTime now) {
+  final day = _malaysiaDate(ms);
+  return DateFormat(
+    day.year == now.year ? 'd MMM' : 'd MMM yyyy',
+    'en_US',
+  ).format(day);
+}
+
+/// The day number and the month of [ms] in Malaysia: "18" and "Dec".
+(String, String) dayAndMonth(int ms) {
+  final day = _malaysiaDate(ms);
+  return ('${day.day}', DateFormat('MMM', 'en_US').format(day));
+}
+
+/// "Tue, 22 Dec" for the Malaysia date of [ms].
+String weekdayDateLabel(int ms) =>
+    DateFormat('EEE, d MMM', 'en_US').format(_malaysiaDate(ms));

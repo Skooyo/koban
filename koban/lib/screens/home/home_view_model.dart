@@ -37,6 +37,12 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
         notifyListeners();
       }, onError: onLoadError),
     );
+    _subs.add(
+      _s.subscriptions.watchSuggestions().listen((v) {
+        _suggestionCount = v.length;
+        notifyListeners();
+      }, onError: onLoadError),
+    );
     // The settings notify after the payment apps picker saves.
     _s.settings.paymentAppsChosen.addListener(notifyListeners);
     _s.settings.paymentApps.addListener(notifyListeners);
@@ -64,6 +70,7 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
   bool _hasAnyPayment = true;
   int _waitingCount = 0;
   Decimal _waitingSpent = Decimal.zero;
+  int _suggestionCount = 0;
 
   bool _alertsOff = false;
 
@@ -108,6 +115,9 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
 
   /// Waiting payments. Home shows a row when there is one or more.
   int get waitingCount => _waitingCount;
+
+  /// Shops that look like a subscription and wait for an answer in Check payments.
+  int get suggestionCount => _suggestionCount;
 
   /// The sum of the waiting payments that are Spent. Zero when none is known to be Spent.
   Decimal get waitingSpent => _waitingSpent;

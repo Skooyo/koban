@@ -5,6 +5,7 @@ import '../rules/merchant_normalizer.dart';
 import '../rules/subscription_rules.dart';
 import 'database.dart';
 import 'ids.dart';
+import 'undoable.dart';
 import 'user_error.dart';
 import 'watch.dart';
 
@@ -184,10 +185,7 @@ class SubscriptionRepository {
   /// The shop keys of the subscriptions that are tracked or cancelled. Activity marks their payments.
   Stream<Set<String>> watchSubscriptionMerchantKeys() =>
       watchTables(_db, {_db.subscriptions}, () async {
-        return {
-          for (final key in await _db.trackedMerchantKeys().get())
-            ?key,
-        };
+        return {for (final key in await _db.trackedMerchantKeys().get()) ?key};
       });
 
   /// Tracks the shop of [candidate]. A shop that is tracked or cancelled already stays as it is.
@@ -281,6 +279,41 @@ class SubscriptionRepository {
 
   /// Deletes the row. A shop that was tracked becomes a suggestion again.
   Future<void> delete(String id) => _db.deleteSubscription(id);
+
+  /// Marks the subscription [id] as "not a subscription", so Koban does not ask about the shop again.
+  /// Only a row found from payments can change. Returns the Undo, or null when nothing changed.
+  Future<Undoable?> stopTracking(String id) async {
+    final row = await (_db.select(
+      _db.subscriptions,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (row == null ||
+        row.kind != SubscriptionKind.charges ||
+        row.state == SubscriptionState.ignored) {
+      return null;
+    }
+    Future<void> set(SubscriptionState state, int? cancelledAt) =>
+        (_db.update(_db.subscriptions)..where((t) => t.id.equals(id))).write(
+          SubscriptionsCompanion(
+            state: Value(state),
+            cancelledAt: Value(cancelledAt),
+          ),
+        );
+    await set(SubscriptionState.ignored, null);
+    return Undoable(changed: 1, undo: () => set(row.state, row.cancelledAt));
+  }
+
+  /// Deletes the free trial [id]. Returns the Undo, or null when there is no such trial.
+  Future<Undoable?> removeTrial(String id) async {
+    final row = await (_db.select(
+      _db.subscriptions,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (row == null || row.kind != SubscriptionKind.trial) return null;
+    await _db.deleteSubscription(id);
+    return Undoable(
+      changed: 1,
+      undo: () => _db.into(_db.subscriptions).insert(row),
+    );
+  }
 
   /// Money out to named shops, grouped by shop key and currency, newest first.
   // ponytail: reads every payment with a shop name on each change; fine for a phone's

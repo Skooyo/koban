@@ -15,6 +15,7 @@ import '../../ui/scene_band.dart';
 import '../payment/category_sheet.dart';
 import 'check_payment_card.dart';
 import 'check_payments_view_model.dart';
+import 'subscription_suggestion_card.dart';
 
 // Drag distances from the approved prototype (`CheckPaymentsScreen.kt`).
 const _commitAt = 100.0;
@@ -120,7 +121,14 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
         ..value = 0;
     }
     // The Undo pill keeps the screen open for its 6 seconds, so the last card can still come back.
-    if (cards != null && cards.isEmpty && vm.undoLabel == null) _close();
+    // A suggestion card or its result keeps the screen open: the result still has its Undo.
+    if (cards != null &&
+        cards.isEmpty &&
+        vm.undoLabel == null &&
+        vm.suggestionsLoaded &&
+        vm.suggestionItems.isEmpty) {
+      _close();
+    }
     setState(() {});
   }
 
@@ -210,7 +218,7 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
   Widget build(BuildContext context) {
     final vm = _vm!;
     final cards = vm.cards;
-    if (cards == null) {
+    if (cards == null || !vm.suggestionsLoaded) {
       // Empty while the cards load. A failed load shows its text and Back.
       final error = vm.loadError;
       return Scaffold(
@@ -232,6 +240,8 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
     final scheme = theme.colorScheme;
     final top = cards.firstOrNull;
     final label = vm.undoLabel;
+    final items = vm.suggestionItems;
+    final openSuggestions = vm.openSuggestions;
     // A top-up is usually not a payment, so the gold button is Not a payment.
     final topUp =
         top != null && looksLikeTopUp(top.payment.rawNotificationText);
@@ -286,7 +296,7 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
             Expanded(
               child: Stack(
                 children: [
-                  if (top == null)
+                  if (top == null && items.isEmpty)
                     const Center(child: _AllChecked())
                   else
                     SingleChildScrollView(
@@ -296,7 +306,24 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
                         16,
                         16,
                       ),
-                      child: _flatCard(top, vm),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 16,
+                        children: [
+                          if (openSuggestions > 0)
+                            Text(
+                              _thingsToCheck(openSuggestions + cards.length),
+                              style: theme.textTheme.titleSmall!.copyWith(
+                                color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          for (final item in items) _suggestion(item, vm),
+                          if (top != null)
+                            _flatCard(top, vm)
+                          else if (openSuggestions == 0)
+                            const Center(child: _AllChecked()),
+                        ],
+                      ),
                     ),
                   Positioned(
                     left: 16,
@@ -364,6 +391,29 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
           ],
         ),
       ),
+    );
+  }
+
+  String _thingsToCheck(int n) =>
+      n == 1 ? '1 thing to check' : '$n things to check';
+
+  /// A "Looks like a subscription" card, or its result line after the owner answered.
+  Widget _suggestion(SuggestionItem item, CheckPaymentsViewModel vm) {
+    final c = item.candidate;
+    if (item.answer case final answer?) {
+      return SubscriptionSuggestionResult(
+        key: ValueKey('subscription-result-${c.merchantKey}'),
+        text: vm.resultText(item),
+        tracked: answer == SuggestionAnswer.tracked,
+        onUndo: () => vm.undoSuggestion(c),
+      );
+    }
+    return SubscriptionSuggestionCard(
+      key: ValueKey('subscription-${c.merchantKey}'),
+      candidate: c,
+      now: AppScope.of(context).now(),
+      onTrack: () => vm.trackSuggestion(c),
+      onSkip: () => vm.skipSuggestion(c),
     );
   }
 

@@ -210,7 +210,7 @@ abstract final class SubscriptionRules {
     if (sorted.isEmpty) return const [];
     final run = [sorted.first];
     for (final c in sorted.skip(1)) {
-      if (!period.fitsGap(_daysBetween(c.timeMs, run.last.timeMs))) break;
+      if (!period.fitsGap(daysBetween(c.timeMs, run.last.timeMs))) break;
       if (checkAmounts && !_closeTo(c.amount, run.first.amount)) break;
       run.add(c);
     }
@@ -232,7 +232,7 @@ abstract final class SubscriptionRules {
   /// True from [remindDaysBefore] days before the day of [nextChargeAt] until that day, in Malaysia time.
   /// A charge that is already late is not due soon: the screen shows it as late.
   static bool isDueSoon(int nowMs, int nextChargeAt, int remindDaysBefore) {
-    final days = _daysBetween(nowMs, nextChargeAt);
+    final days = daysBetween(nowMs, nextChargeAt);
     return days >= 0 && days <= remindDaysBefore;
   }
 
@@ -263,12 +263,16 @@ abstract final class SubscriptionRules {
     return GroupPeriodMath.malaysiaDayStartMs(newDay) + timeOfDay;
   }
 
+  /// [timeMs] plus [days] days. Malaysia has no daylight saving, so a day is 24 hours.
+  static int addDays(int timeMs, int days) =>
+      timeMs + days * Duration.millisecondsPerDay;
+
   static DateTime _malaysiaDay(int ms) => GroupPeriodMath.malaysiaDay(
     DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true),
   );
 
-  /// Calendar days in Malaysia time from [fromMs] to [toMs].
-  static int _daysBetween(int fromMs, int toMs) =>
+  /// Calendar days in Malaysia time from [fromMs] to [toMs]. Negative when [toMs] is earlier.
+  static int daysBetween(int fromMs, int toMs) =>
       _malaysiaDay(toMs).difference(_malaysiaDay(fromMs)).inDays;
 
   /// [amount] is within 20% of [latest]: |amount - latest| <= latest / 5, with no division.
