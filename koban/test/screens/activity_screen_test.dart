@@ -85,7 +85,7 @@ void main() {
     expect(find.text('Spent'), findsOneWidget);
     // The chart card holds the total of the month. The week chip has the same amount.
     final card = find
-        .ancestor(of: find.text('Spent'), matching: find.byType(Container))
+        .ancestor(of: find.text('Spent'), matching: find.byType(Material))
         .first;
     // The big total, and the Food row of the category list.
     expect(
@@ -197,12 +197,32 @@ void main() {
       expect(find.text('Grab 2'), findsOneWidget);
       expect(find.text('Kedai A'), findsNothing);
       expect(find.text('Mall'), findsNothing);
+      // The chosen row shows a check, and only that row.
+      final check = find.byIcon(Icons.check_circle);
+      expect(check, findsOneWidget);
+      final chosen = find
+          .ancestor(of: check, matching: find.byType(InkWell))
+          .first;
+      expect(
+        find.descendant(of: chosen, matching: find.text('RM 30.00')),
+        findsOneWidget,
+      );
       // The filter is a chip with a clear button in the month card.
       expect(find.text('Filter'), findsNothing);
       await tester.tap(find.byTooltip('Clear filter'));
       await tester.pumpAndSettle();
       expect(find.text('Kedai A'), findsOneWidget);
       expect(find.text('Filter'), findsOneWidget);
+      expect(check, findsNothing);
+
+      // A second tap on the chosen row clears the filter.
+      await tester.tap(row('Transport'));
+      await tester.pumpAndSettle();
+      expect(find.text('Kedai A'), findsNothing);
+      await tester.tap(chosen);
+      await tester.pumpAndSettle();
+      expect(find.text('Kedai A'), findsOneWidget);
+      expect(check, findsNothing);
     },
   );
 
@@ -626,7 +646,7 @@ void main() {
     final card = find
         .ancestor(
           of: find.text('Spent, 1 Nov'),
-          matching: find.byType(Container),
+          matching: find.byType(Material),
         )
         .first;
     // The big total, and the Food row of the category list.
