@@ -8,9 +8,12 @@ import '../../app/app_services.dart';
 import '../../data/budget_repository.dart';
 import '../../data/database.dart';
 import '../../data/legacy_import.dart';
+import '../../data/subscription_alerts.dart';
+import '../../data/subscription_repository.dart';
 import '../../data/summaries.dart';
 import '../../data/user_error.dart';
 import '../../rules/periods.dart';
+import '../../rules/subscription_rules.dart';
 import '../../rules/types.dart';
 import '../../ui/alerts_off_row.dart';
 import 'home_mon.dart';
@@ -34,6 +37,24 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
                 !p.directionUnclear)
               p.amount,
         ].fold(Decimal.zero, (a, b) => a + b);
+        notifyListeners();
+      }, onError: onLoadError),
+    );
+    _subs.add(
+      _s.subscriptions.watchSuggestions().listen((v) {
+        _suggestionCount = v.length;
+        notifyListeners();
+      }, onError: onLoadError),
+    );
+    _subs.add(
+      _s.subscriptions.watchTracked().listen((v) {
+        _tracked = v;
+        notifyListeners();
+      }, onError: onLoadError),
+    );
+    _subs.add(
+      _s.subscriptions.watchMarks().listen((v) {
+        _marks = v;
         notifyListeners();
       }, onError: onLoadError),
     );
@@ -64,6 +85,9 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
   bool _hasAnyPayment = true;
   int _waitingCount = 0;
   Decimal _waitingSpent = Decimal.zero;
+  int _suggestionCount = 0;
+  List<TrackedSubscription> _tracked = const [];
+  SubscriptionMarks _marks = SubscriptionMarks.none;
 
   bool _alertsOff = false;
 
@@ -108,6 +132,17 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
 
   /// Waiting payments. Home shows a row when there is one or more.
   int get waitingCount => _waitingCount;
+
+  /// Shops that look like a subscription and wait for an answer in Check payments.
+  int get suggestionCount => _suggestionCount;
+
+  /// The subscriptions that need the owner now, the most urgent first. Empty most days.
+  List<SubscriptionAlert> get subscriptionAlertList =>
+      subscriptionAlerts(_tracked, nowMs: _s.now().millisecondsSinceEpoch);
+
+  /// How often the shop of [e] charges when it is a tracked or cancelled subscription, else null.
+  SubscriptionPeriod? subscriptionOf(Expense e) =>
+      _marks.of(e.merchant)?.period;
 
   /// The sum of the waiting payments that are Spent. Zero when none is known to be Spent.
   Decimal get waitingSpent => _waitingSpent;

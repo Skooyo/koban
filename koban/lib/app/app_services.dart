@@ -27,6 +27,7 @@ import '../data/pending_payment_repository.dart';
 import '../data/qr_store.dart';
 import '../data/settings_store.dart';
 import '../data/split_repository.dart';
+import '../data/subscription_repository.dart';
 import '../device/device_control.dart';
 import '../online/online_services.dart';
 import '../online/secret_store.dart';
@@ -34,6 +35,7 @@ import '../receipts/receipt_photos.dart';
 import '../receipts/receipt_reader.dart';
 import '../rules/periods.dart';
 import '../update/update_installer.dart';
+import 'subscription_reminder_sync.dart';
 import '../update/update_repository.dart';
 
 /// Makes the picker open the Android photo picker, as 0.1.1 did.
@@ -69,6 +71,7 @@ class AppServices {
     receiptPhotos = photos ?? PhoneReceiptPhotos();
     categories = CategoryRepository(db);
     budgets = BudgetRepository(db, now: now);
+    subscriptions = SubscriptionRepository(db, now: now);
     merchants = MerchantCategoryRepository(db, now: nowMs);
     splits = SplitRepository(db, now: nowMs);
     qr = QrStore(filesDir: filesDir, device: device);
@@ -133,6 +136,9 @@ class AppServices {
 
   /// The personal monthly limits of the categories.
   late final BudgetRepository budgets;
+
+  /// The subscriptions the owner tracks, and the shops that look like one.
+  late final SubscriptionRepository subscriptions;
   late final MerchantCategoryRepository merchants;
   late final SplitRepository splits;
   late final QrStore qr;
@@ -188,6 +194,12 @@ class AppServices {
       now: now,
     );
     await services.categories.seedIfEmpty();
+    // It lives as long as the process, as the database does.
+    SubscriptionReminderSync(
+      tracked: services.subscriptions.watchTracked(),
+      device: device,
+      now: now,
+    ).start();
     return services;
   }
 }

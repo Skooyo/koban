@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import '../rules/merchant_normalizer.dart';
 import 'database.dart';
 
 /// The category that the owner chose for each shop. A port of `MerchantCategoryRepository.kt`.
@@ -10,10 +11,7 @@ class MerchantCategoryRepository {
   final int Function() _now;
 
   /// The trimmed, lower-case name. A blank or null name gives null.
-  String? normalizeKey(String? merchant) {
-    final key = merchant?.trim().toLowerCase();
-    return key == null || key.isEmpty ? null : key;
-  }
+  String? normalizeKey(String? merchant) => MerchantNormalizer.key(merchant);
 
   /// Every shop's default category, by [normalizeKey] of the shop.
   Stream<Map<String, String>> watchAll() => _db

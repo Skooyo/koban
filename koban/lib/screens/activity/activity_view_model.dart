@@ -8,9 +8,12 @@ import '../../data/budget_repository.dart';
 import '../../data/activity_selection.dart';
 import '../../data/category_repository.dart';
 import '../../data/database.dart';
+import '../../data/subscription_overview.dart';
+import '../../data/subscription_repository.dart';
 import '../../data/summaries.dart';
 import '../../data/user_error.dart';
 import '../../rules/periods.dart';
+import '../../rules/subscription_rules.dart';
 import '../../rules/types.dart';
 import '../../ui/category_donut.dart';
 
@@ -134,6 +137,18 @@ class ActivityViewModel extends ChangeNotifier with LoadErrors {
       }, onError: onLoadError),
     );
     _subs.add(
+      _s.subscriptions.watchTracked().listen((rows) {
+        _subscriptions = SubscriptionOverview(rows);
+        notifyListeners();
+      }, onError: onLoadError),
+    );
+    _subs.add(
+      _s.subscriptions.watchMarks().listen((v) {
+        _marks = v;
+        notifyListeners();
+      }, onError: onLoadError),
+    );
+    _subs.add(
       _s.expenses.watchMonthlySummaries().listen((list) {
         _monthly = list;
         _rebuildAll();
@@ -159,6 +174,8 @@ class ActivityViewModel extends ChangeNotifier with LoadErrors {
   var _generation = 0;
   _MonthData? _data;
   List<Category> _categories = const [];
+  SubscriptionOverview _subscriptions = SubscriptionOverview(const []);
+  SubscriptionMarks _marks = SubscriptionMarks.none;
   String _query = '';
   List<MonthSummary>? _monthly;
   List<Expense>? _allActive;
@@ -167,6 +184,13 @@ class ActivityViewModel extends ChangeNotifier with LoadErrors {
   List<CategoryBreakdown>? _allTimeBreakdown;
 
   List<Category> get categories => _categories;
+
+  /// The subscriptions the owner decided about. The Month view shows a row when there is one.
+  SubscriptionOverview get subscriptions => _subscriptions;
+
+  /// How often the shop of [e] charges when it is a tracked or cancelled subscription, else null.
+  SubscriptionPeriod? subscriptionOf(Expense e) =>
+      _marks.of(e.merchant)?.period;
 
   String get query => _query;
 

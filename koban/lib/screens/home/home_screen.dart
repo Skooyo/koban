@@ -8,6 +8,7 @@ import '../../data/budget_repository.dart';
 import '../../data/category_repository.dart';
 import '../../data/database.dart';
 import '../../data/legacy_import.dart';
+import '../../data/subscription_alerts.dart';
 import '../../data/summaries.dart';
 import '../../theme/koban_theme.dart';
 import '../../theme/mon.dart';
@@ -20,6 +21,7 @@ import '../../ui/payment_row.dart';
 import '../../ui/scene_band.dart';
 import '../../ui/undo_snack_bar.dart';
 import '../activity/activity_screen.dart';
+import '../subscriptions/subscription_text.dart';
 import '../payment/payment_view_model.dart';
 import 'home_view_model.dart';
 
@@ -120,14 +122,19 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         gap,
                       ],
-                      if (vm.waitingCount > 0) ...[
+                      if (vm.waitingCount > 0 || vm.suggestionCount > 0) ...[
                         ListGroup(
                           children: [
                             KobanRow(
-                              title: vm.waitingCount == 1
-                                  ? '1 payment to check'
-                                  : '${vm.waitingCount} payments to check',
-                              subtitle: vm.waitingSpent > Decimal.zero
+                              title: _toCheckTitle(
+                                vm.waitingCount,
+                                vm.suggestionCount,
+                              ),
+                              subtitle: vm.waitingCount == 0
+                                  ? (vm.suggestionCount == 1
+                                        ? 'Looks like a subscription'
+                                        : 'Look like subscriptions')
+                                  : vm.waitingSpent > Decimal.zero
                                   ? '${rm(vm.waitingSpent)} found, not saved yet'
                                   : 'Found by Koban, not saved yet',
                               leading: Icon(
@@ -138,6 +145,14 @@ class _HomeScreenState extends State<HomeScreen> {
                               onTap: () => openCheckPayments(context),
                             ),
                           ],
+                        ),
+                        gap,
+                      ],
+                      if (vm.subscriptionAlertList case final alerts
+                          when alerts.isNotEmpty) ...[
+                        _SubscriptionAlertRow(
+                          alerts: alerts,
+                          now: AppScope.of(context).now(),
                         ),
                         gap,
                       ],
@@ -213,6 +228,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                     vm.categoryNames[e.categoryId] ??
                                     CategoryRepository.uncategorizedName,
                                 timePattern: 'EEE HH:mm',
+                                subscription: vm.subscriptionOf(e),
                                 onEdit: () => _edit(e.id),
                               ),
                           ],
@@ -423,6 +439,54 @@ class _PeriodRow extends StatelessWidget {
       onTap: onTap,
     );
   }
+}
+
+/// The one row for what a subscription needs now: the most urgent, and "and 1 more" for the rest.
+/// With one alert a tap opens that subscription. With more, it opens the list.
+class _SubscriptionAlertRow extends StatelessWidget {
+  const _SubscriptionAlertRow({required this.alerts, required this.now});
+
+  final List<SubscriptionAlert> alerts;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final first = alerts.first;
+    final more = alerts.length - 1;
+    final scheme = Theme.of(context).colorScheme;
+    final charged = first.kind == SubscriptionAlertKind.chargedAfterCancel;
+    return ListGroup(
+      children: [
+        KobanRow(
+          title: alertTitle(first),
+          subtitle: [
+            alertSubtitle(first, now),
+            if (more > 0) 'and $more more',
+          ].join(', '),
+          leading: Icon(
+            charged ? Icons.error : Icons.repeat,
+            color: charged ? scheme.error : MoneyColors.of(context).warn,
+          ),
+          showChevron: true,
+          onTap: () => more == 0
+              ? openSubscription(context, first.subscription.id)
+              : openSubscriptions(context),
+        ),
+      ],
+    );
+  }
+}
+
+/// The Check payments row: "2 payments to check", "1 subscription to check",
+/// or "2 payments and 1 subscription to check".
+String _toCheckTitle(int payments, int subscriptions) {
+  final p = payments == 1 ? '1 payment' : '$payments payments';
+  final s = subscriptions == 1
+      ? '1 subscription'
+      : '$subscriptions subscriptions';
+  if (subscriptions == 0) return '$p to check';
+  if (payments == 0) return '$s to check';
+  return '$p and $s to check';
 }
 
 /// The empty Home after setup: Mon waits.

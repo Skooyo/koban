@@ -61,13 +61,16 @@ void main() {
     await newDb.close();
   });
 
-  test('the new database has the 11 Room tables and budget_limits', () {
-    expect(
-      userTables(fresh),
-      [...userTables(fixture), 'budget_limits']..sort(),
-    );
-    expect(userTables(fixture).length, 11);
-  });
+  test(
+    'the new database has the 11 Room tables, budget_limits and subscriptions',
+    () {
+      expect(
+        userTables(fresh),
+        [...userTables(fixture), 'budget_limits', 'subscriptions']..sort(),
+      );
+      expect(userTables(fixture).length, 11);
+    },
+  );
 
   test('every table has the same columns as Room version 11', () {
     for (final t in legacyTableOrder) {

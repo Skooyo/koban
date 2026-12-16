@@ -7,11 +7,13 @@ import '../../data/activity_selection.dart';
 import '../../data/budget_repository.dart';
 import '../../data/category_repository.dart';
 import '../../data/database.dart';
+import '../../data/subscription_overview.dart';
 import '../../data/summaries.dart';
 import '../../rules/periods.dart';
 import '../../theme/koban_theme.dart';
 import '../../theme/tokens.dart';
 import '../../ui/category_donut.dart';
+import '../../ui/date_labels.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
 import '../../ui/payment_row.dart';
@@ -118,6 +120,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           categoryName: vm.categoryNameFor,
           onEdit: (e) => _show(openPaymentEdit(context, e.id)),
           now: now,
+          subscriptionOf: vm.subscriptionOf,
         );
 
         String nameOf(String? id) =>
@@ -225,6 +228,14 @@ class _ActivityScreenState extends State<ActivityScreen> {
                                 onClear: () => vm.setCategoryFilter(null),
                               ),
                       ),
+                      if (!state.showAll && !vm.subscriptions.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: _SubscriptionsRow(
+                            overview: vm.subscriptions,
+                            now: now,
+                          ),
+                        ),
                       if (!state.showAll)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
@@ -417,6 +428,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         categoryName: _vm!.categoryNameFor(e),
                         onEdit: () => _show(openPaymentEdit(context, e.id)),
                         showConfidence: true,
+                        subscription: _vm!.subscriptionOf(e),
                       ),
                   ],
                 ),
@@ -467,6 +479,53 @@ class _ActivityScreenState extends State<ActivityScreen> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// The Subscriptions row under the month card: the next charge and what the owner pays each month.
+class _SubscriptionsRow extends StatelessWidget {
+  const _SubscriptionsRow({required this.overview, required this.now});
+
+  final SubscriptionOverview overview;
+  final DateTime now;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final next = overview.nextUp(now.millisecondsSinceEpoch);
+    return ListGroup(
+      children: [
+        KobanRow(
+          title: 'Subscriptions',
+          subtitle: next == null
+              ? null
+              : 'Next: ${next.name}, ${shortDateLabel(next.atMs, now)}',
+          leading: Icon(Icons.repeat, color: MoneyColors.of(context).goldText),
+          trailing: overview.countedCount == 0
+              ? null
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    MoneyText(
+                      rm(overview.monthlyTotal),
+                      style: weighted(theme.textTheme.titleMedium!, 700),
+                      color: scheme.onSurface,
+                    ),
+                    Text(
+                      'a month',
+                      style: theme.textTheme.bodySmall!.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+          showChevron: true,
+          onTap: () => openSubscriptions(context),
+        ),
+      ],
     );
   }
 }

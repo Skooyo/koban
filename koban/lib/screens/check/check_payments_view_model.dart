@@ -7,11 +7,15 @@ import '../../app/app_services.dart';
 import '../../data/category_repository.dart';
 import '../../data/database.dart';
 import '../../data/payment_checks.dart';
+import '../../data/subscription_repository.dart';
 import '../../data/user_error.dart';
 import '../../rules/amount_formatter.dart';
+import '../../rules/subscription_rules.dart';
 import '../../rules/top_up.dart';
 import '../../rules/types.dart';
+import '../../ui/alerts_off_row.dart';
 import '../../ui/category_chips.dart';
+import '../../ui/date_labels.dart';
 
 /// One card on the swipe screen. [categoryId] is the card's own category, or else the shop memory.
 class CheckCard {
@@ -30,6 +34,18 @@ class CheckCard {
 
   /// The category the shop gets by default. Null when Koban has none for it.
   final String? shopDefaultId;
+}
+
+/// What the owner did with a "Looks like a subscription" card.
+enum SuggestionAnswer { tracked, skipped }
+
+/// One "Looks like a subscription" card. [answer] is null while the owner has not decided.
+/// After an answer the card is a one-line result with Undo.
+class SuggestionItem {
+  const SuggestionItem(this.candidate, this.answer);
+
+  final SubscriptionCandidate candidate;
+  final SuggestionAnswer? answer;
 }
 
 /// The state of Check payments. A port of `CheckPaymentsViewModel.kt`.
@@ -53,6 +69,16 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
           _rows = rows;
           _build();
         }, onError: onLoadError),
+      )
+      ..add(
+        _s.subscriptions.watchSuggestions().listen((list) {
+          _suggestions = list;
+          for (final c in list) {
+            if (!_seen.containsKey(c.merchantKey)) _order.add(c.merchantKey);
+            _seen[c.merchantKey] = c;
+          }
+          _notify();
+        }, onError: onLoadError),
       );
   }
 
@@ -70,6 +96,14 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
   int _generation = 0;
   bool _disposed = false;
 
+  List<SubscriptionCandidate>? _suggestions;
+
+  /// The shops that showed a card on this visit, in the order they first showed. A card keeps
+  /// its place after the owner answers it, so the one-line result stays where the card was.
+  final List<String> _order = [];
+  final Map<String, SubscriptionCandidate> _seen = {};
+  final Map<String, SuggestionAnswer> _answers = {};
+
   List<CheckCard>? _cards;
   int _handled = 0;
   String? _undoLabel;
@@ -81,6 +115,23 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
 
   /// Waiting payments, oldest first. Null until the first database read, so the screen does not close too early.
   List<CheckCard>? get cards => _cards;
+
+  /// True once the first read of the suggestions is in.
+  bool get suggestionsLoaded => _suggestions != null;
+
+  /// The "Looks like a subscription" cards and their results, in the order they first showed.
+  List<SuggestionItem> get suggestionItems {
+    final open = {for (final c in _suggestions ?? const []) c.merchantKey};
+    return [
+      for (final key in _order)
+        if (_answers.containsKey(key) || open.contains(key))
+          SuggestionItem(_seen[key]!, _answers[key]),
+    ];
+  }
+
+  /// How many cards wait for an answer.
+  int get openSuggestions =>
+      suggestionItems.where((i) => i.answer == null).length;
 
   /// Cards swiped on this visit, for the "N of M" counter.
   int get handled => _handled;
@@ -151,6 +202,74 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
       _clearPill();
     }
     notifyListeners();
+  }
+
+  /// The owner tracks the shop of [c]. The card becomes a result line.
+  Future<void> trackSuggestion(SubscriptionCandidate c) =>
+      _answerSuggestion(c, SuggestionAnswer.tracked, _s.subscriptions.track);
+
+  /// The owner says the shop of [c] is not a subscription. Koban stops asking.
+  Future<void> skipSuggestion(SubscriptionCandidate c) =>
+      _answerSuggestion(c, SuggestionAnswer.skipped, _s.subscriptions.ignore);
+
+  Future<void> _answerSuggestion(
+    SubscriptionCandidate c,
+    SuggestionAnswer answer,
+    Future<void> Function(SubscriptionCandidate) write,
+  ) async {
+    // Answered first, so the card never flashes back between the write and the next read.
+    _answers[c.merchantKey] = answer;
+    _notify();
+    try {
+      await write(c);
+      // Reminders need the notification permission. A refusal leaves the tracking as it is.
+      if (answer == SuggestionAnswer.tracked) {
+        unawaited(askForAlerts(_s.device));
+      }
+    } catch (e, st) {
+      _answers.remove(c.merchantKey);
+      _notify();
+      developer.log(
+        'Subscription answer not saved',
+        name: 'CheckPayments',
+        error: e,
+        stackTrace: st,
+      );
+    }
+  }
+
+  /// Takes the answer back: the card shows again.
+  Future<void> undoSuggestion(SubscriptionCandidate c) async {
+    await _s.subscriptions.undoDecision(c.merchantKey);
+    // Read the list now, so the card is back in the same step the result goes. A later
+    // stream answer would leave a moment with neither, and the screen would close.
+    final list = await _s.subscriptions.getSuggestions();
+    if (_disposed) return;
+    _suggestions = list;
+    _answers.remove(c.merchantKey);
+    _notify();
+  }
+
+  /// The line of a result: "Tracking ChatGPT. Reminder on 12 Jan."
+  String resultText(SuggestionItem item) {
+    final c = item.candidate;
+    if (item.answer == SuggestionAnswer.skipped) {
+      return "Koban won't ask about ${c.displayName} again.";
+    }
+    final now = _s.now();
+    final days = SubscriptionRules.daysBetween(
+      now.millisecondsSinceEpoch,
+      c.nextChargeAt,
+    );
+    if (days > SubscriptionRepository.defaultRemindDays) {
+      final remindAt = SubscriptionRules.addDays(
+        c.nextChargeAt,
+        -SubscriptionRepository.defaultRemindDays,
+      );
+      return 'Tracking ${c.displayName}. Reminder on ${shortDateLabel(remindAt, now)}.';
+    }
+    return 'Tracking ${c.displayName}. Next charge ${days < 0 ? 'was due' : 'around'} '
+        '${shortDateLabel(c.nextChargeAt, now)}.';
   }
 
   void _clearPill() {

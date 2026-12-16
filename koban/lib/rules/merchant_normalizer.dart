@@ -4,6 +4,13 @@ import 'text.dart';
 /// Card and account tails, for example "with your Maybank Debit Card ending with 3729",
 /// are not part of the name.
 abstract final class MerchantNormalizer {
+  /// The trimmed, lower-case name that groups the payments of one shop.
+  /// A blank or null name gives null.
+  static String? key(String? merchant) {
+    final key = merchant?.trim().toLowerCase();
+    return key == null || key.isEmpty ? null : key;
+  }
+
   static final List<RegExp> _trailingJunk = [
     RegExp(r'\s+with\s+your\b.*$', caseSensitive: false),
     RegExp(r'\s+using\s+your\b.*$', caseSensitive: false),

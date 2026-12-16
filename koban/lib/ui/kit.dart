@@ -84,6 +84,7 @@ class KobanRow extends StatelessWidget {
     required this.title,
     this.subtitle,
     this.subtitleColor,
+    this.subtitleLead,
     this.leading,
     this.trailing,
     this.titleSuffix,
@@ -96,6 +97,9 @@ class KobanRow extends StatelessWidget {
   final String title;
   final String? subtitle;
   final Color? subtitleColor;
+
+  /// Styled text and icons in front of [subtitle], on its first line.
+  final InlineSpan? subtitleLead;
   final Widget? leading;
   final Widget? trailing;
   final Widget? titleSuffix;
@@ -105,6 +109,30 @@ class KobanRow extends StatelessWidget {
   /// What a tap does, for screen readers.
   final String? onTapLabel;
   final int? subtitleMaxLines;
+
+  Widget _subtitleText(TextStyle style) {
+    final overflow = subtitleMaxLines == null ? null : TextOverflow.ellipsis;
+    final lead = subtitleLead;
+    if (lead == null) {
+      return Text(
+        subtitle!,
+        style: style,
+        maxLines: subtitleMaxLines,
+        overflow: overflow,
+      );
+    }
+    return Text.rich(
+      TextSpan(
+        children: [
+          lead,
+          TextSpan(text: subtitle),
+        ],
+      ),
+      style: style,
+      maxLines: subtitleMaxLines,
+      overflow: overflow,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -150,15 +178,8 @@ class KobanRow extends StatelessWidget {
                       ],
                     ),
                   if (subtitle != null)
-                    Text(
-                      subtitle!,
-                      style: text.bodyMedium!.copyWith(
-                        color: subtitleColor ?? muted,
-                      ),
-                      maxLines: subtitleMaxLines,
-                      overflow: subtitleMaxLines == null
-                          ? null
-                          : TextOverflow.ellipsis,
+                    _subtitleText(
+                      text.bodyMedium!.copyWith(color: subtitleColor ?? muted),
                     ),
                 ],
               ),

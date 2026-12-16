@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 
+import '../rules/subscription_rules.dart';
 import '../rules/types.dart';
 import 'converters.dart';
 
@@ -31,19 +32,21 @@ const legacyTableOrder = <String>[
     'expense_queries.drift',
     'group_queries.drift',
     'budget_queries.drift',
+    'subscription_queries.drift',
   },
 )
 class KobanDatabase extends _$KobanDatabase {
   KobanDatabase(super.executor);
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
-  /// Version 2 adds `budget_limits`. Every other table and row stays.
+  /// Version 2 adds `budget_limits`. Version 3 adds `subscriptions`. Every other table and row stays.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.createTable(budgetLimits);
+      if (from < 3) await m.createTable(subscriptions);
     },
   );
 }

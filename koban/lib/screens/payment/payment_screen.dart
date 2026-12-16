@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
+import '../../app/routes.dart';
+import '../../rules/subscription_rules.dart';
 import '../../rules/types.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/amount_input.dart';
@@ -215,6 +217,22 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             '${f.merchant.trim()} payments',
                           ),
                           subtitle: Text(_shopChoiceHint(f)),
+                        ),
+                      if (_vm.subscription case final sub?)
+                        ListGroup(
+                          children: [
+                            KobanRow(
+                              title:
+                                  'Part of a subscription: ${sub.name}, '
+                                  '${sub.period == SubscriptionPeriod.monthly ? 'monthly' : 'yearly'}',
+                              leading: Icon(
+                                Icons.repeat,
+                                color: MoneyColors.of(context).goldText,
+                              ),
+                              showChevron: true,
+                              onTap: () => openSubscription(context, sub.id),
+                            ),
+                          ],
                         ),
                       _LabeledField(
                         label: 'Note (optional)',

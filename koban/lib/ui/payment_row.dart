@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../data/database.dart';
 import '../rules/amount_formatter.dart';
+import '../rules/subscription_rules.dart';
 import '../rules/types.dart';
 import '../theme/koban_theme.dart';
 import 'date_labels.dart';
@@ -21,6 +22,7 @@ class ExpenseListCard extends StatelessWidget {
     required this.onEdit,
     this.showConfidence = false,
     this.timePattern = 'HH:mm',
+    this.subscription,
   });
 
   final Expense expense;
@@ -28,6 +30,10 @@ class ExpenseListCard extends StatelessWidget {
   final VoidCallback onEdit;
   final bool showConfidence;
   final String timePattern;
+
+  /// How often the shop charges, when the payment belongs to a subscription. It adds
+  /// "Monthly" or "Yearly" with a repeat icon at the start of the subtitle.
+  final SubscriptionPeriod? subscription;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +72,10 @@ class ExpenseListCard extends StatelessWidget {
 
     return KobanRow(
       title: merchant,
-      subtitle: subtitle,
+      subtitle: subscription == null ? subtitle : ' · $subtitle',
+      subtitleLead: subscription == null
+          ? null
+          : _subscriptionLead(context, subscription!),
       leading: CategoryBadge(e.categoryId),
       trailing: MoneyAmount(
         amount: signed,
@@ -87,6 +96,27 @@ class ExpenseListCard extends StatelessWidget {
       subtitleMaxLines: info.length + 2,
     );
   }
+}
+
+/// The repeat icon and "Monthly" or "Yearly", in gold text, to put in front of a subtitle.
+InlineSpan _subscriptionLead(BuildContext context, SubscriptionPeriod period) {
+  final style = Theme.of(context).textTheme.bodyMedium!;
+  final color = MoneyColors.of(context).goldText;
+  return TextSpan(
+    children: [
+      WidgetSpan(
+        alignment: PlaceholderAlignment.middle,
+        child: Padding(
+          padding: const EdgeInsets.only(right: 4),
+          child: Icon(Icons.repeat, size: 14, color: color),
+        ),
+      ),
+      TextSpan(
+        text: period == SubscriptionPeriod.monthly ? 'Monthly' : 'Yearly',
+        style: weighted(style, 700).copyWith(color: color),
+      ),
+    ],
+  );
 }
 
 /// A small "Check" tag for a payment whose amount or shop the parser was unsure about.
@@ -120,6 +150,7 @@ List<Widget> expensesByDay({
   required String? Function(Expense) categoryName,
   required void Function(Expense) onEdit,
   required DateTime now,
+  SubscriptionPeriod? Function(Expense)? subscriptionOf,
 }) {
   final days = <String, List<Expense>>{};
   final dayKey = DateFormat('yyyyMMdd', 'en_US');
@@ -147,6 +178,7 @@ List<Widget> expensesByDay({
                     categoryName: categoryName(e),
                     onEdit: () => onEdit(e),
                     showConfidence: true,
+                    subscription: subscriptionOf?.call(e),
                   ),
               ],
             ),

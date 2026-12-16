@@ -86,6 +86,30 @@ internal class DeviceChannel(
                 open(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", app.packageName, null)))
                 result.success(null)
             }
+            "scheduleSubscriptionReminders" -> work(result, "NATIVE_ERROR") {
+                SubscriptionReminders.schedule(
+                    app,
+                    (call.arguments as List<*>).map {
+                        val m = it as Map<*, *>
+                        SubscriptionReminder(
+                            (m["id"] as Number).toInt(),
+                            (m["atMs"] as Number).toLong(),
+                            m["title"] as String,
+                            m["text"] as String,
+                            m["subscriptionId"] as String,
+                        )
+                    },
+                )
+            }
+            "showSubscriptionAlert" -> work(result, "NATIVE_ERROR") {
+                SubscriptionReminders.notify(
+                    app,
+                    call.argument<Number>("id")!!.toInt(),
+                    call.argument<String>("title")!!,
+                    call.argument<String>("text")!!,
+                    call.argument<String>("subscriptionId")!!,
+                )
+            }
             "shrinkReceipt" -> work(result, "NATIVE_ERROR") { shrinkReceipt(call.argument<String>("path")!!) }
             "storageAllowed" -> result.success(storageAllowed())
             "requestStoragePermission" -> {

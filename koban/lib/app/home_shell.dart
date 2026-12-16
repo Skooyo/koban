@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
@@ -11,6 +12,7 @@ import '../theme/tokens.dart';
 import '../update/update_dialog.dart';
 import 'app_services.dart';
 import 'auto_open.dart';
+import 'open_target.dart';
 import 'routes.dart';
 
 /// The 4 tabs of the tab bar, in the bar order.
@@ -48,6 +50,7 @@ class HomeShellState extends State<HomeShell> {
   AppLifecycleListener? _lifecycle;
   var _autoOpening = false;
   VoidCallback? _stopUpdateWatch;
+  OpenTargets? _openTargets;
 
   /// How many people have an open balance. It drives the badge of the People tab.
   Stream<int>? _openPeople;
@@ -69,6 +72,8 @@ class HomeShellState extends State<HomeShell> {
     if (!widget.autoOpen) return;
     // As 0.1.1 on each activity start. A rotation does not restart the activity in Flutter.
     _lifecycle = AppLifecycleListener(onShow: _autoOpen);
+    // A tap on a subscription notification while the app runs.
+    _openTargets = OpenTargets(onTarget: _openRequested);
     WidgetsBinding.instance.addPostFrameCallback((_) => _autoOpen());
   }
 
@@ -83,6 +88,7 @@ class HomeShellState extends State<HomeShell> {
   @override
   void dispose() {
     _lifecycle?.dispose();
+    _openTargets?.dispose();
     _stopUpdateWatch?.call();
     super.dispose();
   }
@@ -93,6 +99,8 @@ class HomeShellState extends State<HomeShell> {
     if (_autoOpening || !mounted) return;
     _autoOpening = true;
     try {
+      // A tapped notification comes first: it opens its page and nothing else.
+      if (await _openRequested() || !mounted) return;
       final target = await AutoOpen(AppScope.of(context)).decide();
       if (target == null ||
           !mounted ||
@@ -117,6 +125,15 @@ class HomeShellState extends State<HomeShell> {
     } finally {
       _autoOpening = false;
     }
+  }
+
+  /// Opens the subscription of a tapped notification, on top of any page. True when it opened one.
+  Future<bool> _openRequested() async {
+    final id = await _openTargets?.takeSubscriptionId();
+    if (id == null || !mounted) return false;
+    // Not awaited: the page stays open and the auto-open must not wait for it.
+    unawaited(openSubscription(context, id));
+    return true;
   }
 
   /// The tab that shows.

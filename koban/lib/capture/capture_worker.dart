@@ -3,6 +3,7 @@ import '../data/pending_payment_repository.dart';
 import '../rules/amount_formatter.dart';
 import '../rules/payment_rules.dart';
 import 'capture_host.dart';
+import 'charge_alerts.dart';
 import 'payment_apps.dart';
 
 /// Reads the native queue, parses each row and saves a card.
@@ -12,11 +13,15 @@ class CaptureWorker {
     required this._host,
     required this._payments,
     required this._paymentApps,
+    this._alerts,
   });
 
   final CaptureHost _host;
   final PendingPaymentRepository _payments;
   final PaymentApps _paymentApps;
+
+  /// Tells the owner about a charge from a cancelled subscription. Null turns it off.
+  final ChargeAlerts? _alerts;
 
   Future<void>? _running;
   bool _again = false;
@@ -83,6 +88,15 @@ class CaptureWorker {
         );
         return;
       }
+      // A new id comes once for a payment: a second drain gets null above, so no second alert.
+      await _alerts?.check(
+        paymentId: id,
+        merchant: parsed.merchant,
+        amount: parsed.amount,
+        currency: parsed.currency,
+        type: parsed.transactionType,
+        postTimeMs: row.postTime,
+      );
       await _host.finish(
         row,
         NotificationDisposition.waiting,

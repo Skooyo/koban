@@ -3,8 +3,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/database.dart';
 import '../data/legacy_import.dart' show ImportResult;
 import '../data/pending_payment_repository.dart';
+import '../device/device_control.dart';
 import 'capture_host.dart';
 import 'capture_worker.dart';
+import 'charge_alerts.dart';
 import 'payment_apps.dart';
 
 /// Starts capture in the background engine.
@@ -17,6 +19,7 @@ Future<CaptureWorker> runCapture({
   required CaptureHost host,
   required Future<(KobanDatabase, ImportResult)> Function() open,
   required SharedPreferencesAsync prefs,
+  DeviceControl? device,
 }) async {
   Future<CaptureWorker>? starting;
 
@@ -26,6 +29,7 @@ Future<CaptureWorker> runCapture({
       host: host,
       payments: PendingPaymentRepository(db),
       paymentApps: PaymentApps(prefs, host),
+      alerts: ChargeAlerts(db: db, device: device ?? DeviceControl()),
     );
   }
 
