@@ -37,6 +37,20 @@ void main() {
     expect(typed('123456789.12', '123456789.123'), '123456789.12');
   });
 
+  test('the signed formatter flips the sign on each minus', () {
+    String signed(String old, String text) => AmountInput.signedFormatter
+        .formatEditUpdate(
+          TextEditingValue(text: old),
+          TextEditingValue(text: text),
+        )
+        .text;
+    expect(signed('0.03', '0.03-'), '-0.03');
+    expect(signed('-0.03', '-0.035'), '-0.35');
+    expect(signed('-0.03', '-0.03-'), '0.03');
+    expect(signed('-0.03', '-0.0'), '');
+    expect(typed('0.03', '0.03-'), '0.03');
+  });
+
   test('the cursor stays at the end', () {
     final v = AmountInput.formatter.formatEditUpdate(
       TextEditingValue.empty,

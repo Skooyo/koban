@@ -126,7 +126,8 @@ class SplitEditorScreenState extends State<SplitEditorScreen> {
             body: Column(
               children: [
                 _band(context, state),
-                if (!state.loading && state.billId == null) _StepBar(state.step),
+                if (!state.loading && state.billId == null)
+                  _StepBar(state.step),
                 _stepLine(context, state),
                 Expanded(child: _content(state, vm)),
                 ?_bottomBar(context, state, vm),
@@ -1280,23 +1281,19 @@ class _Charges extends StatelessWidget {
           label: 'Discount (RM)',
           value: state.discount,
           onChanged: vm.setDiscount,
-          keyboard: const TextInputType.numberWithOptions(decimal: true),
-          isError:
-              state.discount.trim().isNotEmpty &&
-              AmountFormatter.parseInput(state.discount) == null,
+          keyboard: TextInputType.number,
+          formatters: [AmountInput.formatter],
         ),
         const SizedBox(height: KobanSpace.s12),
         SplitField(
           label: 'Rounding (RM)',
           value: rounding,
           onChanged: vm.setRounding,
-          keyboard: TextInputType.text,
+          keyboard: const TextInputType.numberWithOptions(signed: true),
+          formatters: [AmountInput.signedFormatter],
           hint: auto != null && auto.sign != 0 && printed != null
               ? 'Set to ${AmountFormatter.formatDisplay(auto)} to match ${splitRm(printed)}'
               : 'Use - for a negative amount',
-          isError:
-              rounding.trim().isNotEmpty &&
-              AmountFormatter.parseInput(rounding) == null,
         ),
       ],
     );

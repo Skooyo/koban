@@ -347,7 +347,7 @@ class _ItemSheetState extends State<_ItemSheet> {
   }
 }
 
-/// Digits, '.', '00', Delete and Times. Times takes the typed number as the quantity.
+/// Digits, '00' and Delete, in the 3 by 4 grid of a phone keypad.
 class _Keypad extends StatelessWidget {
   const _Keypad({required this.onKey});
 
@@ -357,27 +357,21 @@ class _Keypad extends StatelessWidget {
     [PadKey.d1, PadKey.d2, PadKey.d3],
     [PadKey.d4, PadKey.d5, PadKey.d6],
     [PadKey.d7, PadKey.d8, PadKey.d9],
-    [PadKey.dot, PadKey.d0, PadKey.d00],
+    [PadKey.d00, PadKey.d0, PadKey.back],
   ];
-  static const _height = 52.0;
   static const _gap = 8.0;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
-    Widget key(PadKey k, {double height = _height}) {
-      final icon = switch (k) {
-        PadKey.back => Icons.backspace_outlined,
-        PadKey.times => Icons.close,
-        _ => null,
-      };
-      final side = icon != null;
+    Widget key(PadKey k) {
+      final back = k == PadKey.back;
       return SizedBox(
         key: ValueKey(k),
-        height: height,
+        height: 52,
         child: Material(
-          color: side ? scheme.primaryContainer : scheme.surfaceContainerHigh,
+          color: back ? scheme.primaryContainer : scheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(KobanRadius.r16),
           child: Semantics(
             button: true,
@@ -388,9 +382,15 @@ class _Keypad extends StatelessWidget {
               borderRadius: BorderRadius.circular(KobanRadius.r16),
               onTap: () => onKey(k),
               child: Center(
-                child: icon == null
-                    ? Text(k.label, style: tabular(theme.textTheme.titleLarge!))
-                    : Icon(icon, color: scheme.onPrimaryContainer),
+                child: back
+                    ? Icon(
+                        Icons.backspace_outlined,
+                        color: scheme.onPrimaryContainer,
+                      )
+                    : Text(
+                        k.label,
+                        style: tabular(theme.textTheme.titleLarge!),
+                      ),
               ),
             ),
           ),
@@ -398,38 +398,19 @@ class _Keypad extends StatelessWidget {
       );
     }
 
-    const tall = _height * 2 + _gap;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
       children: [
-        Expanded(
-          child: Column(
+        for (final (i, row) in _rows.indexed) ...[
+          if (i > 0) const SizedBox(height: _gap),
+          Row(
             children: [
-              for (final (i, row) in _rows.indexed) ...[
-                if (i > 0) const SizedBox(height: _gap),
-                Row(
-                  children: [
-                    for (final (j, k) in row.indexed) ...[
-                      if (j > 0) const SizedBox(width: _gap),
-                      Expanded(child: key(k)),
-                    ],
-                  ],
-                ),
+              for (final (j, k) in row.indexed) ...[
+                if (j > 0) const SizedBox(width: _gap),
+                Expanded(child: key(k)),
               ],
             ],
           ),
-        ),
-        const SizedBox(width: _gap),
-        SizedBox(
-          width: 76,
-          child: Column(
-            children: [
-              key(PadKey.back, height: tall),
-              const SizedBox(height: _gap),
-              key(PadKey.times, height: tall),
-            ],
-          ),
-        ),
+        ],
       ],
     );
   }

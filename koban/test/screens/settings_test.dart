@@ -377,7 +377,7 @@ void main() {
     Finder box() => find.descendant(of: food, matching: find.byType(TextField));
     expect(find.text('RM '), findsNWidgets(7));
     await tester.tap(box());
-    await tester.enterText(box(), '500');
+    await tester.enterText(box(), '50000');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(tester.widget<TextField>(box()).controller!.text, '500.00');
@@ -386,13 +386,6 @@ void main() {
       Decimal.parse('500'),
     );
     expect(find.text('7 categories · 1 monthly limit'), findsNothing);
-
-    // Zero is not a limit. The old one comes back.
-    await tester.tap(box());
-    await tester.enterText(box(), '0');
-    await tester.testTextInput.receiveAction(TextInputAction.done);
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(box()).controller!.text, '500.00');
 
     await tester.tap(box());
     await tester.enterText(box(), '');
@@ -415,7 +408,7 @@ void main() {
     );
     await s.db.customStatement('DROP TABLE budget_limits');
     await tester.tap(box);
-    await tester.enterText(box, '500');
+    await tester.enterText(box, '50000');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
     expect(find.text('Could not save the limit. Try again.'), findsOneWidget);
@@ -433,7 +426,7 @@ void main() {
       matching: find.byType(TextField),
     );
     await tester.tap(box);
-    await tester.enterText(box, '250');
+    await tester.enterText(box, '25000');
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
     tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
     await tester.pumpAndSettle();

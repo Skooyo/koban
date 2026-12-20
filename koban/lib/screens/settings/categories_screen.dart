@@ -1,12 +1,12 @@
 import 'dart:developer' as developer;
 
 import 'package:decimal/decimal.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../data/database.dart' show Category;
 import '../../rules/amount_formatter.dart';
 import '../../theme/koban_theme.dart';
+import '../../ui/amount_input.dart';
 import '../../ui/kit.dart';
 import '../../ui/undo_snack_bar.dart';
 import 'settings_view_model.dart';
@@ -285,10 +285,8 @@ class _LimitFieldState extends State<_LimitField> {
       focusNode: _focus,
       textAlign: TextAlign.end,
       textInputAction: TextInputAction.done,
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}')),
-      ],
+      keyboardType: TextInputType.number,
+      inputFormatters: [AmountInput.formatter],
       onTapOutside: (_) => _focus.unfocus(),
       decoration: const InputDecoration(
         prefixText: 'RM ',
