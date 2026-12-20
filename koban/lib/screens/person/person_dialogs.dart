@@ -11,6 +11,7 @@ import '../../data/qr_store.dart';
 import '../../data/undoable.dart';
 import '../../data/user_error.dart';
 import '../../rules/amount_formatter.dart';
+import '../../ui/amount_input.dart';
 import '../../rules/people_math.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
@@ -480,9 +481,8 @@ class _OwedItemDialogState extends State<_OwedItemDialog> {
               }),
               label: 'Amount',
               prefixText: 'RM ',
-              keyboardType: const TextInputType.numberWithOptions(
-                decimal: true,
-              ),
+              keyboardType: TextInputType.number,
+              inputFormatters: [AmountInput.formatter],
             ),
             Material(
               color: scheme.surfaceContainerHigh,

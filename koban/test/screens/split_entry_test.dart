@@ -9,57 +9,42 @@ KeypadEntry type(List<PadKey> keys) =>
 
 void main() {
   group('keypad', () {
-    test('3 Times 2.70 is quantity 3, unit 2.70 and a line of RM 8.10', () {
-      final e = type([
-        PadKey.d3,
-        PadKey.times,
-        PadKey.d2,
-        PadKey.dot,
-        PadKey.d7,
-        PadKey.d0,
-      ]);
-      expect((e.quantity, e.unit), (3, '2.70'));
+    test('digits fill from the sen, as in Touch n Go', () {
+      final steps = [
+        for (final n in [1, 2, 3, 4])
+          type([PadKey.d2, PadKey.d7, PadKey.d0, PadKey.d0].take(n).toList())
+              .unit,
+      ];
+      expect(steps, ['0.02', '0.27', '2.70', '27.00']);
+      expect(type([PadKey.d4, PadKey.d00]).unit, '4.00');
+      expect(type([PadKey.d0, PadKey.d0, PadKey.d7]).unit, '0.07');
+    });
+
+    test('Delete takes off the last digit, and the price can end empty', () {
+      expect(type([PadKey.d1, PadKey.d2, PadKey.d5, PadKey.back]).unit, '0.12');
+      expect(type([PadKey.d5, PadKey.back]).unit, '');
+      expect(type([PadKey.back]).unit, '');
+    });
+
+    test('a price past 999999.99 ignores the next digit', () {
+      final full = type(List.filled(8, PadKey.d9));
+      expect(full.unit, '999999.99');
+      expect(full.press(PadKey.d1).unit, '999999.99');
+    });
+
+    test('quantity 3 at 2.70 is a line of RM 8.10', () {
+      final e = type([PadKey.d2, PadKey.d7, PadKey.d0]).withQuantity(3);
       expect(e.linePrice, d('8.10'));
       expect(e.display, '3 × 2.70');
     });
 
-    test(
-      'a third decimal, a second dot and Times after a price change nothing',
-      () {
-        final e = type([
-          PadKey.d1,
-          PadKey.dot,
-          PadKey.d2,
-          PadKey.d5,
-          PadKey.d9,
-          PadKey.dot,
-          PadKey.times,
-        ]);
-        expect((e.quantity, e.unit), (1, '1.25'));
-      },
-    );
-
-    test('Delete after Times gives the typed quantity back as text', () {
-      final e = type([PadKey.d1, PadKey.d2, PadKey.times, PadKey.back]);
-      expect((e.quantity, e.unit), (1, '12'));
-    });
-
-    test(
-      'a leading dot gets a zero, 00 adds two zeros, and a lone 0 is replaced',
-      () {
-        expect(type([PadKey.dot, PadKey.d5]).unit, '0.5');
-        expect(type([PadKey.d4, PadKey.d00]).unit, '400');
-        expect(type([PadKey.d0, PadKey.d7]).unit, '7');
-      },
-    );
-
     test('no price or a zero price has no line price', () {
-      expect(type([PadKey.d2, PadKey.times]).linePrice, null);
-      expect(type([PadKey.d0, PadKey.dot, PadKey.d0]).linePrice, null);
+      expect(type([]).linePrice, null);
+      expect(type([PadKey.d0, PadKey.d00]).linePrice, null);
     });
 
     test('the stepper keeps the quantity between 1 and 999', () {
-      final e = type([PadKey.d2]);
+      final e = type([PadKey.d2, PadKey.d00]);
       expect(e.withQuantity(0).quantity, 1);
       expect(e.withQuantity(1200).quantity, 999);
       expect(e.withQuantity(4).linePrice, d('8.00'));

@@ -180,14 +180,10 @@ Future<void> tapIt(WidgetTester tester, Finder f) async {
 Future<void> tapText(WidgetTester tester, String text) =>
     tapIt(tester, find.text(text));
 
-/// Types [keys] on the keypad of the item sheet. 'x' is Times.
+/// Types the digits [keys] on the keypad of the item sheet. They fill from the sen.
 Future<void> pad(WidgetTester tester, String keys) async {
   for (final c in keys.split('')) {
-    final key = switch (c) {
-      'x' => PadKey.times,
-      '.' => PadKey.dot,
-      _ => PadKey.values.firstWhere((k) => k.label == c),
-    };
+    final key = PadKey.values.firstWhere((k) => k.label == c);
     final f = find.byKey(ValueKey(key));
     await tester.ensureVisible(f);
     await tester.tap(f);
@@ -212,7 +208,7 @@ Future<void> typeItems(WidgetTester tester, {bool assign = true}) async {
   await tapText(tester, 'Next');
   await tapText(tester, 'Type items');
   await typeInto(tester, field('Item'), 'Nasi lemak');
-  await pad(tester, '20');
+  await pad(tester, '2000');
   if (assign) {
     await tester.tap(sheetChip('Ali'));
   } else {
@@ -221,7 +217,7 @@ Future<void> typeItems(WidgetTester tester, {bool assign = true}) async {
   await tester.pumpAndSettle();
   await tapText(tester, 'Add and next');
   await typeInto(tester, field('Item'), 'Teh ais');
-  await pad(tester, '4');
+  await pad(tester, '400');
   if (assign) {
     await tester.tap(sheetChip('Me'));
     await tester.pumpAndSettle();
@@ -398,12 +394,16 @@ void main() {
         'Teh ais',
       );
       expect(find.text('RM 4.00'), findsOneWidget);
+      // Delete takes the price back a digit at a time: 0.40, 0.04, then nothing.
+      for (final shown in ['RM 0.40', 'RM 0.04']) {
+        await tester.tap(find.byKey(const ValueKey(PadKey.back)));
+        await tester.pump();
+        expect(find.text(shown), findsOneWidget);
+      }
       await tester.tap(find.byKey(const ValueKey(PadKey.back)));
-      await tester.tap(find.byKey(const ValueKey(PadKey.back)));
-      await tester.tap(find.byKey(const ValueKey(PadKey.back)));
-      await tester.tap(find.byKey(const ValueKey(PadKey.back)));
-      await tester.pump();
-      await pad(tester, '3x2.70');
+      await tester.tap(find.byTooltip('One more'));
+      await tester.tap(find.byTooltip('One more'));
+      await pad(tester, '270');
       expect(find.text('3 × 2.70 = RM 8.10'), findsOneWidget);
       await tester.tap(chip('Everyone', 0));
       await tester.pumpAndSettle();
@@ -496,10 +496,7 @@ void main() {
     await tester.tap(find.text('Choose from gallery'));
     await tester.pumpAndSettle();
     expect(find.text('Could not read this photo.'), findsOneWidget);
-    expect(
-      find.text('Try another photo, or type the items.'),
-      findsOneWidget,
-    );
+    expect(find.text('Try another photo, or type the items.'), findsOneWidget);
     await tester.tap(find.text('Choose from gallery'));
     await tester.pumpAndSettle();
     expect(calls, 2);
@@ -833,24 +830,28 @@ void main() {
     );
     expect([for (final c in chips) c.selected], [true, true]);
     final ali = editorOf(tester).state.people.single.id;
-    expect([for (final r in editorOf(tester).state.items) r.sharedBy], [
-      {meId, ali},
-      {meId, ali},
-    ]);
+    expect(
+      [for (final r in editorOf(tester).state.items) r.sharedBy],
+      [
+        {meId, ali},
+        {meId, ali},
+      ],
+    );
     expect(bottomOn(tester, 'Next'), true);
   });
 
-  testWidgets('the Everyone chip of an item gives it to all, and again to no one', (
-    tester,
-  ) async {
-    await openEditor(tester, await testServices());
-    await typeItems(tester, assign: false);
-    await tapIt(tester, chip('Everyone', 0));
-    expect(editorOf(tester).state.items.first.sharedBy.length, 2);
-    expect(editorOf(tester).state.items.last.sharedBy, isEmpty);
-    await tapIt(tester, chip('Everyone', 0));
-    expect(editorOf(tester).state.items.first.sharedBy, isEmpty);
-  });
+  testWidgets(
+    'the Everyone chip of an item gives it to all, and again to no one',
+    (tester) async {
+      await openEditor(tester, await testServices());
+      await typeItems(tester, assign: false);
+      await tapIt(tester, chip('Everyone', 0));
+      expect(editorOf(tester).state.items.first.sharedBy.length, 2);
+      expect(editorOf(tester).state.items.last.sharedBy, isEmpty);
+      await tapIt(tester, chip('Everyone', 0));
+      expect(editorOf(tester).state.items.first.sharedBy, isEmpty);
+    },
+  );
 
   testWidgets('two people with the same first name keep their full names', (
     tester,

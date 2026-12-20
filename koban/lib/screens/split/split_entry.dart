@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart' show immutable;
 
 import '../../rules/amount_formatter.dart';
+import '../../ui/amount_input.dart';
 
 /// A service charge or SST line of a bill. The bill stores only RM. A rate is worked
 /// out from the item subtotal each time the items change.
@@ -118,9 +119,7 @@ enum PadKey {
   d8('8'),
   d9('9'),
   d00('00'),
-  dot('.'),
-  back('Delete'),
-  times('Times');
+  back('Delete');
 
   const PadKey(this.label);
 
@@ -128,17 +127,19 @@ enum PadKey {
 }
 
 /// What the keypad holds: a quantity and the typed unit price.
-/// "3", Times, "2.70" gives quantity 3 and unit 2.70, so the line is RM 8.10.
+/// Digits fill from the sen, as in [AmountInput]: 2, 7, 0 gives 2.70.
 @immutable
 class KeypadEntry {
   const KeypadEntry({this.quantity = 1, this.unit = ''});
 
   static const maxQuantity = 999;
-  static const _maxWholeDigits = 6;
+
+  /// "999999.99": 6 whole digits, a dot and 2 decimals.
+  static const _maxLength = 9;
 
   final int quantity;
 
-  /// The unit price as typed: digits and at most one '.' with 2 decimals.
+  /// The unit price as shown, such as "2.70", or '' for none.
   final String unit;
 
   Decimal? get unitPrice {
@@ -161,40 +162,12 @@ class KeypadEntry {
       KeypadEntry(quantity: q.clamp(1, maxQuantity), unit: unit);
 
   KeypadEntry press(PadKey key) {
-    switch (key) {
-      case PadKey.back:
-        if (unit.isNotEmpty) {
-          return KeypadEntry(
-            quantity: quantity,
-            unit: unit.substring(0, unit.length - 1),
-          );
-        }
-        // "3 ×" and Delete gives "3" back as typed text.
-        return quantity > 1 ? KeypadEntry(unit: '$quantity') : this;
-      case PadKey.times:
-        final q = int.tryParse(unit);
-        if (quantity > 1 || unit.contains('.') || q == null || q < 1) {
-          return this;
-        }
-        return KeypadEntry(quantity: q.clamp(1, maxQuantity));
-      case PadKey.dot:
-        if (unit.contains('.')) return this;
-        return KeypadEntry(
-          quantity: quantity,
-          unit: unit.isEmpty ? '0.' : '$unit.',
-        );
-      case PadKey.d00:
-        return press(PadKey.d0).press(PadKey.d0);
-      default:
-        return _digit(key.label);
-    }
-  }
-
-  KeypadEntry _digit(String d) {
-    final dot = unit.indexOf('.');
-    if (dot >= 0 && unit.length - dot > 2) return this;
-    if (dot < 0 && unit.length >= _maxWholeDigits && unit != '0') return this;
-    final next = unit == '0' ? d : '$unit$d';
+    final typed = switch (key) {
+      PadKey.back => unit.isEmpty ? '' : unit.substring(0, unit.length - 1),
+      _ => '$unit${key.label}',
+    };
+    final next = AmountInput.fromDigits(typed);
+    if (next == null || next.length > _maxLength) return this;
     return KeypadEntry(quantity: quantity, unit: next);
   }
 }
