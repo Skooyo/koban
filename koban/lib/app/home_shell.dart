@@ -72,7 +72,7 @@ class HomeShellState extends State<HomeShell> {
     if (!widget.autoOpen) return;
     // As 0.1.1 on each activity start. A rotation does not restart the activity in Flutter.
     _lifecycle = AppLifecycleListener(onShow: _autoOpen);
-    // A tap on a subscription notification while the app runs.
+    // A tap on a Koban notification while the app runs.
     _openTargets = OpenTargets(onTarget: _openRequested);
     WidgetsBinding.instance.addPostFrameCallback((_) => _autoOpen());
   }
@@ -127,12 +127,26 @@ class HomeShellState extends State<HomeShell> {
     }
   }
 
-  /// Opens the subscription of a tapped notification, on top of any page. True when it opened one.
+  /// Opens the page of a tapped notification. True when it opened one.
   Future<bool> _openRequested() async {
-    final id = await _openTargets?.takeSubscriptionId();
-    if (id == null || !mounted) return false;
-    // Not awaited: the page stays open and the auto-open must not wait for it.
-    unawaited(openSubscription(context, id));
+    final target = await _openTargets?.take();
+    if (target == null || !mounted) return false;
+    switch (target) {
+      case ('subscription', final id):
+        // On top of any page. Not awaited: the page stays open and the auto-open
+        // must not wait for it.
+        unawaited(openSubscription(context, id));
+      case ('budget', final id):
+        final s = AppScope.of(context);
+        s.activitySelection.show(s.budgets.currentMonth, categoryFilter: id);
+        // Back to the tabs. A page that asks "Discard changes?" stays open over them.
+        Navigator.of(context).popUntil(
+          (r) => r.isFirst || r.popDisposition == RoutePopDisposition.doNotPop,
+        );
+        select(KobanTab.activity);
+      default:
+        return false;
+    }
     return true;
   }
 

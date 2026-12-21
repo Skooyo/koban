@@ -1,14 +1,10 @@
 package io.github.skooyo.koban
 
 import android.app.AlarmManager
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
-import android.os.Build
-import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -100,33 +96,10 @@ object SubscriptionReminders {
 
     /** Shows a notification on the reminders channel. A tap opens the app on the subscription. */
     fun notify(context: Context, id: Int, title: String, text: String, subscriptionId: String) {
-        val app = context.applicationContext
-        val manager = app.getSystemService(NotificationManager::class.java) ?: return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            manager.createNotificationChannel(
-                NotificationChannel(CHANNEL_ID, app.getString(R.string.subscription_channel), NotificationManager.IMPORTANCE_DEFAULT).apply {
-                    description = app.getString(R.string.subscription_channel_description)
-                },
-            )
-        }
-        val open = PendingIntent.getActivity(
-            app,
-            id,
-            Intent(app, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-                putExtra(MainActivity.EXTRA_OPEN_TARGET, "subscription:$subscriptionId")
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        showNotification(
+            context, CHANNEL_ID, R.string.subscription_channel, R.string.subscription_channel_description,
+            id, title, text, "subscription:$subscriptionId",
         )
-        val notification = NotificationCompat.Builder(app, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_koban)
-            .setContentTitle(title)
-            .setContentText(text)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setAutoCancel(true)
-            .setContentIntent(open)
-            .build()
-        manager.notify(id, notification)
     }
 }
 
