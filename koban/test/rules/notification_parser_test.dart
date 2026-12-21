@@ -203,4 +203,28 @@ void main() {
   test('the short price of a promotion is not a payment', () {
     expect(NotificationParser.parse('Diskon sampai Rp 50rb hari ini!'), null);
   });
+
+  for (final (text, amount, currency, merchant) in [
+    ('You paid THB 120.00 to 7-Eleven.', '120', 'THB', '7-Eleven'),
+    (r'Payment of S$12.80 to Toast Box', '12.80', 'SGD', 'Toast Box'),
+    ('Purchase of ¥1,200 at LAWSON', '1200', 'JPY', 'LAWSON'),
+    ('You spent 1.234,50 € at HOTEL CONTOH', '1234.50', 'EUR', 'HOTEL CONTOH'),
+    ('Paid ₫85.000 to Pho Contoh', '85000', 'VND', 'Pho Contoh'),
+    ('Card charged KWD 3.250 at CAFE', '3.25', 'KWD', 'CAFE'),
+    (r'You spent US$9.99 at STEAM', '9.99', 'USD', 'STEAM'),
+    // The number before the code belongs to something else.
+    ('Txn 4821 KRW 15,000 paid to GS25', '15000', 'KRW', 'GS25'),
+  ]) {
+    test('foreign: $text', () {
+      final r = NotificationParser.parse(text)!;
+      expect((r.amount, r.currency), (d(amount), currency));
+      expect(r.merchant, merchant);
+      expect(r.transactionType, TransactionType.withdraw);
+    });
+  }
+
+  test('a word that is also a currency code needs decimals', () {
+    expect(NotificationParser.parse('TRY 2 new dishes today'), null);
+    expect(NotificationParser.parse('Paid TRY 120.00')!.currency, 'TRY');
+  });
 }

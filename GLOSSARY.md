@@ -23,7 +23,7 @@ A name and a range of days whose spending counts apart from the month. Trips do 
 _Avoid_: travel mode, account, wallet
 
 **Trip rate**:
-How many rupiah RM 1 buys on one trip, typed by the owner. It applies to every rupiah payment of the trip, past ones included.
+The exchange rate of one currency on one trip, typed by the owner. It applies to every payment in that currency on the trip, past ones included.
 _Avoid_: live rate, conversion
 
 ## Access

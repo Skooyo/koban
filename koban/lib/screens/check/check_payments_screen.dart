@@ -23,7 +23,7 @@ const _commitAt = 100.0;
 const _flyTo = 520.0;
 const _move = Duration(milliseconds: 250);
 const _chooseDirectionMessage = 'Choose Spent or Received first.';
-const _needsRateMessage = 'This payment needs a trip with a rupiah rate.';
+const _needsRateMessage = 'This payment needs an exchange rate.';
 
 /// The Compose default spring: no bounce, medium stiffness.
 final _spring = SpringDescription.withDampingRatio(
@@ -170,7 +170,7 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
   Future<void> _decide({required bool save, bool all = false}) async {
     final top = _vm!.cards?.firstOrNull;
     if (top == null || _flying) return;
-    // Save waits for a direction, and for a rate when the payment is in rupiah. The card springs back.
+    // Save waits for a direction, and for a rate when the payment is in a foreign currency. The card springs back.
     // Drop still works.
     final blocked = top.payment.directionUnclear
         ? _chooseDirectionMessage
@@ -475,6 +475,7 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
             onNeedsRate: () => openTripForm(
               context,
               trip: card.tripOfDate,
+              currency: card.payment.currency,
               firstDay: DateTime.fromMillisecondsSinceEpoch(
                 card.payment.notificationPostTime,
               ),

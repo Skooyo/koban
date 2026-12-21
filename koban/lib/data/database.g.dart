@@ -46,23 +46,18 @@ class Trips extends Table with TableInfo<Trips, Trip> {
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL',
   );
-  late final GeneratedColumnWithTypeConverter<Decimal?, String> rupiahRate =
-      GeneratedColumn<String>(
-        'rupiahRate',
-        aliasedName,
-        true,
-        type: DriftSqlType.string,
-        requiredDuringInsert: false,
-        $customConstraints: '',
-      ).withConverter<Decimal?>(Trips.$converterrupiahRaten);
+  late final GeneratedColumnWithTypeConverter<Map<String, Decimal>, String>
+  rates = GeneratedColumn<String>(
+    'rates',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT \'{}\'',
+    defaultValue: const CustomExpression('\'{}\''),
+  ).withConverter<Map<String, Decimal>>(Trips.$converterrates);
   @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    name,
-    startDay,
-    endDay,
-    rupiahRate,
-  ];
+  List<GeneratedColumn> get $columns => [id, name, startDay, endDay, rates];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -129,11 +124,11 @@ class Trips extends Table with TableInfo<Trips, Trip> {
         DriftSqlType.string,
         data['${effectivePrefix}endDay'],
       )!,
-      rupiahRate: Trips.$converterrupiahRaten.fromSql(
+      rates: Trips.$converterrates.fromSql(
         attachedDatabase.typeMapping.read(
           DriftSqlType.string,
-          data['${effectivePrefix}rupiahRate'],
-        ),
+          data['${effectivePrefix}rates'],
+        )!,
       ),
     );
   }
@@ -143,10 +138,8 @@ class Trips extends Table with TableInfo<Trips, Trip> {
     return Trips(attachedDatabase, alias);
   }
 
-  static TypeConverter<Decimal, String> $converterrupiahRate =
-      const MoneyConverter();
-  static TypeConverter<Decimal?, String?> $converterrupiahRaten =
-      NullAwareTypeConverter.wrap($converterrupiahRate);
+  static TypeConverter<Map<String, Decimal>, String> $converterrates =
+      const RatesConverter();
   @override
   List<String> get customConstraints => const ['CHECK(endDay >= startDay)'];
   @override
@@ -158,13 +151,13 @@ class Trip extends DataClass implements Insertable<Trip> {
   final String name;
   final String startDay;
   final String endDay;
-  final Decimal? rupiahRate;
+  final Map<String, Decimal> rates;
   const Trip({
     required this.id,
     required this.name,
     required this.startDay,
     required this.endDay,
-    this.rupiahRate,
+    required this.rates,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -173,10 +166,8 @@ class Trip extends DataClass implements Insertable<Trip> {
     map['name'] = Variable<String>(name);
     map['startDay'] = Variable<String>(startDay);
     map['endDay'] = Variable<String>(endDay);
-    if (!nullToAbsent || rupiahRate != null) {
-      map['rupiahRate'] = Variable<String>(
-        Trips.$converterrupiahRaten.toSql(rupiahRate),
-      );
+    {
+      map['rates'] = Variable<String>(Trips.$converterrates.toSql(rates));
     }
     return map;
   }
@@ -187,9 +178,7 @@ class Trip extends DataClass implements Insertable<Trip> {
       name: Value(name),
       startDay: Value(startDay),
       endDay: Value(endDay),
-      rupiahRate: rupiahRate == null && nullToAbsent
-          ? const Value.absent()
-          : Value(rupiahRate),
+      rates: Value(rates),
     );
   }
 
@@ -203,7 +192,7 @@ class Trip extends DataClass implements Insertable<Trip> {
       name: serializer.fromJson<String>(json['name']),
       startDay: serializer.fromJson<String>(json['startDay']),
       endDay: serializer.fromJson<String>(json['endDay']),
-      rupiahRate: serializer.fromJson<Decimal?>(json['rupiahRate']),
+      rates: serializer.fromJson<Map<String, Decimal>>(json['rates']),
     );
   }
   @override
@@ -214,7 +203,7 @@ class Trip extends DataClass implements Insertable<Trip> {
       'name': serializer.toJson<String>(name),
       'startDay': serializer.toJson<String>(startDay),
       'endDay': serializer.toJson<String>(endDay),
-      'rupiahRate': serializer.toJson<Decimal?>(rupiahRate),
+      'rates': serializer.toJson<Map<String, Decimal>>(rates),
     };
   }
 
@@ -223,13 +212,13 @@ class Trip extends DataClass implements Insertable<Trip> {
     String? name,
     String? startDay,
     String? endDay,
-    Value<Decimal?> rupiahRate = const Value.absent(),
+    Map<String, Decimal>? rates,
   }) => Trip(
     id: id ?? this.id,
     name: name ?? this.name,
     startDay: startDay ?? this.startDay,
     endDay: endDay ?? this.endDay,
-    rupiahRate: rupiahRate.present ? rupiahRate.value : this.rupiahRate,
+    rates: rates ?? this.rates,
   );
   Trip copyWithCompanion(TripsCompanion data) {
     return Trip(
@@ -237,9 +226,7 @@ class Trip extends DataClass implements Insertable<Trip> {
       name: data.name.present ? data.name.value : this.name,
       startDay: data.startDay.present ? data.startDay.value : this.startDay,
       endDay: data.endDay.present ? data.endDay.value : this.endDay,
-      rupiahRate: data.rupiahRate.present
-          ? data.rupiahRate.value
-          : this.rupiahRate,
+      rates: data.rates.present ? data.rates.value : this.rates,
     );
   }
 
@@ -250,13 +237,13 @@ class Trip extends DataClass implements Insertable<Trip> {
           ..write('name: $name, ')
           ..write('startDay: $startDay, ')
           ..write('endDay: $endDay, ')
-          ..write('rupiahRate: $rupiahRate')
+          ..write('rates: $rates')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(id, name, startDay, endDay, rupiahRate);
+  int get hashCode => Object.hash(id, name, startDay, endDay, rates);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -265,7 +252,7 @@ class Trip extends DataClass implements Insertable<Trip> {
           other.name == this.name &&
           other.startDay == this.startDay &&
           other.endDay == this.endDay &&
-          other.rupiahRate == this.rupiahRate);
+          other.rates == this.rates);
 }
 
 class TripsCompanion extends UpdateCompanion<Trip> {
@@ -273,14 +260,14 @@ class TripsCompanion extends UpdateCompanion<Trip> {
   final Value<String> name;
   final Value<String> startDay;
   final Value<String> endDay;
-  final Value<Decimal?> rupiahRate;
+  final Value<Map<String, Decimal>> rates;
   final Value<int> rowid;
   const TripsCompanion({
     this.id = const Value.absent(),
     this.name = const Value.absent(),
     this.startDay = const Value.absent(),
     this.endDay = const Value.absent(),
-    this.rupiahRate = const Value.absent(),
+    this.rates = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   TripsCompanion.insert({
@@ -288,7 +275,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     required String name,
     required String startDay,
     required String endDay,
-    this.rupiahRate = const Value.absent(),
+    this.rates = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        name = Value(name),
@@ -299,7 +286,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     Expression<String>? name,
     Expression<String>? startDay,
     Expression<String>? endDay,
-    Expression<String>? rupiahRate,
+    Expression<String>? rates,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -307,7 +294,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       if (name != null) 'name': name,
       if (startDay != null) 'startDay': startDay,
       if (endDay != null) 'endDay': endDay,
-      if (rupiahRate != null) 'rupiahRate': rupiahRate,
+      if (rates != null) 'rates': rates,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -317,7 +304,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     Value<String>? name,
     Value<String>? startDay,
     Value<String>? endDay,
-    Value<Decimal?>? rupiahRate,
+    Value<Map<String, Decimal>>? rates,
     Value<int>? rowid,
   }) {
     return TripsCompanion(
@@ -325,7 +312,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
       name: name ?? this.name,
       startDay: startDay ?? this.startDay,
       endDay: endDay ?? this.endDay,
-      rupiahRate: rupiahRate ?? this.rupiahRate,
+      rates: rates ?? this.rates,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -345,10 +332,8 @@ class TripsCompanion extends UpdateCompanion<Trip> {
     if (endDay.present) {
       map['endDay'] = Variable<String>(endDay.value);
     }
-    if (rupiahRate.present) {
-      map['rupiahRate'] = Variable<String>(
-        Trips.$converterrupiahRaten.toSql(rupiahRate.value),
-      );
+    if (rates.present) {
+      map['rates'] = Variable<String>(Trips.$converterrates.toSql(rates.value));
     }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
@@ -363,7 +348,7 @@ class TripsCompanion extends UpdateCompanion<Trip> {
           ..write('name: $name, ')
           ..write('startDay: $startDay, ')
           ..write('endDay: $endDay, ')
-          ..write('rupiahRate: $rupiahRate, ')
+          ..write('rates: $rates, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -7942,7 +7927,7 @@ typedef $TripsCreateCompanionBuilder = TripsCompanion Function({
   required String name,
   required String startDay,
   required String endDay,
-  Value<Decimal?> rupiahRate,
+  Value<Map<String, Decimal>> rates,
   Value<int> rowid,
 });
 typedef $TripsUpdateCompanionBuilder = TripsCompanion Function({
@@ -7950,7 +7935,7 @@ typedef $TripsUpdateCompanionBuilder = TripsCompanion Function({
   Value<String> name,
   Value<String> startDay,
   Value<String> endDay,
-  Value<Decimal?> rupiahRate,
+  Value<Map<String, Decimal>> rates,
   Value<int> rowid,
 });
 
@@ -7982,11 +7967,15 @@ class $TripsFilterComposer extends Composer<_$KobanDatabase, Trips> {
     builder: (column) => ColumnFilters(column),
   );
 
-  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get rupiahRate =>
-      $composableBuilder(
-        column: $table.rupiahRate,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
+  ColumnWithTypeConverterFilters<
+    Map<String, Decimal>,
+    Map<String, Decimal>,
+    String
+  >
+  get rates => $composableBuilder(
+    column: $table.rates,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
 }
 
 class $TripsOrderingComposer extends Composer<_$KobanDatabase, Trips> {
@@ -8017,8 +8006,8 @@ class $TripsOrderingComposer extends Composer<_$KobanDatabase, Trips> {
     builder: (column) => ColumnOrderings(column),
   );
 
-  ColumnOrderings<String> get rupiahRate => $composableBuilder(
-    column: $table.rupiahRate,
+  ColumnOrderings<String> get rates => $composableBuilder(
+    column: $table.rates,
     builder: (column) => ColumnOrderings(column),
   );
 }
@@ -8043,11 +8032,8 @@ class $TripsAnnotationComposer extends Composer<_$KobanDatabase, Trips> {
   GeneratedColumn<String> get endDay =>
       $composableBuilder(column: $table.endDay, builder: (column) => column);
 
-  GeneratedColumnWithTypeConverter<Decimal?, String> get rupiahRate =>
-      $composableBuilder(
-        column: $table.rupiahRate,
-        builder: (column) => column,
-      );
+  GeneratedColumnWithTypeConverter<Map<String, Decimal>, String> get rates =>
+      $composableBuilder(column: $table.rates, builder: (column) => column);
 }
 
 class $TripsTableManager
@@ -8082,14 +8068,14 @@ class $TripsTableManager
                 Value<String> name = const Value.absent(),
                 Value<String> startDay = const Value.absent(),
                 Value<String> endDay = const Value.absent(),
-                Value<Decimal?> rupiahRate = const Value.absent(),
+                Value<Map<String, Decimal>> rates = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TripsCompanion(
                 id: id,
                 name: name,
                 startDay: startDay,
                 endDay: endDay,
-                rupiahRate: rupiahRate,
+                rates: rates,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -8098,14 +8084,14 @@ class $TripsTableManager
                 required String name,
                 required String startDay,
                 required String endDay,
-                Value<Decimal?> rupiahRate = const Value.absent(),
+                Value<Map<String, Decimal>> rates = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => TripsCompanion.insert(
                 id: id,
                 name: name,
                 startDay: startDay,
                 endDay: endDay,
-                rupiahRate: rupiahRate,
+                rates: rates,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

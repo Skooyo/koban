@@ -164,14 +164,14 @@ class ExpenseRepository {
   /// Returns false when a payment already covers it. One transaction, so a
   /// capture of another connection cannot race the duplicate check.
   ///
-  /// [place] is where it counts. A rupiah payment that counts in the month is saved in ringgit.
+  /// [place] is where it counts. A foreign payment that counts in the month is saved in ringgit.
   Future<bool> saveConfirmed(
     PendingPayment p, {
     bool oneOff = false,
     TripPlace place = const TripPlace(null),
   }) => _db.transaction(() async {
     if (place.blocks(p.currency)) {
-      throw StateError('a rupiah payment needs a trip with a rate');
+      throw StateError('a foreign payment needs a trip with a rate');
     }
     final amount = AmountFormatter.toMoney(p.amount);
     final duplicate =
@@ -190,7 +190,7 @@ class ExpenseRepository {
     // The category of the card wins over the merchant memory.
     final categoryId =
         p.categoryId ?? await _merchants.categoryIdForMerchant(p.merchant);
-    final toMonth = p.currency == 'IDR' && place.trip == null;
+    final toMonth = p.currency != 'MYR' && place.trip == null;
     final expense = Expense(
       id: newId(),
       amount: toMonth ? place.rateTrip!.toRinggit(amount, p.currency) : amount,

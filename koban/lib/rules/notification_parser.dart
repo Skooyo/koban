@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:decimal/decimal.dart';
 
 import 'amount_formatter.dart';
+import 'currencies.dart';
 import 'merchant_normalizer.dart';
 import 'parsed_expense.dart';
 import 'text.dart';
@@ -57,13 +58,79 @@ abstract final class NotificationParser {
     caseSensitive: false,
   );
 
-  // Rupiah, for the trips. A text with an RM amount too is read as RM: the card was charged in ringgit.
+  // Foreign money, for the trips. A text with an RM amount too is read as RM: the card was charged in ringgit.
 
-  /// "Rp 25.000", "Rp25.000,00", "IDR 25,000.00". Not the short prices of a promotion, such as "Rp 50rb".
-  static final RegExp _rupiahPattern = RegExp(
-    r'\b(?:Rp\.?|IDR)\s*(\d[\d.,]*)(?![\d.,]|\s*(?:rb|ribu|k|jt|juta)\b)',
-    caseSensitive: false,
+  // ponytail: "$", "¥" and "Rs" belong to more than one currency, so these are guesses.
+  // The owner can change the currency on the card.
+  static const _symbols = {
+    'US\$': 'USD',
+    'HK\$': 'HKD',
+    'NT\$': 'TWD',
+    'NZ\$': 'NZD',
+    'CA\$': 'CAD',
+    'AU\$': 'AUD',
+    'S\$': 'SGD',
+    'A\$': 'AUD',
+    'R\$': 'BRL',
+    '\$': 'USD',
+    'CN¥': 'CNY',
+    'RMB': 'CNY',
+    '¥': 'JPY',
+    '￥': 'JPY',
+    '円': 'JPY',
+    '元': 'CNY',
+    '€': 'EUR',
+    '£': 'GBP',
+    '₩': 'KRW',
+    '원': 'KRW',
+    '฿': 'THB',
+    'บาท': 'THB',
+    '₫': 'VND',
+    'đ': 'VND',
+    '₱': 'PHP',
+    '₹': 'INR',
+    'Rs.': 'INR',
+    'Rs': 'INR',
+    '₺': 'TRY',
+    '₽': 'RUB',
+    '₪': 'ILS',
+    '₴': 'UAH',
+    '₦': 'NGN',
+    '₸': 'KZT',
+    '₭': 'LAK',
+    '៛': 'KHR',
+    '₮': 'MNT',
+    'zł': 'PLN',
+    'Kč': 'CZK',
+    'Rp.': 'IDR',
+    'Rp': 'IDR',
+    'RP': 'IDR',
+    'rp': 'IDR',
+  };
+
+  /// Codes that are English words too. They count only with decimals: "TRY 120.00", not "TRY 2".
+  static const _wordCodes = {
+    'ALL',
+    'BOB',
+    'CUP',
+    'GEL',
+    'MAD',
+    'PEN',
+    'TOP',
+    'TRY',
+  };
+
+  static final String _mark =
+      '(${[..._symbols.keys, ...currencyNames.keys].map(RegExp.escape).join('|')})';
+
+  /// Not the short prices of a promotion, such as "Rp 50rb".
+  static const String _number =
+      r'(\d[\d.,]*)(?![\d.,]|\s*(?:rb|ribu|k|jt|juta)\b)';
+  static final RegExp _markFirst = RegExp('(?<![A-Za-z\$])$_mark\\s*$_number');
+  static final RegExp _numberFirst = RegExp(
+    '(?<![\\d.,A-Za-z])$_number\\s*$_mark(?![A-Za-z])',
   );
+
   static final RegExp _rupiahDebit = RegExp(
     r'\b(bayar|membayar|dibayar|pembayaran|belanja|pembelian|transfer\s+ke|dikirim|terkirim|penarikan|tarik\s+tunai)\b',
     caseSensitive: false,
@@ -80,57 +147,82 @@ abstract final class NotificationParser {
     RegExp(r'\bdari\s+(.+?)' + _rupiahStop, caseSensitive: false),
   ];
 
-  /// "25.000", "25,000.00" and "25000" are the same rupiah. Two last digits after a dot or a comma
-  /// are sen, and round to a whole rupiah.
-  static Decimal? normalizeRupiah(String raw) {
-    final m = RegExp(r'^(.*?)(?:[.,](\d{2}))?[.,]*$').firstMatch(raw.trim())!;
+  /// "1,234.50" and "1.234,50" are the same amount, and "25.000" is 25000. The last separator is
+  /// for decimals only when 1 or 2 digits follow it (up to 3 for a currency that writes 3).
+  static Decimal? _normalizeForeign(String raw, String currency) {
+    final m = RegExp(
+      '^(.*?)(?:[.,](\\d{1,${writtenDecimals(currency)}}))?[.,]*\$',
+    ).firstMatch(raw)!;
     final whole = m.group(1)!.replaceAll(RegExp(r'\D'), '');
     if (whole.isEmpty) return null;
-    return Decimal.parse('$whole.${m.group(2) ?? '0'}').round();
+    final v = Decimal.parse('$whole.${m.group(2) ?? '0'}');
+    return hasDecimals(currency) ? AmountFormatter.toMoney(v) : v.round();
   }
 
-  static ParsedExpense? _parseRupiah(String body) {
+  /// The currency and the number text of each foreign amount. The mark comes before the number.
+  /// Only when no amount is written so, a mark after the number counts: "120 THB".
+  static List<(String, String)> _foreignAmounts(String body) {
+    List<(String, String)> found(RegExp p, int mark, int number) => [
+      for (final m in p.allMatches(body))
+        if (!_wordCodes.contains(m.group(mark)) ||
+            RegExp(r'[.,]\d{2}[.,]*$').hasMatch(m.group(number)!))
+          (_symbols[m.group(mark)] ?? m.group(mark)!, m.group(number)!),
+    ];
+    final first = found(_markFirst, 1, 2);
+    return first.isNotEmpty ? first : found(_numberFirst, 2, 1);
+  }
+
+  static ParsedExpense? _parseForeign(String body) {
+    final found = _foreignAmounts(body);
+    if (found.isEmpty) return null;
+    final currency = found.first.$1;
     final amounts = <Decimal>{
-      for (final m in _rupiahPattern.allMatches(body))
-        ?normalizeRupiah(m.group(1)!),
+      for (final (c, number) in found)
+        if (c == currency) ?_normalizeForeign(number, c),
     }.toList();
-    if (amounts.isEmpty) return null;
+    if (amounts.isEmpty || amounts.first == Decimal.zero) return null;
+    final rupiah = currency == 'IDR';
     final credit =
-        _rupiahCredit.hasMatch(body) || _creditKeywords.hasMatch(body);
-    final debit = _rupiahDebit.hasMatch(body) || _debitKeywords.hasMatch(body);
-    final text = body.replaceAll(_rupiahPattern, ' ');
+        _creditKeywords.hasMatch(body) ||
+        rupiah && _rupiahCredit.hasMatch(body);
+    final debit =
+        _debitKeywords.hasMatch(body) || rupiah && _rupiahDebit.hasMatch(body);
+    String strip(String text) =>
+        text.replaceAll(_markFirst, ' ').replaceAll(_numberFirst, ' ').trim();
     String? merchant;
-    for (final p in [..._rupiahMerchantPatterns, ..._merchantPatterns]) {
-      final found = p.firstMatch(body)?.group(1);
-      if (found == null) continue;
-      merchant = MerchantNormalizer.clean(
-        trimChars(found.replaceAll(_rupiahPattern, '').trim(), '-:·•"\''),
-      );
+    for (final p in [
+      if (rupiah) ..._rupiahMerchantPatterns,
+      ..._merchantPatterns,
+    ]) {
+      final shop = p.firstMatch(body)?.group(1);
+      if (shop == null) continue;
+      merchant = MerchantNormalizer.clean(trimChars(strip(shop), '-:·•"\''));
       if (merchant != null) break;
     }
+    final clear = _receivedFrom.hasMatch(body) || credit != debit;
     return ParsedExpense(
       amount: amounts.first,
-      currency: 'IDR',
-      merchant: merchant ?? _fallbackMerchantFromBody(text, ''),
+      currency: currency,
+      merchant: merchant ?? _fallbackMerchantFromBody(strip(body), ''),
       confidence: amounts.length > 1
           ? ParseConfidence.low
           : credit || debit
           ? ParseConfidence.high
           : ParseConfidence.medium,
-      transactionType: credit && !debit
+      transactionType: _receivedFrom.hasMatch(body) || (credit && !debit)
           ? TransactionType.receive
           : TransactionType.withdraw,
-      directionClear: credit != debit,
+      directionClear: clear,
     );
   }
 
-  /// Return the expense in the text, or null when the text has no RM, MYR or rupiah amount.
+  /// Return the expense in the text, or null when the text has no amount of money.
   static ParsedExpense? parse(String notificationBody) {
     final body = notificationBody.trim();
     if (body.isEmpty) return null;
 
     final amounts = findAllAmounts(body);
-    if (amounts.isEmpty) return _parseRupiah(body);
+    if (amounts.isEmpty) return _parseForeign(body);
 
     final amount = amounts.first;
     final transactionType = detectTransactionType(body);

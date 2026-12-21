@@ -25,7 +25,7 @@ class CountsIn extends StatelessWidget {
   /// Gets the id of the trip, or [monthChoice].
   final ValueChanged<String> onPick;
 
-  /// False for a rupiah payment that has no rate yet: only a trip can take it.
+  /// False for a foreign payment that has no rate yet: only a trip can take it.
   final bool monthAllowed;
 
   @override

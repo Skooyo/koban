@@ -77,7 +77,7 @@ class PendingPaymentRepository {
             amount,
             parsed.transactionType,
             parsed.transactionType == TransactionType.receive ||
-                    parsed.currency == 'IDR'
+                    parsed.currency != 'MYR'
                 ? 1
                 : 0,
             parsed.merchant,

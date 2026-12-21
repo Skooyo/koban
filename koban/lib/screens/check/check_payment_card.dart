@@ -7,12 +7,15 @@ import '../../app/app_services.dart';
 import '../../data/database.dart';
 import '../../data/trip_repository.dart';
 import '../../rules/amount_formatter.dart';
+import '../../rules/currencies.dart';
+import '../../rules/notification_parser.dart';
 import '../../rules/top_up.dart';
 import '../../rules/types.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/amount_input.dart';
 import '../../ui/category_chips.dart';
 import '../../ui/counts_in.dart';
+import '../../ui/currency_sheet.dart';
 import '../../ui/date_labels.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
@@ -61,7 +64,7 @@ class CheckPaymentCard extends StatefulWidget {
   /// The owner picked where the payment counts.
   final ValueChanged<String>? onTrip;
 
-  /// Opens the form that gives a rupiah payment its rate.
+  /// Opens the form that gives a foreign payment its rate.
   final VoidCallback? onNeedsRate;
 
   @override
@@ -76,6 +79,39 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
   );
   late final _shop = TextEditingController(text: _payment.merchant ?? '');
 
+  /// The currency of the amount field. It is not the one of the payment while the owner still has
+  /// to type the ringgit amount.
+  late String _currency = _payment.currency;
+
+  /// The currency that the notification has. A foreign one shows the currency choice.
+  late final String? _found = NotificationParser.parse(
+    _payment.rawNotificationText,
+  )?.currency;
+
+  /// Changes the currency and keeps the number. For ringgit the rate gives the number, and with no
+  /// rate the owner types it.
+  void _setCurrency(String currency) {
+    if (currency == _currency) return;
+    final typed = AmountInput.toAmount(_amount.text, currency: _currency);
+    final rates = widget.card.place.rateTrip;
+    setState(() {
+      _amount.text = typed == null
+          ? ''
+          : currency != 'MYR'
+          ? AmountInput.fromAmount(typed, currency: currency)
+          : rates != null && rates.takes(_currency)
+          ? AmountInput.fromAmount(rates.toRinggit(typed, _currency))
+          : '';
+      _currency = currency;
+    });
+    flush();
+  }
+
+  Future<void> _otherCurrency() async {
+    final picked = await showCurrencySheet(context, hidden: {_currency});
+    if (picked != null && mounted) _setCurrency(picked);
+  }
+
   @override
   void dispose() {
     // Back or a closed screen with a field still focused: keep the typed text.
@@ -89,12 +125,13 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
   /// the field shows the error then.
   Future<bool> flush() async {
     final p = _payment;
-    final amount = AmountInput.toAmount(_amount.text, currency: p.currency);
+    final amount = AmountInput.toAmount(_amount.text, currency: _currency);
     if (amount == null) return false;
     final shop = _shop.text.trim();
     final edited = p.copyWith(
       // 23.4 and 23.40 are the same money.
       amount: amount == p.amount ? p.amount : amount,
+      currency: _currency,
       merchant: Value(shop.isEmpty ? null : shop),
     );
     if (edited != p) await widget.onEdit(edited);
@@ -132,11 +169,8 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
     final dateText =
         '${dateLabel(payment.notificationPostTime, now)}, '
         '${_timeText(context, payment.notificationPostTime)}';
-    final symbol = AmountFormatter.currencySymbol(payment.currency);
-    final typed = AmountInput.toAmount(
-      _amount.text,
-      currency: payment.currency,
-    );
+    final symbol = AmountFormatter.currencySymbol(_currency);
+    final typed = AmountInput.toAmount(_amount.text, currency: _currency);
     final amountBad = typed == null;
     final rateTrip = card.place.rateTrip;
     final tripOfDate = card.tripOfDate;
@@ -239,9 +273,13 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
             },
             child: TextField(
               controller: _amount,
-              onChanged: (_) => setState(() {}),
+              onChanged: (_) {
+                setState(() {});
+                // The first digit of the ringgit amount makes the payment a ringgit payment.
+                if (_currency != payment.currency) flush();
+              },
               onSubmitted: (_) => FocusScope.of(context).unfocus(),
-              inputFormatters: [AmountInput.formatterFor(payment.currency)],
+              inputFormatters: [AmountInput.formatterFor(_currency)],
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               style: tabular(
@@ -257,9 +295,37 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
               ),
             ),
           ),
-          if (typed != null && rateTrip != null && payment.currency == 'IDR')
+          if (_found != null && _found != 'MYR')
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final c in {
+                  _found,
+                  _currency,
+                  ...?tripOfDate?.rates.keys,
+                  'MYR',
+                })
+                  ChoiceChip(
+                    label: Text(AmountFormatter.currencySymbol(c)),
+                    tooltip: c == 'MYR' ? 'Malaysian ringgit' : currencyName(c),
+                    showCheckmark: false,
+                    selected: c == _currency,
+                    onSelected: (_) => _setCurrency(c),
+                  ),
+                ActionChip(
+                  label: const Text('Other…'),
+                  tooltip: 'Another currency',
+                  onPressed: _otherCurrency,
+                ),
+              ],
+            ),
+          if (typed != null &&
+              rateTrip != null &&
+              _currency != 'MYR' &&
+              rateTrip.takes(_currency))
             Text(
-              aboutRinggit(typed, rateTrip),
+              aboutRinggit(typed, _currency, rateTrip),
               style: tabular(text.bodyMedium!.copyWith(color: muted)),
             ),
           Focus(
@@ -324,15 +390,15 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
               monthAllowed: !card.needsRate,
               onPick: (choice) => widget.onTrip?.call(choice),
             ),
-          if (card.needsRate) ...[
+          if (card.needsRate && _currency != 'MYR') ...[
             _Note(
               icon: Icons.luggage,
               color: money.review,
               text: tripOfDate == null
-                  ? 'This payment is in rupiah. Start a trip with your '
-                        'exchange rate to save it.'
-                  : 'This payment is in rupiah, and ${tripOfDate.title} has '
-                        'no exchange rate. Add the rate to save it.',
+                  ? 'This payment is in ${currencyName(_currency)}. Start a trip '
+                        'with your rate, or tap RM and type the ringgit amount.'
+                  : '${tripOfDate.title} has no rate for ${currencyName(_currency)}. '
+                        'Add the rate, or tap RM and type the ringgit amount.',
             ),
             TonalButton(
               tripOfDate == null ? 'Start a trip' : 'Add the rate',

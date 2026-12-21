@@ -66,14 +66,11 @@ class TripCard extends StatelessWidget {
               color: scheme.onSurface,
             ),
           ),
-          // With no rupiah the total says it all.
-          if (summary.rupiah > Decimal.zero)
+          // With only ringgit the total says it all.
+          if (summary.paidAbroad.isNotEmpty)
             Padding(
               padding: const EdgeInsets.only(top: 4),
-              child: Text(
-                rupiahAndRinggit(summary.rupiah, summary.ringgit),
-                style: tabular(muted),
-              ),
+              child: Text(moneyList(summary.paid), style: tabular(muted)),
             ),
           if (summary.received > Decimal.zero)
             Padding(

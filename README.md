@@ -57,7 +57,7 @@ The 37-second video has sound. It shows a payment notification that Koban reads,
 ### Capture and check
 
 - **Automatic capture.** Koban reads notifications only from the apps that you tick in **Payment apps**. Maybank and Touch 'n Go start ticked when they are installed. An empty list means that Koban reads no app.
-- **Regex rules.** Exact rules read Maybank and Touch 'n Go alerts. Any other text with an `RM`, `MYR`, `Rp` or `IDR` amount becomes a card with a guessed shop. The rules run on the phone and need no API key.
+- **Regex rules.** Exact rules read Maybank and Touch 'n Go alerts. Any other text with an amount of money, such as `RM 12.50`, `Rp 25.000`, `THB 120.00` or `€9,50`, becomes a card with a guessed shop. The rules run on the phone and need no API key.
 - **Check payments.** Each found payment waits on a card. Tap a field to fix the amount, shop, category, date or type. Swipe right or tap **Save payment** to keep it. Swipe left or tap **Not a payment** to drop it. Both actions have a 4-second **Undo**.
 - **Duplicate protection.** Koban skips a payment that it already has: the same notification, the same app and amount in one 30-minute bucket, or the same amount and type within 5 minutes. A payment that you drop does not come back for 30 days.
 - **Background tracking.** A small persistent notification keeps Android from stopping the listener. Tracking starts again after a phone restart and after an app update. **Settings** has battery and Xiaomi autostart shortcuts.
@@ -68,7 +68,7 @@ The 37-second video has sound. It shows a payment notification that Koban reads,
 - **Home** greets you by the time of day. It shows what you spent this week with a bar for each day, the payments that wait in Check payments, and the latest payments of this week.
 - **Activity** shows one month at a time, or all payments. Pick one week of the month with the week chips. It has a bar of spending by category, a search by shop or note, and a category filter.
 - **Add payment** adds a cash payment by hand.
-- **Trips** keep the spending of a trip out of your month total, your budgets and the group totals. Start one in **Settings → Trips** with its dates and, for Indonesia, your own exchange rate. New payments on those days go into the trip, and rupiah payments show in rupiah and ringgit. Money received in ringgit and subscription charges stay in the month. **Counts in** on a payment moves it. Home shows the trip on its days, and Activity keeps it afterwards. Trips stay on your phone.
+- **Trips** keep the spending of a trip out of your month total, your budgets and the group totals. Start one in **Settings → Trips** with its dates, and add each currency you pay with and your own rate. New payments on those days go into the trip, and foreign payments show in their currency and in ringgit. Money received in ringgit and subscription charges stay in the month. **Counts in** on a payment moves it. Home shows the trip on its days, and Activity keeps it afterwards. Trips stay on your phone.
 - **Categories.** The built-in categories take the colors of ringgit notes: Food is red (RM10), Transport is blue (RM1), Shopping is purple (RM100), Bills is orange (RM20), Health is teal (RM50) and Entertainment is green (RM5). You can add your own categories in **Settings**.
 
 ### Splits and people

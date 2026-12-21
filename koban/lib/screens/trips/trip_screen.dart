@@ -88,7 +88,6 @@ class _TripScreenState extends State<TripScreen> {
     final now = AppScope.of(context).now();
     final trip = s.trip;
     final names = s.categoryNames;
-    final rate = trip.rupiahRate;
     return ListView(
       padding: EdgeInsets.fromLTRB(
         16,
@@ -105,18 +104,19 @@ class _TripScreenState extends State<TripScreen> {
           // A tap on the chosen category clears the filter.
           onPick: (id) => setState(() => _filter = id == _filter ? null : id),
         ),
-        if (rate != null) ...[
+        if (trip.rates.isNotEmpty) ...[
           const SizedBox(height: 12),
           ListGroup(
             children: [
-              KobanRow(
-                title: rateText(rate),
-                subtitle: 'Your rate for the whole trip',
-                leading: const Icon(Icons.currency_exchange),
-                showChevron: true,
-                onTap: () => _edit(trip),
-                onTapLabel: 'Change the rate',
-              ),
+              for (final MapEntry(:key, :value) in trip.rates.entries)
+                KobanRow(
+                  title: rateText(value, key),
+                  subtitle: 'Your rate for the whole trip',
+                  leading: const Icon(Icons.currency_exchange),
+                  showChevron: true,
+                  onTap: () => _edit(trip),
+                  onTapLabel: 'Change the rate',
+                ),
             ],
           ),
         ],

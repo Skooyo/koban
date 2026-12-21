@@ -120,9 +120,10 @@ class _TripsScreenState extends State<TripsScreen> {
                           style: weighted(theme.textTheme.titleMedium!, 700),
                           color: theme.colorScheme.onSurface,
                         ),
-                        if (s.rupiah.sign > 0)
+                        for (final MapEntry(:key, :value)
+                            in s.paidAbroad.entries)
                           MoneyText(
-                            AmountFormatter.withSymbol(s.rupiah, 'IDR'),
+                            AmountFormatter.withSymbol(value, key),
                             style: theme.textTheme.bodySmall,
                             color: muted,
                           ),

@@ -1,5 +1,7 @@
 import 'package:decimal/decimal.dart';
 
+import 'currencies.dart';
+
 /// Money rounding and text format. Two decimal places, half up.
 abstract final class AmountFormatter {
   static const int _scale = 2;
@@ -33,10 +35,13 @@ abstract final class AmountFormatter {
     _ => currency,
   };
 
-  /// "1,284.10", or "25.000" for rupiah: no decimals, and dots between the thousands.
-  static String formatIn(Decimal v, String currency) => currency == 'IDR'
-      ? formatGrouped(v.round()).split('.').first.replaceAll(',', '.')
-      : formatGrouped(v);
+  /// "1,284.10", or "1,200" for a currency with no decimals, such as yen.
+  /// Rupiah has dots between the thousands: "25.000".
+  static String formatIn(Decimal v, String currency) {
+    if (hasDecimals(currency)) return formatGrouped(v);
+    final whole = formatGrouped(v.round()).split('.').first;
+    return currency == 'IDR' ? whole.replaceAll(',', '.') : whole;
+  }
 
   /// "RM 12.50" or "Rp 25.000".
   static String withSymbol(Decimal v, String currency) =>

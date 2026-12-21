@@ -34,16 +34,13 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
     _subs.add(
       _s.paymentChecks.watchVisible().listen((v) {
         _waitingCount = v.length;
-        Decimal spent({required bool rupiah}) => [
-          for (final p in v)
-            if (p.transactionType == TransactionType.withdraw &&
-                !p.directionUnclear &&
-                (p.currency == 'IDR') == rupiah)
-              p.amount,
-        ].fold(Decimal.zero, (a, b) => a + b);
-        _waitingSpent = rupiahAndRinggit(
-          spent(rupiah: true),
-          spent(rupiah: false),
+        _waitingSpent = moneyList(
+          sumByCurrency([
+            for (final p in v)
+              if (p.transactionType == TransactionType.withdraw &&
+                  !p.directionUnclear)
+                (p.currency, p.amount),
+          ]),
         );
         notifyListeners();
       }, onError: onLoadError),

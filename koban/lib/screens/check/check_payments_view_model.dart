@@ -48,7 +48,7 @@ class CheckCard {
   /// The trip of the date of the payment, also when it has no rate.
   final Trip? tripOfDate;
 
-  /// True for a rupiah payment with no rate: it cannot be saved yet.
+  /// True for a foreign payment with no rate: it cannot be saved yet.
   bool get needsRate => place.blocks(payment.currency);
 }
 

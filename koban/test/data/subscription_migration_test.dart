@@ -64,7 +64,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        4,
+        5,
       );
 
       // The new table works on the upgraded file.
@@ -83,15 +83,49 @@ void main() {
         name: 'Bandung',
         startDay: '2026-12-18',
         endDay: '2026-12-22',
-        rupiahRate: Decimal.fromInt(3700),
+        rates: {'IDR': Decimal.fromInt(3700)},
       );
       await db.customStatement(
         "UPDATE expenses SET tripId = '$trip' WHERE id = "
         "(SELECT id FROM expenses WHERE status != 'DISMISSED' LIMIT 1)",
       );
       final summary = (await trips.watchSummaries().first).single;
-      expect(summary.trip.rupiahRate, Decimal.fromInt(3700));
+      expect(summary.trip.rates, {'IDR': Decimal.fromInt(3700)});
       expect(summary.expenses.length, 1);
     },
   );
+
+  test('upgrade from version 4 keeps the rupiah rate of each trip', () async {
+    final dir = Directory.systemTemp.createTempSync('koban_v4_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/koban.sqlite');
+    final fresh = KobanDatabase(NativeDatabase(file));
+    await fresh.customSelect('SELECT 1').get();
+    await fresh.close();
+    // The trips table as version 4 had it.
+    final v4 = sqlite3.open(file.path);
+    v4.execute('DROP TABLE trips');
+    v4.execute('''
+      CREATE TABLE trips (
+        id TEXT NOT NULL PRIMARY KEY, name TEXT NOT NULL,
+        startDay TEXT NOT NULL, endDay TEXT NOT NULL,
+        rupiahRate TEXT, CHECK (endDay >= startDay))''');
+    v4.execute(
+      "INSERT INTO trips VALUES "
+      "('a', 'Bandung', '2026-12-18', '2026-12-22', '3700.00'), "
+      "('b', 'Penang', '2026-09-04', '2026-09-06', NULL)",
+    );
+    v4.execute('PRAGMA user_version = 4');
+    v4.close();
+
+    final db = KobanDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    final rates = {
+      for (final t in await TripRepository(db).getAll()) t.name: t.rates,
+    };
+    expect(rates, {
+      'Bandung': {'IDR': Decimal.fromInt(3700)},
+      'Penang': <String, Decimal>{},
+    });
+  });
 }

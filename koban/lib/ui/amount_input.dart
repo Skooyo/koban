@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/services.dart';
 
 import '../rules/amount_formatter.dart';
+import '../rules/currencies.dart';
 
 /// Typing rules for the payment amount.
 /// The text is the raw typed string: no "RM", no grouping.
@@ -12,15 +13,17 @@ abstract final class AmountInput {
   /// Other characters are ignored. No digits, or only zeros, give ''.
   /// Null when it has more than [maxWholeDigits] whole digits.
   ///
-  /// Rupiah has no sen, so the digits are whole rupiah: "22200" gives "22.200".
+  /// A currency with no decimals reads them as whole units: "22200" gives "22.200" for rupiah.
   static String? fromDigits(String text, {String currency = 'MYR'}) {
     final digits = text
         .replaceAll(RegExp(r'\D'), '')
         .replaceFirst(RegExp(r'^0+'), '');
-    final rupiah = currency == 'IDR';
-    if (digits.length > maxWholeDigits + (rupiah ? 0 : 2)) return null;
+    final cents = hasDecimals(currency);
+    if (digits.length > maxWholeDigits + (cents ? 2 : 0)) return null;
     if (digits.isEmpty) return '';
-    if (rupiah) return AmountFormatter.formatIn(Decimal.parse(digits), 'IDR');
+    if (!cents) {
+      return AmountFormatter.formatIn(Decimal.parse(digits), currency);
+    }
     final d = digits.padLeft(3, '0');
     return '${d.substring(0, d.length - 2)}.${d.substring(d.length - 2)}';
   }
@@ -30,11 +33,11 @@ abstract final class AmountInput {
   /// old text.
   static final formatter = _formatter(signed: false);
 
-  /// As [formatter], for whole rupiah.
-  static final _rupiahFormatter = _formatter(signed: false, currency: 'IDR');
-
+  /// As [formatter], for the decimals of [currency].
   static TextInputFormatter formatterFor(String currency) =>
-      currency == 'IDR' ? _rupiahFormatter : formatter;
+      hasDecimals(currency)
+      ? formatter
+      : _formatter(signed: false, currency: currency);
 
   /// As [formatter], and each '-' typed flips the sign, for a rounding.
   static final signedFormatter = _formatter(signed: true);
@@ -65,7 +68,7 @@ abstract final class AmountInput {
   static String fromAmount(Decimal amount, {String currency = 'MYR'}) =>
       amount == Decimal.zero
       ? ''
-      : currency == 'IDR'
-      ? AmountFormatter.formatIn(amount, currency)
-      : AmountFormatter.formatDisplay(amount);
+      : hasDecimals(currency)
+      ? AmountFormatter.formatDisplay(amount)
+      : AmountFormatter.formatIn(amount, currency);
 }
