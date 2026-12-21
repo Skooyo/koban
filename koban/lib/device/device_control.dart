@@ -150,4 +150,18 @@ class DeviceControl {
     'text': text,
     'subscriptionId': subscriptionId,
   });
+
+  /// Shows a budget notification at once. A tap opens this month in Activity with the
+  /// category [categoryId]. The same [id] again replaces the notification.
+  Future<void> showBudgetAlert({
+    required int id,
+    required String title,
+    required String text,
+    required String categoryId,
+  }) => _channel.invokeMethod<void>('showBudgetAlert', {
+    'id': id,
+    'title': title,
+    'text': text,
+    'categoryId': categoryId,
+  });
 }

@@ -110,6 +110,15 @@ internal class DeviceChannel(
                     call.argument<String>("subscriptionId")!!,
                 )
             }
+            "showBudgetAlert" -> work(result, "NATIVE_ERROR") {
+                showBudgetAlert(
+                    app,
+                    call.argument<Number>("id")!!.toInt(),
+                    call.argument<String>("title")!!,
+                    call.argument<String>("text")!!,
+                    call.argument<String>("categoryId")!!,
+                )
+            }
             "shrinkReceipt" -> work(result, "NATIVE_ERROR") { shrinkReceipt(call.argument<String>("path")!!) }
             "storageAllowed" -> result.success(storageAllowed())
             "requestStoragePermission" -> {

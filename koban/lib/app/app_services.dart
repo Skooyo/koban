@@ -35,6 +35,7 @@ import '../receipts/receipt_photos.dart';
 import '../receipts/receipt_reader.dart';
 import '../rules/periods.dart';
 import '../update/update_installer.dart';
+import 'budget_alerts.dart';
 import 'subscription_reminder_sync.dart';
 import '../update/update_repository.dart';
 
@@ -199,6 +200,11 @@ class AppServices {
       tracked: services.subscriptions.watchTracked(),
       device: device,
       now: now,
+    ).start();
+    BudgetAlerts(
+      months: services.budgets.watchMonth(),
+      settings: settings,
+      device: device,
     ).start();
     return services;
   }

@@ -16,6 +16,7 @@ class KobanSettings {
   static const _allowlistKey = 'payment_app_allowlist';
   static const _onlineFeaturesKey = 'online_features';
   static const _lastUpdateCheckKey = 'last_update_check';
+  static const _budgetAlertsKey = 'budget_alerts_sent';
 
   // Flutter only: 0.1.1 kept these two values in a SavedStateHandle.
   static const _onboardingStepKey = 'flutter_onboarding_step';
@@ -117,6 +118,13 @@ class KobanSettings {
 
   Future<void> setLastUpdateCheck(int ms) =>
       _prefs.setInt(_lastUpdateCheckKey, ms);
+
+  /// The marks of the budget alerts that showed. Null before the first check.
+  Future<Set<String>?> budgetAlertsSent() async =>
+      (await _prefs.getStringList(_budgetAlertsKey))?.toSet();
+
+  Future<void> setBudgetAlertsSent(Set<String> marks) =>
+      _prefs.setStringList(_budgetAlertsKey, marks.toList());
 
   Future<void> removeDeviceToken() => _secrets.setDeviceToken('');
 
