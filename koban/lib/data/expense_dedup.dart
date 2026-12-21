@@ -21,6 +21,7 @@ extension KobanDatabaseDedup on KobanDatabase {
     required int postTime,
     required String dedupKey,
     required String? notificationKey,
+    String currency = 'MYR',
   }) async {
     if (notificationKey != null &&
         await findExpenseByNotificationKey(
@@ -42,7 +43,10 @@ extension KobanDatabaseDedup on KobanDatabase {
           AmountFormatter.toMoney(amount),
           transactionType,
           // Two transfers of one amount from different senders are not duplicates.
-          transactionType == TransactionType.receive ? 1 : 0,
+          // Neither are two rupiah payments to different shops: the amounts are round.
+          transactionType == TransactionType.receive || currency == 'IDR'
+              ? 1
+              : 0,
           merchant,
           postTime - amountDedupWindowMs,
           postTime + amountDedupWindowMs,

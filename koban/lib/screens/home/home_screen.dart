@@ -10,6 +10,7 @@ import '../../data/database.dart';
 import '../../data/legacy_import.dart';
 import '../../data/subscription_alerts.dart';
 import '../../data/summaries.dart';
+import '../../data/trip_repository.dart';
 import '../../theme/koban_theme.dart';
 import '../../theme/mon.dart';
 import '../../theme/tokens.dart';
@@ -23,6 +24,7 @@ import '../../ui/undo_snack_bar.dart';
 import '../activity/activity_screen.dart';
 import '../subscriptions/subscription_text.dart';
 import '../payment/payment_view_model.dart';
+import '../trips/trip_card.dart';
 import 'home_view_model.dart';
 
 /// The Home tab: Mon's band, payments to check, this week, the month, and the latest payments.
@@ -88,7 +90,10 @@ class _HomeScreenState extends State<HomeScreen> {
         final today = vm.today;
         final week = vm.week;
         final month = vm.month;
-        final recent = week?.recentExpenses ?? const <Expense>[];
+        final trip = vm.activeTrip;
+        final recent = trip != null
+            ? trip.expenses.take(5).toList()
+            : week?.recentExpenses ?? const <Expense>[];
         final say = vm.monSay;
         return Stack(
           children: [
@@ -134,8 +139,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                   ? (vm.suggestionCount == 1
                                         ? 'Looks like a subscription'
                                         : 'Look like subscriptions')
-                                  : vm.waitingSpent > Decimal.zero
-                                  ? '${rm(vm.waitingSpent)} found, not saved yet'
+                                  : vm.waitingSpent.isNotEmpty
+                                  ? '${vm.waitingSpent} found, not saved yet'
                                   : 'Found by Koban, not saved yet',
                               leading: Icon(
                                 Icons.receipt,
@@ -191,7 +196,17 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         gap,
                       ],
-                      if (week != null && today != null) ...[
+                      if (trip != null) ...[
+                        TripCard(
+                          summary: trip,
+                          label: 'Spent on ${trip.trip.title}',
+                          now: AppScope.of(context).now(),
+                          spentToday: vm.tripSpentToday,
+                          onOpen: () => openTrip(context, trip.trip.id),
+                          onPick: (_) => openTrip(context, trip.trip.id),
+                        ),
+                        gap,
+                      ] else if (week != null && today != null) ...[
                         _WeekCard(
                           week: week,
                           today: today,
@@ -208,15 +223,20 @@ class _HomeScreenState extends State<HomeScreen> {
                               month,
                               vm.budget,
                               () => _openActivity(withWeek: false),
+                              withoutTrip: trip != null,
                             ),
                           ],
                         ),
                         gap,
                       ],
                       if (recent.isNotEmpty) ...[
-                        const Padding(
-                          padding: EdgeInsets.only(top: 12),
-                          child: SectionHeading('Latest this week'),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 12),
+                          child: SectionHeading(
+                            trip != null
+                                ? 'Latest on the trip'
+                                : 'Latest this week',
+                          ),
                         ),
                         ListGroup(
                           children: [
@@ -229,6 +249,8 @@ class _HomeScreenState extends State<HomeScreen> {
                                     CategoryRepository.uncategorizedName,
                                 timePattern: 'EEE HH:mm',
                                 subscription: vm.subscriptionOf(e),
+                                trip: trip?.trip,
+                                showTrip: false,
                                 onEdit: () => _edit(e.id),
                               ),
                           ],
@@ -376,11 +398,19 @@ class _WeekCard extends StatelessWidget {
 /// This month: the total on the right, the money received under it. With budget limits it
 /// says "RM spent of RM limit" (both for the budgeted categories only) and, in red, how many categories are over.
 class _PeriodRow extends StatelessWidget {
-  const _PeriodRow(this.summary, this.budget, this.onTap);
+  const _PeriodRow(
+    this.summary,
+    this.budget,
+    this.onTap, {
+    required this.withoutTrip,
+  });
 
   final PeriodSummary summary;
   final BudgetMonth? budget;
   final VoidCallback onTap;
+
+  /// True says that the total leaves the trip out.
+  final bool withoutTrip;
 
   @override
   Widget build(BuildContext context) {
@@ -391,6 +421,7 @@ class _PeriodRow extends StatelessWidget {
       return KobanRow(
         title: summary.title,
         subtitle:
+            '${withoutTrip ? 'Without the trip\n' : ''}'
             'Budgets: ${rm(limits.totalSpent)} of ${rm(limits.totalLimit)}',
         trailing: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
@@ -417,7 +448,7 @@ class _PeriodRow extends StatelessWidget {
     }
     return KobanRow(
       title: summary.title,
-      subtitle: summary.subtitle,
+      subtitle: withoutTrip ? 'Without the trip' : summary.subtitle,
       trailing: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         mainAxisSize: MainAxisSize.min,

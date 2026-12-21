@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../data/database.dart' show Trip;
 import '../screens/check/check_payments_screen.dart';
 import '../screens/groups/group_screen.dart';
 import '../screens/notification_log/notification_log_screen.dart';
@@ -13,6 +14,9 @@ import '../screens/split/split_editor_screen.dart';
 import '../screens/subscriptions/subscription_screen.dart';
 import '../screens/subscriptions/subscriptions_screen.dart';
 import '../screens/subscriptions/trial_screen.dart';
+import '../screens/trips/trip_form_screen.dart';
+import '../screens/trips/trip_screen.dart';
+import '../screens/trips/trips_screen.dart';
 
 // Screen motion of 0.1.1 (`ExpenseTrackerNavHost.kt`): an opened page slides in
 // across the full width while the page below moves 30% left and darkens. Back
@@ -277,6 +281,21 @@ Future<void> openSubscriptions(BuildContext context) =>
 /// Opens the page of the subscription [id]. It closes itself when the row is gone.
 Future<void> openSubscription(BuildContext context, String id) =>
     pushPage<void>(context, SubscriptionScreen(id));
+
+/// Opens the list of trips.
+Future<void> openTrips(BuildContext context) =>
+    pushPage<void>(context, const TripsScreen());
+
+/// Opens the page of the trip [id].
+Future<void> openTrip(BuildContext context, String id) =>
+    pushPage<void>(context, TripScreen(id));
+
+/// Opens the sheet that starts a trip, or edits [trip]. It gives true when the owner deleted the trip.
+Future<bool?> openTripForm(
+  BuildContext context, {
+  Trip? trip,
+  DateTime? firstDay,
+}) => pushSheet<bool>(context, TripFormScreen(trip: trip, firstDay: firstDay));
 
 /// Opens the sheet that adds a free trial. It gives true after a save.
 Future<bool?> openTrialNew(BuildContext context) =>

@@ -31,7 +31,7 @@ spentByCategoryIn:
 SELECT categoryId,
 CAST(COALESCE(SUM(COALESCE(countedAmount, amount)), 0) AS TEXT) MAPPED BY `const MoneyConverter()` AS total
 FROM expenses
-WHERE status != 'DISMISSED' AND transactionType != 'RECEIVE'
+WHERE status != 'DISMISSED' AND tripId IS NULL AND transactionType != 'RECEIVE'
 AND currency = :currency AND categoryId IS NOT NULL
 AND notificationPostTime >= :start AND notificationPostTime < :end
 GROUP BY categoryId;

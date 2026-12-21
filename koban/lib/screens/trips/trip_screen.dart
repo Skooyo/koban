@@ -1,0 +1,147 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/app_services.dart';
+import '../../app/routes.dart';
+import '../../data/category_repository.dart';
+import '../../data/database.dart';
+import '../../data/trip_repository.dart';
+import '../../data/user_error.dart';
+import '../../ui/category_donut.dart';
+import '../../ui/kit.dart';
+import '../../ui/payment_row.dart';
+import '../../ui/scene_band.dart';
+import '../../ui/undo_snack_bar.dart';
+import '../payment/payment_view_model.dart';
+import 'trip_card.dart';
+import 'trip_text.dart';
+
+/// One trip: what it cost, its rate, and its payments by day. A tap on a category filters the payments.
+class TripScreen extends StatefulWidget {
+  const TripScreen(this.id, {super.key});
+
+  final String id;
+
+  @override
+  State<TripScreen> createState() => _TripScreenState();
+}
+
+class _TripScreenState extends State<TripScreen> {
+  Stream<List<TripSummary>>? _trips;
+  String? _filter;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _trips ??= AppScope.of(context).trips.watchSummaries();
+  }
+
+  Future<void> _editPayment(String id) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await openPaymentEdit(context, id);
+    if (result is PaymentClosed && result.message != null) {
+      showUndoSnackBar(messenger, result.message!, undo: result.undo);
+    }
+  }
+
+  /// The form gives true when the owner deleted the trip, so this page closes with it.
+  Future<void> _edit(Trip trip) async {
+    final deleted = await openTripForm(context, trip: trip);
+    if (deleted == true && mounted) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => StreamBuilder(
+    stream: _trips,
+    builder: (context, snapshot) {
+      final summary = snapshot.data
+          ?.where((s) => s.trip.id == widget.id)
+          .firstOrNull;
+      return Scaffold(
+        body: Column(
+          children: [
+            TaskHeader(
+              title: summary?.trip.title ?? 'Trip',
+              action: summary == null
+                  ? null
+                  : SceneIconButton(
+                      icon: Icons.edit,
+                      tooltip: 'Edit trip',
+                      onPressed: () => _edit(summary.trip),
+                    ),
+            ),
+            if (snapshot.hasError)
+              const Padding(
+                padding: EdgeInsets.all(16),
+                child: WarningRow(loadFailedMessage),
+              )
+            else if (summary == null)
+              const LoadingLine()
+            else
+              Expanded(child: _body(context, summary)),
+          ],
+        ),
+      );
+    },
+  );
+
+  Widget _body(BuildContext context, TripSummary s) {
+    final now = AppScope.of(context).now();
+    final trip = s.trip;
+    final names = s.categoryNames;
+    final rate = trip.rupiahRate;
+    return ListView(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        24 + MediaQuery.paddingOf(context).bottom,
+      ),
+      children: [
+        TripCard(
+          summary: s,
+          label: 'Spent, ${tripDates(trip, now)}',
+          now: now,
+          selected: _filter,
+          // A tap on the chosen category clears the filter.
+          onPick: (id) => setState(() => _filter = id == _filter ? null : id),
+        ),
+        if (rate != null) ...[
+          const SizedBox(height: 12),
+          ListGroup(
+            children: [
+              KobanRow(
+                title: rateText(rate),
+                subtitle: 'Your rate for the whole trip',
+                leading: const Icon(Icons.currency_exchange),
+                showChevron: true,
+                onTap: () => _edit(trip),
+                onTapLabel: 'Change the rate',
+              ),
+            ],
+          ),
+        ],
+        if (s.expenses.isEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 24),
+            child: Text(
+              'No payments on this trip yet.',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+          ),
+        ...expensesByDay(
+          expenses: [
+            for (final e in s.expenses)
+              if (matchesCategory(e, _filter)) e,
+          ],
+          categoryName: (e) =>
+              names[e.categoryId] ?? CategoryRepository.uncategorizedName,
+          onEdit: (e) => _editPayment(e.id),
+          now: now,
+          tripOf: (_) => trip,
+          tripPage: true,
+        ),
+      ],
+    );
+  }
+}

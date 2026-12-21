@@ -89,6 +89,7 @@ Use one word for one thing, on every screen. These are the app's words:
 | Not a payment | dismiss, reject, ignore | the button that drops a found notification |
 | Save payment | submit, add, confirm | the button that keeps a payment |
 | split | share, divide | one bill paid by many people |
+| trip | travel, journey | days whose spending stays out of the month |
 
 Button text is a verb and an object: `Save payment`, `Turn on tracking`, `Check for updates`. A result uses the same verb: `Payment saved`.
 

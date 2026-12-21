@@ -70,6 +70,10 @@ class ActivityDayModel extends ChangeNotifier with LoadErrors {
     return d == null || d.isAfter(t) ? t : d;
   }
 
+  /// The chosen day in ms, from its local midnight up to the next.
+  int get startMs => _localMs(day);
+  int get endMs => _localMs(day.add(const Duration(days: 1)));
+
   String? get filter => _s.activitySelection.value.categoryFilter;
 
   /// The category id of the filter: null is uncategorized.

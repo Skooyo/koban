@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/database.dart';
+import '../data/trip_repository.dart';
 import '../rules/amount_formatter.dart';
 import '../rules/subscription_rules.dart';
 import '../rules/types.dart';
@@ -23,6 +24,8 @@ class ExpenseListCard extends StatelessWidget {
     this.showConfidence = false,
     this.timePattern = 'HH:mm',
     this.subscription,
+    this.trip,
+    this.showTrip = true,
   });
 
   final Expense expense;
@@ -34,6 +37,12 @@ class ExpenseListCard extends StatelessWidget {
   /// How often the shop charges, when the payment belongs to a subscription. It adds
   /// "Monthly" or "Yearly" with a repeat icon at the start of the subtitle.
   final SubscriptionPeriod? subscription;
+
+  /// The trip the payment counts in, or null for the month. A rupiah amount gets its ringgit under it.
+  final Trip? trip;
+
+  /// True adds the name of [trip] to the subtitle.
+  final bool showTrip;
 
   @override
   Widget build(BuildContext context) {
@@ -59,16 +68,25 @@ class ExpenseListCard extends StatelessWidget {
         ? -e.amount
         : _effective(e);
     final info = [
-      [time, ?categoryName].join(' · '),
+      [time, ?categoryName, if (showTrip) ?trip?.title].join(' · '),
       if (isRepayment)
         'Repayment'
       else if (partlyCounted)
-        'paid ${AmountFormatter.currencySymbol(e.currency)} ${AmountFormatter.formatGrouped(e.amount)}',
+        'paid ${AmountFormatter.withSymbol(e.amount, e.currency)}',
     ];
     final notes = e.notes != null && e.notes!.trim().isNotEmpty
         ? e.notes!
         : null;
     final subtitle = [...info, ?notes].join('\n');
+    final amount = MoneyAmount(
+      amount: signed,
+      currency: e.currency,
+      style: weighted(Theme.of(context).textTheme.titleMedium!, 700),
+      color: isRepayment ? scheme.onSurfaceVariant : scheme.onSurface,
+    );
+    final inRinggit = e.currency == 'IDR'
+        ? trip?.toRinggit(signed.abs(), e.currency)
+        : null;
 
     return KobanRow(
       title: merchant,
@@ -77,12 +95,20 @@ class ExpenseListCard extends StatelessWidget {
           ? null
           : _subscriptionLead(context, subscription!),
       leading: CategoryBadge(e.categoryId),
-      trailing: MoneyAmount(
-        amount: signed,
-        currency: e.currency,
-        style: weighted(Theme.of(context).textTheme.titleMedium!, 700),
-        color: isRepayment ? scheme.onSurfaceVariant : scheme.onSurface,
-      ),
+      trailing: inRinggit == null
+          ? amount
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                amount,
+                Text(
+                  rm(inRinggit),
+                  style: tabular(Theme.of(context).textTheme.bodySmall!)
+                      .copyWith(color: scheme.onSurfaceVariant),
+                ),
+              ],
+            ),
       titleSuffix: showConfidence && e.confidence != ParseConfidence.high
           ? _CheckBadge(
               e.confidence == ParseConfidence.low
@@ -145,12 +171,17 @@ class _CheckBadge extends StatelessWidget {
 
 /// The transactions under one heading per day, each day in one [ListGroup].
 /// [expenses] must be sorted newest first.
+///
+/// A payment that is in a trip does not count in the total of its day, because the month totals
+/// leave it out too. On the page of a trip, [tripPage] counts them, in ringgit.
 List<Widget> expensesByDay({
   required List<Expense> expenses,
   required String? Function(Expense) categoryName,
   required void Function(Expense) onEdit,
   required DateTime now,
   SubscriptionPeriod? Function(Expense)? subscriptionOf,
+  Trip? Function(Expense)? tripOf,
+  bool tripPage = false,
 }) {
   final days = <String, List<Expense>>{};
   final dayKey = DateFormat('yyyyMMdd', 'en_US');
@@ -168,7 +199,15 @@ List<Widget> expensesByDay({
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _DayHeader(expenses: dayExpenses, now: now),
+            _DayHeader(
+              expenses: dayExpenses,
+              now: now,
+              valueOf: (e) => tripPage
+                  ? tripOf!(e)!.toRinggit(_effective(e), e.currency)
+                  : e.tripId != null
+                  ? Decimal.zero
+                  : _effective(e),
+            ),
             ListGroup(
               children: [
                 for (final e in dayExpenses)
@@ -179,6 +218,8 @@ List<Widget> expensesByDay({
                     onEdit: () => onEdit(e),
                     showConfidence: true,
                     subscription: subscriptionOf?.call(e),
+                    trip: tripOf?.call(e),
+                    showTrip: !tripPage,
                   ),
               ],
             ),
@@ -189,18 +230,24 @@ List<Widget> expensesByDay({
 }
 
 class _DayHeader extends StatelessWidget {
-  const _DayHeader({required this.expenses, required this.now});
+  const _DayHeader({
+    required this.expenses,
+    required this.now,
+    required this.valueOf,
+  });
 
   final List<Expense> expenses;
   final DateTime now;
+
+  /// What a payment adds to the total of the day, in ringgit.
+  final Decimal Function(Expense) valueOf;
 
   @override
   Widget build(BuildContext context) {
     final spent = expenses.fold(
       Decimal.zero,
-      (sum, e) => e.transactionType == TransactionType.receive
-          ? sum
-          : sum + _effective(e),
+      (sum, e) =>
+          e.transactionType == TransactionType.receive ? sum : sum + valueOf(e),
     );
     final theme = Theme.of(context);
     return Padding(

@@ -61,20 +61,21 @@ void main() {
     await newDb.close();
   });
 
-  test(
-    'the new database has the 11 Room tables, budget_limits and subscriptions',
-    () {
-      expect(
-        userTables(fresh),
-        [...userTables(fixture), 'budget_limits', 'subscriptions']..sort(),
-      );
-      expect(userTables(fixture).length, 11);
-    },
-  );
+  test('the new database has the 11 Room tables, budget_limits, subscriptions and trips', () {
+    expect(
+      userTables(fresh),
+      [...userTables(fixture), 'budget_limits', 'subscriptions', 'trips']
+        ..sort(),
+    );
+    expect(userTables(fixture).length, 11);
+  });
 
-  test('every table has the same columns as Room version 11', () {
+  test('every table has the same columns as Room version 11, and expenses has tripId', () {
     for (final t in legacyTableOrder) {
-      expect(tableInfo(fresh, t), tableInfo(fixture, t), reason: t);
+      expect(tableInfo(fresh, t), [
+        ...tableInfo(fixture, t),
+        if (t == 'expenses') [17, 'tripId', 'TEXT', 0, null, 0],
+      ], reason: t);
     }
   });
 

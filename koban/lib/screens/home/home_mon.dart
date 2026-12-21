@@ -41,7 +41,7 @@ List<Decimal> spentPerDay(List<Expense> expenses, DateTime weekStart) {
 }
 
 /// Picks Mon's face and line for Home. The second line of the bubble is the tracking state. The first fact that holds wins: a problem to fix,
-/// then payments to check, then the first payment, then the week against last week.
+/// then payments to check, then the first payment, then the trip that is on, then the week against last week.
 MonSay homeMon({
   required bool trackingOn,
   required bool listensToNoApp,
@@ -49,6 +49,7 @@ MonSay homeMon({
   required bool hasAnyPayment,
   required Decimal weekSpent,
   required Decimal lastWeekSoFar,
+  String? tripLine,
 }) {
   if (!trackingOn) {
     return const MonSay(MonFace.worry, 'I cannot see your payments.');
@@ -65,6 +66,7 @@ MonSay homeMon({
   if (!hasAnyPayment) {
     return const MonSay(MonFace.idle, 'Nothing here yet.');
   }
+  if (tripLine != null) return MonSay(MonFace.idle, tripLine);
   if (lastWeekSoFar > Decimal.zero && weekSpent < lastWeekSoFar) {
     return const MonSay(MonFace.happy, 'You spent less than last week.');
   }

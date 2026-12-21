@@ -13,6 +13,7 @@ import 'ids.dart';
 import 'merchant_category_repository.dart';
 import 'split_repository.dart';
 import 'summaries.dart';
+import 'trip_repository.dart';
 import 'undoable.dart';
 import 'watch.dart';
 
@@ -162,64 +163,77 @@ class ExpenseRepository {
   /// gets it. Past payments never change from here.
   /// Returns false when a payment already covers it. One transaction, so a
   /// capture of another connection cannot race the duplicate check.
-  Future<bool> saveConfirmed(PendingPayment p, {bool oneOff = false}) =>
-      _db.transaction(() async {
-        final amount = AmountFormatter.toMoney(p.amount);
-        final duplicate =
-            !p.dedupKey.startsWith(forcedDedupPrefix) &&
-            await _db.hasExpenseFor(
-              amount: amount,
-              transactionType: p.transactionType,
-              merchant: p.merchant,
-              postTime: p.notificationPostTime,
-              dedupKey: p.dedupKey,
-              notificationKey: p.notificationKey,
-            );
-        if (duplicate) return false;
-
-        // The category of the card wins over the merchant memory.
-        final categoryId =
-            p.categoryId ?? await _merchants.categoryIdForMerchant(p.merchant);
-        final expense = Expense(
-          id: newId(),
+  ///
+  /// [place] is where it counts. A rupiah payment that counts in the month is saved in ringgit.
+  Future<bool> saveConfirmed(
+    PendingPayment p, {
+    bool oneOff = false,
+    TripPlace place = const TripPlace(null),
+  }) => _db.transaction(() async {
+    if (place.blocks(p.currency)) {
+      throw StateError('a rupiah payment needs a trip with a rate');
+    }
+    final amount = AmountFormatter.toMoney(p.amount);
+    final duplicate =
+        !p.dedupKey.startsWith(forcedDedupPrefix) &&
+        await _db.hasExpenseFor(
           amount: amount,
-          currency: p.currency,
-          merchant: p.merchant,
-          rawNotificationText: p.rawNotificationText,
-          sourcePackage: p.sourcePackage,
-          notificationPostTime: p.notificationPostTime,
-          createdAt: _now().millisecondsSinceEpoch,
-          dedupKey: p.dedupKey,
-          status: p.edited ? ExpenseStatus.edited : ExpenseStatus.autoSaved,
-          // The owner checked this payment.
-          confidence: ParseConfidence.high,
-          notificationKey: p.notificationKey,
-          categoryId: categoryId,
           transactionType: p.transactionType,
-          privateToGroups: false,
+          merchant: p.merchant,
+          postTime: p.notificationPostTime,
+          dedupKey: p.dedupKey,
+          notificationKey: p.notificationKey,
+          currency: p.currency,
         );
-        // A new id cannot conflict, so the insert always adds the row.
-        await _db.into(_db.expenses).insert(expense);
-        if (p.edited && !oneOff) {
-          await _merchants.saveMapping(p.merchant, categoryId);
-        }
-        if (expense.transactionType == TransactionType.receive) {
-          try {
-            await _splits.suggestRepayment(expense);
-          } catch (e, s) {
-            developer.log(
-              'Repayment suggestion failed',
-              name: 'ExpenseRepository',
-              error: e,
-              stackTrace: s,
-            );
-          }
-        }
-        return true;
-      });
+    if (duplicate) return false;
+
+    // The category of the card wins over the merchant memory.
+    final categoryId =
+        p.categoryId ?? await _merchants.categoryIdForMerchant(p.merchant);
+    final toMonth = p.currency == 'IDR' && place.trip == null;
+    final expense = Expense(
+      id: newId(),
+      amount: toMonth ? place.rateTrip!.toRinggit(amount, p.currency) : amount,
+      currency: toMonth ? 'MYR' : p.currency,
+      merchant: p.merchant,
+      rawNotificationText: p.rawNotificationText,
+      sourcePackage: p.sourcePackage,
+      notificationPostTime: p.notificationPostTime,
+      createdAt: _now().millisecondsSinceEpoch,
+      dedupKey: p.dedupKey,
+      status: p.edited ? ExpenseStatus.edited : ExpenseStatus.autoSaved,
+      // The owner checked this payment.
+      confidence: ParseConfidence.high,
+      notificationKey: p.notificationKey,
+      categoryId: categoryId,
+      transactionType: p.transactionType,
+      privateToGroups: false,
+      tripId: place.trip?.id,
+    );
+    // A new id cannot conflict, so the insert always adds the row.
+    await _db.into(_db.expenses).insert(expense);
+    if (p.edited && !oneOff) {
+      await _merchants.saveMapping(p.merchant, categoryId);
+    }
+    if (expense.transactionType == TransactionType.receive &&
+        expense.currency == 'MYR') {
+      try {
+        await _splits.suggestRepayment(expense);
+      } catch (e, s) {
+        developer.log(
+          'Repayment suggestion failed',
+          name: 'ExpenseRepository',
+          error: e,
+          stackTrace: s,
+        );
+      }
+    }
+    return true;
+  });
 
   /// Saves the edit, and changes the shop as [shop] says. Past payments change only when the
   /// category is new.
+  /// A null [currency] and an absent [tripId] stay as they are.
   /// Returns an Undo for the change of past payments, or null when no past payment changed.
   Future<Undoable?> updateExpense(
     String id, {
@@ -230,6 +244,8 @@ class ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
+    String? currency,
+    Value<String?> tripId = const Value.absent(),
     ShopUpdate shop = ShopUpdate.setDefaultAndPast,
   }) async {
     final existing = await getById(id);
@@ -251,6 +267,8 @@ class ExpenseRepository {
         .replace(
           existing.copyWith(
             amount: AmountFormatter.toMoney(amount),
+            currency: currency,
+            tripId: tripId,
             merchant: Value(merchant),
             notificationPostTime: postTime,
             categoryId: Value(categoryId),
@@ -284,6 +302,8 @@ class ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
+    String currency = 'MYR',
+    String? tripId,
     ShopUpdate shop = ShopUpdate.setDefaultAndPast,
   }) async {
     final id = newId();
@@ -299,7 +319,7 @@ class ExpenseRepository {
     final expense = Expense(
       id: id,
       amount: AmountFormatter.toMoney(amount),
-      currency: 'MYR',
+      currency: currency,
       merchant: _blankToNull(merchant),
       rawNotificationText: '',
       sourcePackage: manualSource,
@@ -312,11 +332,12 @@ class ExpenseRepository {
       notes: _blankToNull(notes),
       transactionType: type,
       privateToGroups: privateToGroups,
+      tripId: tripId,
     );
     await _db
         .into(_db.expenses)
         .insert(expense, mode: InsertMode.insertOrIgnore);
-    if (type == TransactionType.receive) {
+    if (type == TransactionType.receive && currency == 'MYR') {
       try {
         await _splits.suggestRepayment(expense);
       } catch (e, s) {

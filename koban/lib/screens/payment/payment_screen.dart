@@ -3,16 +3,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_services.dart';
 import '../../app/routes.dart';
 import '../../rules/subscription_rules.dart';
+import '../../rules/amount_formatter.dart';
 import '../../rules/types.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/amount_input.dart';
 import '../../ui/category_chips.dart';
+import '../../ui/counts_in.dart';
 import '../../ui/date_labels.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
 import '../../ui/scene_band.dart';
 import 'category_sheet.dart';
 import 'payment_view_model.dart';
+import '../trips/trip_text.dart';
 
 /// The add and edit page of a payment. It closes with a [PaymentResult],
 /// or with null when the owner leaves without saving.
@@ -137,8 +140,11 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Widget _content(BuildContext context, PaymentForm f) {
     final income = f.type == TransactionType.receive;
     final editing = _vm.isEditing;
-    final valid = AmountInput.toAmount(f.amountText) != null;
-    final splitting = _vm.splitWithFriends && !income;
+    final amount = _vm.amount;
+    final valid = amount != null;
+    final trip = _vm.trip;
+    final rupiah = _vm.currency == 'IDR';
+    final splitting = _vm.splitWithFriends && _vm.canSplit;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -164,12 +170,33 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     spacing: 12,
                     children: [
                       DirectionSegments(selected: f.type, onPick: _vm.setType),
+                      if (_vm.canPickCurrency)
+                        SegmentedControl(
+                          labels: const ['Rupiah', 'Ringgit'],
+                          selectedIndex: rupiah ? 0 : 1,
+                          onPick: (i) {
+                            final next = i == 0 ? 'IDR' : 'MYR';
+                            if (next != _vm.currency) _vm.setCurrency(next);
+                          },
+                        ),
                       _AmountField(
-                        initial: f.amountText,
+                        value: f.amountText,
+                        currency: _vm.currency,
                         autofocus: !editing,
                         income: income,
                         onChanged: _vm.setAmount,
                       ),
+                      if (rupiah && amount != null && trip != null)
+                        Text(
+                          aboutRinggit(amount, trip),
+                          textAlign: TextAlign.center,
+                          style: Theme.of(context).textTheme.bodyMedium!
+                              .copyWith(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
+                        ),
                       Center(
                         child: TextButton.icon(
                           onPressed: () => _pickDate(f),
@@ -181,6 +208,14 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         ),
                       ),
                       if (_vm.loadError case final error?) WarningRow(error),
+                      if (_vm.tripChoices case final trips
+                          when trips.isNotEmpty)
+                        CountsIn(
+                          trips: trips,
+                          selected: trip,
+                          postTime: f.postTime,
+                          onPick: _vm.setTripChoice,
+                        ),
                       if (!editing && _vm.recentShops.isNotEmpty)
                         _RecentShops(
                           shops: _vm.recentShops,
@@ -240,7 +275,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         onChanged: _vm.setNotes,
                         singleLine: false,
                       ),
-                      if (_vm.inGroups && !income)
+                      // Group totals leave trips out.
+                      if (_vm.inGroups && !income && trip == null)
                         ListGroup(
                           children: [
                             MergeSemantics(
@@ -267,7 +303,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             ),
                           ],
                         ),
-                      if (!editing && !income)
+                      if (!editing && _vm.canSplit)
                         ListGroup(
                           children: [
                             MergeSemantics(
@@ -292,7 +328,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             ),
                           ],
                         ),
-                      if (editing && !income)
+                      if (editing && _vm.canSplit)
                         SizedBox(
                           height: 56,
                           child: TonalButton(
@@ -480,17 +516,19 @@ class _LabeledFieldState extends State<_LabeledField> {
   }
 }
 
-/// The big amount: "RM" and a number field that opens the number keyboard.
+/// The big amount: "RM" or "Rp" and a number field that opens the number keyboard.
 /// A tap anywhere on it types. The text shrinks to fit, as the old amount text did.
 class _AmountField extends StatefulWidget {
   const _AmountField({
-    required this.initial,
+    required this.value,
+    required this.currency,
     required this.autofocus,
     required this.income,
     required this.onChanged,
   });
 
-  final String initial;
+  final String value;
+  final String currency;
   final bool autofocus;
   final bool income;
   final ValueChanged<String> onChanged;
@@ -500,8 +538,20 @@ class _AmountField extends StatefulWidget {
 }
 
 class _AmountFieldState extends State<_AmountField> {
-  late final _controller = TextEditingController(text: widget.initial);
+  late final _controller = TextEditingController(text: widget.value);
   final _focus = FocusNode();
+
+  // Another currency or another trip changes the text from outside. Typing already matches it.
+  @override
+  void didUpdateWidget(_AmountField old) {
+    super.didUpdateWidget(old);
+    if (widget.value != _controller.text) {
+      _controller.value = TextEditingValue(
+        text: widget.value,
+        selection: TextSelection.collapsed(offset: widget.value.length),
+      );
+    }
+  }
 
   @override
   void dispose() {
@@ -532,7 +582,11 @@ class _AmountFieldState extends State<_AmountField> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   ExcludeSemantics(
-                    child: Text(widget.income ? '+ RM ' : 'RM ', style: style),
+                    child: Text(
+                      '${widget.income ? '+ ' : ''}'
+                      '${AmountFormatter.currencySymbol(widget.currency)} ',
+                      style: style,
+                    ),
                   ),
                   IntrinsicWidth(
                     child: ConstrainedBox(
@@ -545,7 +599,9 @@ class _AmountFieldState extends State<_AmountField> {
                           autofocus: widget.autofocus,
                           onChanged: widget.onChanged,
                           onSubmitted: (_) => _focus.unfocus(),
-                          inputFormatters: [AmountInput.formatter],
+                          inputFormatters: [
+                            AmountInput.formatterFor(widget.currency),
+                          ],
                           keyboardType: TextInputType.number,
                           textInputAction: TextInputAction.done,
                           style: style,

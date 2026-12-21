@@ -11,6 +11,7 @@ import '../../data/database.dart';
 import '../../data/subscription_overview.dart';
 import '../../data/subscription_repository.dart';
 import '../../data/summaries.dart';
+import '../../data/trip_repository.dart';
 import '../../data/user_error.dart';
 import '../../rules/periods.dart';
 import '../../rules/subscription_rules.dart';
@@ -137,6 +138,12 @@ class ActivityViewModel extends ChangeNotifier with LoadErrors {
       }, onError: onLoadError),
     );
     _subs.add(
+      _s.trips.watchSummaries().listen((v) {
+        _trips = v;
+        notifyListeners();
+      }, onError: onLoadError),
+    );
+    _subs.add(
       _s.subscriptions.watchTracked().listen((rows) {
         _subscriptions = SubscriptionOverview(rows);
         notifyListeners();
@@ -175,6 +182,7 @@ class ActivityViewModel extends ChangeNotifier with LoadErrors {
   _MonthData? _data;
   List<Category> _categories = const [];
   SubscriptionOverview _subscriptions = SubscriptionOverview(const []);
+  List<TripSummary> _trips = const [];
   SubscriptionMarks _marks = SubscriptionMarks.none;
   String _query = '';
   List<MonthSummary>? _monthly;
@@ -187,6 +195,32 @@ class ActivityViewModel extends ChangeNotifier with LoadErrors {
 
   /// The subscriptions the owner decided about. The Month view shows a row when there is one.
   SubscriptionOverview get subscriptions => _subscriptions;
+
+  /// The trips with payments from [start] up to [end], with only those payments. The totals of
+  /// the period leave them out.
+  List<TripSummary> tripsBetween(int start, int end) => [
+    for (final t in _trips)
+      if (t.between(start, end) case final part when part.expenses.isNotEmpty)
+        part,
+  ];
+
+  /// The trips of the shown month, or of the chosen week.
+  List<TripSummary> get shownTrips {
+    final d = _data;
+    if (d == null) return const [];
+    final week = d.weeks.where((w) => w.startMs == d.selectedWeek).firstOrNull;
+    final (start, end) = week == null
+        ? PeriodCalculator.rangeForMonth(d.month.year, d.month.month - 1)
+        : (week.startMs, week.endMs);
+    return tripsBetween(start, end);
+  }
+
+  TripSummary? _tripSummaryOf(Expense e) => e.tripId == null
+      ? null
+      : _trips.where((t) => t.trip.id == e.tripId).firstOrNull;
+
+  /// The trip that [e] counts in, or null for the month.
+  Trip? tripOf(Expense e) => _tripSummaryOf(e)?.trip;
 
   /// How often the shop of [e] charges when it is a tracked or cancelled subscription, else null.
   SubscriptionPeriod? subscriptionOf(Expense e) =>
@@ -213,7 +247,7 @@ class ActivityViewModel extends ChangeNotifier with LoadErrors {
     var count = 0;
     for (final e in shown) {
       if (e.transactionType == TransactionType.withdraw) {
-        total += e.countedAmount ?? e.amount;
+        total += _tripSummaryOf(e)?.ringgitOf(e) ?? e.countedAmount ?? e.amount;
         count++;
       }
     }

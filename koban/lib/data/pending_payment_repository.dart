@@ -43,6 +43,7 @@ class PendingPaymentRepository {
       amount: amount,
       merchant: parsed.merchant,
       postTime: notificationPostTime,
+      currency: parsed.currency,
     );
     final now = _now();
 
@@ -58,6 +59,7 @@ class PendingPaymentRepository {
         postTime: notificationPostTime,
         dedupKey: dedupKey,
         notificationKey: notificationKey,
+        currency: parsed.currency,
       );
       if (isExpense) return null;
       if (await _db
@@ -74,7 +76,10 @@ class PendingPaymentRepository {
           .findPendingByAmountInWindow(
             amount,
             parsed.transactionType,
-            parsed.transactionType == TransactionType.receive ? 1 : 0,
+            parsed.transactionType == TransactionType.receive ||
+                    parsed.currency == 'IDR'
+                ? 1
+                : 0,
             parsed.merchant,
             notificationPostTime - amountDedupWindowMs,
             notificationPostTime + amountDedupWindowMs,

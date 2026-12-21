@@ -9,6 +9,7 @@ import '../../data/category_repository.dart';
 import '../../data/database.dart';
 import '../../data/subscription_overview.dart';
 import '../../data/summaries.dart';
+import '../../data/trip_repository.dart';
 import '../../rules/periods.dart';
 import '../../theme/koban_theme.dart';
 import '../../theme/tokens.dart';
@@ -122,6 +123,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           onEdit: (e) => _show(openPaymentEdit(context, e.id)),
           now: now,
           subscriptionOf: vm.subscriptionOf,
+          tripOf: vm.tripOf,
         );
 
         String nameOf(String? id) =>
@@ -237,6 +239,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
                             now: now,
                           ),
                         ),
+                      if (!state.showAll) ..._tripRows(vm.shownTrips),
                       if (!state.showAll)
                         Padding(
                           padding: const EdgeInsets.only(top: 12),
@@ -372,6 +375,33 @@ class _ActivityScreenState extends State<ActivityScreen> {
     ],
   );
 
+  /// One row for each trip with spending in the period. A tap opens the trip.
+  List<Widget> _tripRows(List<TripSummary> trips) => [
+    if (trips.isNotEmpty)
+      Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: ListGroup(
+          children: [
+            for (final t in trips)
+              KobanRow(
+                title: t.trip.title,
+                subtitle: 'Not in the total',
+                leading: const Icon(Icons.luggage),
+                trailing: MoneyAmount(
+                  amount: t.total,
+                  style: weighted(
+                    Theme.of(context).textTheme.titleMedium!,
+                    700,
+                  ),
+                ),
+                showChevron: true,
+                onTap: () => openTrip(context, t.trip.id),
+              ),
+          ],
+        ),
+      ),
+  ];
+
   /// The Day view: the band, the day card, and the payments of the day.
   List<Widget> _daySlivers(
     ActivityDayModel day,
@@ -395,7 +425,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
             else if (day.loadError == null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: ActivityDayCard(model: day, categoryName: nameOf),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ActivityDayCard(model: day, categoryName: nameOf),
+                    ..._tripRows(_vm!.tripsBetween(day.startMs, day.endMs)),
+                  ],
+                ),
               ),
             if (day.loadError case final error?)
               Padding(

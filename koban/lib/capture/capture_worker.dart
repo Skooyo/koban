@@ -100,7 +100,7 @@ class CaptureWorker {
       await _host.finish(
         row,
         NotificationDisposition.waiting,
-        '${parsed.merchant ?? 'Unknown'} · RM ${AmountFormatter.formatDisplay(parsed.amount)}',
+        '${parsed.merchant ?? 'Unknown'} · ${AmountFormatter.withSymbol(parsed.amount, parsed.currency)}',
       );
     } catch (e) {
       // The row stays in the queue. The next wake tries it again.

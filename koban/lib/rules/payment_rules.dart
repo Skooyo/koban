@@ -58,7 +58,7 @@ class _Rule {
 }
 
 /// Strict per-app regex rules first, then the catch-all [NotificationParser] for any text
-/// with an RM or MYR amount (format unknown). Only a text with no amount is [NoMatch].
+/// with an RM, MYR or rupiah amount (format unknown). Only a text with no amount is [NoMatch].
 abstract final class PaymentRules {
   static const String _maybank = 'com.maybank2u.life';
   static const String _tng = 'my.com.tngdigital.ewallet';

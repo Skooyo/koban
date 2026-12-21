@@ -41,7 +41,7 @@ class MoneyAmount extends StatelessWidget {
               color: scheme.onSurfaceVariant,
             ),
           ),
-          TextSpan(text: AmountFormatter.formatGrouped(amount.abs())),
+          TextSpan(text: AmountFormatter.formatIn(amount.abs(), currency)),
         ],
       ),
       style: tabular(style).copyWith(

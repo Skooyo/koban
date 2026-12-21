@@ -868,6 +868,8 @@ class _GatedExpenses extends ExpenseRepository {
     String? notes,
     required TransactionType type,
     bool privateToGroups = false,
+    String currency = 'MYR',
+    String? tripId,
     ShopUpdate shop = ShopUpdate.setDefaultAndPast,
   }) async {
     await gate.future;
@@ -879,6 +881,8 @@ class _GatedExpenses extends ExpenseRepository {
       notes: notes,
       type: type,
       privateToGroups: privateToGroups,
+      currency: currency,
+      tripId: tripId,
       shop: shop,
     );
   }

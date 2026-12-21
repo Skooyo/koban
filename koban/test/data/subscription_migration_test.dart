@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koban/data/database.dart';
 import 'package:koban/data/subscription_repository.dart';
+import 'package:koban/data/trip_repository.dart';
 import 'package:koban/rules/subscription_rules.dart';
 import 'package:sqlite3/sqlite3.dart';
 
@@ -51,7 +52,11 @@ void main() {
       for (final t in rowsBefore.keys) {
         final rows = [
           for (final r in await db.customSelect('SELECT * FROM $t').get())
-            r.data.values.toList(),
+            // Version 4 adds expenses.tripId, which is NULL for every old row.
+            [
+              for (final c in r.data.entries)
+                if (c.key != 'tripId') c.value,
+            ],
         ];
         expect(rows, rowsBefore[t], reason: t);
       }
@@ -59,7 +64,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        3,
+        4,
       );
 
       // The new table works on the upgraded file.
@@ -71,6 +76,22 @@ void main() {
         period: SubscriptionPeriod.monthly,
       );
       expect((await repo.getTracked()).single.id, id);
+
+      // So does the table of version 4, and an old payment can go into a trip.
+      final trips = TripRepository(db);
+      final trip = await trips.save(
+        name: 'Bandung',
+        startDay: '2026-12-18',
+        endDay: '2026-12-22',
+        rupiahRate: Decimal.fromInt(3700),
+      );
+      await db.customStatement(
+        "UPDATE expenses SET tripId = '$trip' WHERE id = "
+        "(SELECT id FROM expenses WHERE status != 'DISMISSED' LIMIT 1)",
+      );
+      final summary = (await trips.watchSummaries().first).single;
+      expect(summary.trip.rupiahRate, Decimal.fromInt(3700));
+      expect(summary.expenses.length, 1);
     },
   );
 }

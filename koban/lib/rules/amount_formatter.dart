@@ -26,9 +26,21 @@ abstract final class AmountFormatter {
     return '${negative ? '-' : ''}$grouped${unsigned.substring(dot)}';
   }
 
-  /// "RM" for ringgit, otherwise the currency code.
-  static String currencySymbol(String currency) =>
-      currency == 'MYR' ? 'RM' : currency;
+  /// "RM" for ringgit, "Rp" for rupiah, otherwise the currency code.
+  static String currencySymbol(String currency) => switch (currency) {
+    'MYR' => 'RM',
+    'IDR' => 'Rp',
+    _ => currency,
+  };
+
+  /// "1,284.10", or "25.000" for rupiah: no decimals, and dots between the thousands.
+  static String formatIn(Decimal v, String currency) => currency == 'IDR'
+      ? formatGrouped(v.round()).split('.').first.replaceAll(',', '.')
+      : formatGrouped(v);
+
+  /// "RM 12.50" or "Rp 25.000".
+  static String withSymbol(Decimal v, String currency) =>
+      '${currencySymbol(currency)} ${formatIn(v, currency)}';
 
   /// Read a typed amount. Remove commas, then round to money. Return null if invalid.
   static Decimal? parseInput(String raw) {

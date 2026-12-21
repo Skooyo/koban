@@ -1,0 +1,29 @@
+import 'schema.drift';
+import 'package:decimal/decimal.dart';
+import 'converters.dart';
+
+-- Trips. Not a Room table: the table starts in schema version 4.
+-- The days are phone dates 'YYYY-MM-DD', and [endDay] is the last day of the trip.
+-- [rupiahRate] is how many rupiah RM 1 buys. NULL means the owner pays in ringgit only.
+-- A payment in IDR is always in a trip that has a rate.
+CREATE TABLE trips (
+    id TEXT NOT NULL PRIMARY KEY,
+    name TEXT NOT NULL,
+    startDay TEXT NOT NULL,
+    endDay TEXT NOT NULL,
+    rupiahRate TEXT MAPPED BY `const MoneyConverter()`,
+    CHECK (endDay >= startDay)
+);
+
+allTrips:
+SELECT * FROM trips ORDER BY startDay DESC;
+
+tripExpenses:
+SELECT * FROM expenses WHERE status != 'DISMISSED' AND tripId IS NOT NULL
+ORDER BY notificationPostTime DESC;
+
+expensesOfTrip:
+SELECT * FROM expenses WHERE tripId = :tripId;
+
+deleteTripRow:
+DELETE FROM trips WHERE id = :id;

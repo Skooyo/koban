@@ -19,10 +19,13 @@ abstract final class DedupKeyGenerator {
     required Decimal amount,
     required String? merchant,
     required int postTime,
+    String currency = 'MYR',
   }) {
     final dateBucket = postTime ~/ _dateBucketMs;
     final normalizedAmount = AmountFormatter.formatDisplay(amount);
-    final raw = '$packageName|$normalizedAmount|$dateBucket';
+    var raw = '$packageName|$normalizedAmount|$dateBucket';
+    // Rupiah prices are round, so two shops often have the same amount.
+    if (currency != 'MYR') raw += '|$currency|${merchant ?? ''}';
     return sha256.convert(utf8.encode(raw)).toString();
   }
 

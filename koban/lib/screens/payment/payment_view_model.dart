@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:decimal/decimal.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart' show ChangeNotifier, immutable;
 
 import '../../app/app_services.dart';
@@ -7,12 +9,13 @@ import '../../data/database.dart';
 import '../../data/expense_repository.dart' show ShopUpdate;
 import '../../data/subscription_repository.dart'
     show SubscriptionMark, SubscriptionMarks;
+import '../../data/trip_repository.dart';
 import '../../data/undoable.dart';
 import '../../data/user_error.dart';
+import '../../rules/amount_formatter.dart';
 import '../../rules/types.dart';
 import '../../ui/amount_input.dart';
 import '../../ui/category_chips.dart';
-import '../../ui/money.dart';
 
 /// What the payment page shows. [amountText] is the raw typed text, as `AmountInput.formatter` keeps it.
 @immutable
@@ -25,6 +28,8 @@ class PaymentForm {
     required this.merchant,
     required this.notes,
     this.privateToGroups = false,
+    this.tripChoice,
+    this.currency,
   });
 
   final String amountText;
@@ -37,6 +42,12 @@ class PaymentForm {
   /// True: the payment stays out of the shared totals that group members see.
   final bool privateToGroups;
 
+  /// Where the payment counts: a trip id, or [monthChoice]. Null lets the date decide.
+  final String? tripChoice;
+
+  /// The currency of [amountText]. Null while no amount is typed: the trip decides.
+  final String? currency;
+
   PaymentForm copyWith({
     String? amountText,
     TransactionType? type,
@@ -45,6 +56,8 @@ class PaymentForm {
     String? merchant,
     String? notes,
     bool? privateToGroups,
+    String? tripChoice,
+    Object? currency = _keep,
   }) => PaymentForm(
     amountText: amountText ?? this.amountText,
     type: type ?? this.type,
@@ -55,6 +68,8 @@ class PaymentForm {
     merchant: merchant ?? this.merchant,
     notes: notes ?? this.notes,
     privateToGroups: privateToGroups ?? this.privateToGroups,
+    tripChoice: tripChoice ?? this.tripChoice,
+    currency: identical(currency, _keep) ? this.currency : currency as String?,
   );
 
   static const _keep = Object();
@@ -68,7 +83,9 @@ class PaymentForm {
       other.postTime == postTime &&
       other.merchant == merchant &&
       other.notes == notes &&
-      other.privateToGroups == privateToGroups;
+      other.privateToGroups == privateToGroups &&
+      other.tripChoice == tripChoice &&
+      other.currency == currency;
 
   @override
   int get hashCode => Object.hash(
@@ -79,6 +96,8 @@ class PaymentForm {
     merchant,
     notes,
     privateToGroups,
+    tripChoice,
+    currency,
   );
 }
 
@@ -167,6 +186,10 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
       _marks = v;
       notifyListeners();
     }, onError: onLoadError);
+    _tripsSub = _s.trips.watchAll().listen((v) {
+      _trips = v;
+      notifyListeners();
+    }, onError: onLoadError);
     if (expenseId == null) {
       _setLoaded(
         PaymentForm(
@@ -191,6 +214,11 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   StreamSubscription<List<Expense>>? _recentSub;
   StreamSubscription<SubscriptionMarks>? _marksSub;
   SubscriptionMarks _marks = SubscriptionMarks.none;
+  StreamSubscription<List<Trip>>? _tripsSub;
+  List<Trip> _trips = const [];
+
+  /// The payment is part of a split or a repayment, which are in ringgit.
+  bool _inSplit = false;
   List<String> _mostUsed = const [];
   List<RecentShop> _recentShops = const [];
 
@@ -221,8 +249,9 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   /// Null while an edited payment loads.
   PaymentForm? get form => _form;
 
-  /// True when the form is not what the page first showed.
-  bool get hasChanges => _form != _initial;
+  /// True when the form is not what the page first showed. The currency only says how to read the amount.
+  bool get hasChanges =>
+      _form?.copyWith(currency: _initial?.currency) != _initial;
 
   /// True after the first save or delete, so a double tap cannot act twice.
   bool get saving => _saving;
@@ -244,6 +273,62 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
 
   /// Up to four recent shops, newest first, for the chips above the categories.
   List<RecentShop> get recentShops => _recentShops;
+
+  Trip? _tripOf(PaymentForm f) => _trips
+      .placeOf(
+        postTime: f.postTime,
+        type: f.type,
+        currency: f.currency ?? 'MYR',
+        isSubscription: _marks.of(f.merchant) != null,
+        choice: f.tripChoice,
+      )
+      .trip;
+
+  /// Rupiah needs a trip with a rate. With no amount typed yet, a day of such a trip starts in rupiah.
+  String _currencyOf(PaymentForm f) {
+    final c = f.currency;
+    if (c != null && c != 'IDR') return c;
+    final trip = _tripOf(f);
+    return trip != null &&
+            trip.hasRupiah &&
+            (c == 'IDR' || trip.covers(f.postTime))
+        ? 'IDR'
+        : 'MYR';
+  }
+
+  /// The trip the payment counts in, or null for the month.
+  Trip? get trip => switch (_form) {
+    final f? => _tripOf(f),
+    null => null,
+  };
+
+  /// The currency of the amount: MYR, or IDR in a trip with a rate.
+  String get currency => switch (_form) {
+    final f? => _currencyOf(f),
+    null => 'MYR',
+  };
+
+  /// The typed amount, or null when there is none.
+  Decimal? get amount =>
+      AmountInput.toAmount(_form?.amountText ?? '', currency: currency);
+
+  /// The trips this payment can go into. Empty hides the choice.
+  List<Trip> get tripChoices => switch (_form) {
+    final f? => _trips.choicesFor(
+      f.postTime,
+      now: _s.now(),
+      current: _tripOf(f)?.id,
+      currency: _currencyOf(f),
+    ),
+    null => const [],
+  };
+
+  /// True when the owner can choose between rupiah and ringgit.
+  bool get canPickCurrency => (trip?.hasRupiah ?? false) && !_inSplit;
+
+  /// A split is in ringgit, and only money out can be split.
+  bool get canSplit =>
+      _form?.type != TransactionType.receive && currency == 'MYR';
 
   /// True when the owner is in a group.
   bool get inGroups => _s.inGroups.value;
@@ -306,6 +391,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     final Expense? e;
     try {
       e = await _s.expenses.getById(id);
+      _trips = await _s.trips.getAll();
     } catch (error, stack) {
       if (!_disposed) onLoadError(error, stack);
       return;
@@ -315,15 +401,18 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
       _closeNow = const PaymentClosed(null);
     } else {
       _loadedCategoryId = e.categoryId;
+      _inSplit = e.countedAmount != null;
       _setLoaded(
         PaymentForm(
-          amountText: AmountInput.fromAmount(e.amount),
+          amountText: AmountInput.fromAmount(e.amount, currency: e.currency),
           type: e.transactionType,
           categoryId: e.categoryId,
           postTime: e.notificationPostTime,
           merchant: e.merchant ?? '',
           notes: e.notes ?? '',
           privateToGroups: e.privateToGroups,
+          tripChoice: e.tripId ?? monthChoice,
+          currency: e.currency,
         ),
       );
     }
@@ -333,7 +422,21 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   void _edit(PaymentForm Function(PaymentForm) change) {
     final f = _form;
     if (f == null) return;
-    _form = change(f);
+    var next = change(f);
+    final before = AmountInput.toAmount(f.amountText, currency: _currencyOf(f));
+    if (before != null &&
+        next.currency == 'IDR' &&
+        _currencyOf(f) == 'IDR' &&
+        _currencyOf(next) != 'IDR') {
+      // The payment left its trip, so the rupiah become ringgit at the rate of that trip.
+      next = next.copyWith(
+        amountText: AmountInput.fromAmount(
+          _tripOf(f)!.toRinggit(before, 'IDR'),
+        ),
+        currency: 'MYR',
+      );
+    }
+    _form = next;
     notifyListeners();
     _countPast();
   }
@@ -359,7 +462,19 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     notifyListeners();
   }
 
-  void setAmount(String text) => _edit((f) => f.copyWith(amountText: text));
+  void setAmount(String text) =>
+      _edit((f) => f.copyWith(amountText: text, currency: _currencyOf(f)));
+
+  /// Reads the typed digits in the other currency.
+  void setCurrency(String currency) => _edit(
+    (f) => f.copyWith(
+      amountText: AmountInput.fromDigits(f.amountText, currency: currency),
+      currency: currency,
+    ),
+  );
+
+  void setTripChoice(String choice) =>
+      _edit((f) => f.copyWith(tripChoice: choice));
   void setType(TransactionType t) => _edit((f) => f.copyWith(type: t));
   void setCategory(String? id) => _edit((f) => f.copyWith(categoryId: id));
   void setDate(int ms) => _edit((f) => f.copyWith(postTime: ms));
@@ -391,9 +506,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
 
   /// Saves the payment. Returns null when there is no valid amount or a save is under way.
   /// With [splitWithFriends] on, the split editor opens for the new payment.
-  Future<PaymentResult?> save() => _persist(
-    split: _splitWithFriends && _form?.type != TransactionType.receive,
-  );
+  Future<PaymentResult?> save() =>
+      _persist(split: _splitWithFriends && canSplit);
 
   /// Saves the edited payment, then asks for the split editor of it.
   /// Returns null when adding, when there is no valid amount, or when a save is under way.
@@ -404,7 +518,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
 
   Future<PaymentResult?> _persist({required bool split}) async {
     final f = _form;
-    final amount = f == null ? null : AmountInput.toAmount(f.amountText);
+    final amount = this.amount;
     if (f == null || amount == null || _saving) return null;
     _saving = true;
     notifyListeners();
@@ -412,6 +526,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     final merchant = f.merchant.trim().isEmpty ? null : f.merchant;
     final notes = f.notes.trim().isEmpty ? null : f.notes;
     final id = _expenseId;
+    final currency = this.currency;
+    final tripId = trip?.id;
     final Undoable? undo;
     if (id == null) {
       final added = await _s.expenses.addManualExpense(
@@ -422,6 +538,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
         notes: notes,
         type: f.type,
         privateToGroups: f.privateToGroups,
+        currency: currency,
+        tripId: tripId,
         shop: shop,
       );
       undo = added.undo;
@@ -442,6 +560,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
         notes: notes,
         type: f.type,
         privateToGroups: f.privateToGroups,
+        currency: currency,
+        tripId: Value(tripId),
         shop: shop,
       );
       if (split) {
@@ -477,7 +597,10 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     final e = await _s.expenses.getById(id);
     final undo = await _s.expenses.dismissExpense(id);
     final shop = e?.merchant?.trim() ?? '';
-    final what = [if (shop.isNotEmpty) shop, if (e != null) rm(e.amount)];
+    final what = [
+      if (shop.isNotEmpty) shop,
+      if (e != null) AmountFormatter.withSymbol(e.amount, e.currency),
+    ];
     return PaymentClosed(
       what.isEmpty ? 'Payment deleted' : 'Payment deleted: ${what.join(', ')}',
       undo: undo,
@@ -492,6 +615,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     _mostUsedSub?.cancel();
     _recentSub?.cancel();
     _marksSub?.cancel();
+    _tripsSub?.cancel();
     super.dispose();
   }
 }
