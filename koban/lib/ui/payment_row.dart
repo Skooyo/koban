@@ -38,7 +38,7 @@ class ExpenseListCard extends StatelessWidget {
   /// "Monthly" or "Yearly" with a repeat icon at the start of the subtitle.
   final SubscriptionPeriod? subscription;
 
-  /// The trip the payment counts in, or null for the month. A rupiah amount gets its ringgit under it.
+  /// The trip the payment counts in, or null for the month. A foreign amount gets its ringgit under it.
   final Trip? trip;
 
   /// True adds the name of [trip] to the subtitle.
@@ -84,7 +84,7 @@ class ExpenseListCard extends StatelessWidget {
       style: weighted(Theme.of(context).textTheme.titleMedium!, 700),
       color: isRepayment ? scheme.onSurfaceVariant : scheme.onSurface,
     );
-    final inRinggit = e.currency == 'IDR'
+    final inRinggit = e.currency != 'MYR'
         ? trip?.toRinggit(signed.abs(), e.currency)
         : null;
 

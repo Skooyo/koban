@@ -4,14 +4,14 @@ import 'converters.dart';
 
 -- Trips. Not a Room table: the table starts in schema version 4.
 -- The days are phone dates 'YYYY-MM-DD', and [endDay] is the last day of the trip.
--- [rupiahRate] is how many rupiah RM 1 buys. NULL means the owner pays in ringgit only.
--- A payment in IDR is always in a trip that has a rate.
+-- [rates] has the rate of each foreign currency the owner pays with. See rateIsPerUnit for its direction.
+-- A payment that is not in MYR is always in a trip that has a rate for its currency.
 CREATE TABLE trips (
     id TEXT NOT NULL PRIMARY KEY,
     name TEXT NOT NULL,
     startDay TEXT NOT NULL,
     endDay TEXT NOT NULL,
-    rupiahRate TEXT MAPPED BY `const MoneyConverter()`,
+    rates TEXT NOT NULL DEFAULT '{}' MAPPED BY `const RatesConverter()`,
     CHECK (endDay >= startDay)
 );
 

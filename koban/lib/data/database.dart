@@ -40,10 +40,11 @@ class KobanDatabase extends _$KobanDatabase {
   KobanDatabase(super.executor);
 
   @override
-  int get schemaVersion => 4;
+  int get schemaVersion => 5;
 
   /// Version 2 adds `budget_limits`. Version 3 adds `subscriptions`.
-  /// Version 4 adds `trips` and `expenses.tripId`. Every other table and row stays.
+  /// Version 4 adds `trips` and `expenses.tripId`. Version 5 gives a trip a rate for each currency,
+  /// where version 4 had only one for rupiah. Every other table and row stays.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
@@ -52,6 +53,14 @@ class KobanDatabase extends _$KobanDatabase {
       if (from < 4) {
         await m.createTable(trips);
         await m.addColumn(expenses, expenses.tripId);
+      }
+      if (from == 4) {
+        await m.addColumn(trips, trips.rates);
+        await customStatement(
+          "UPDATE trips SET rates = json_object('IDR', rupiahRate) "
+          'WHERE rupiahRate IS NOT NULL',
+        );
+        await customStatement('ALTER TABLE trips DROP COLUMN rupiahRate');
       }
     },
   );

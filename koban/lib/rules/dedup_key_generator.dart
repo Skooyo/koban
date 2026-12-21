@@ -24,7 +24,7 @@ abstract final class DedupKeyGenerator {
     final dateBucket = postTime ~/ _dateBucketMs;
     final normalizedAmount = AmountFormatter.formatDisplay(amount);
     var raw = '$packageName|$normalizedAmount|$dateBucket';
-    // Rupiah prices are round, so two shops often have the same amount.
+    // Foreign prices are often round, so two shops often have the same amount.
     if (currency != 'MYR') raw += '|$currency|${merchant ?? ''}';
     return sha256.convert(utf8.encode(raw)).toString();
   }

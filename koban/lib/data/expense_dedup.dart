@@ -43,8 +43,8 @@ extension KobanDatabaseDedup on KobanDatabase {
           AmountFormatter.toMoney(amount),
           transactionType,
           // Two transfers of one amount from different senders are not duplicates.
-          // Neither are two rupiah payments to different shops: the amounts are round.
-          transactionType == TransactionType.receive || currency == 'IDR'
+          // Neither are two foreign payments to different shops: the amounts are often round.
+          transactionType == TransactionType.receive || currency != 'MYR'
               ? 1
               : 0,
           merchant,

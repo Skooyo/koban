@@ -2,30 +2,38 @@ import 'dart:async';
 
 import 'package:decimal/decimal.dart';
 import 'package:intl/intl.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
 import '../../data/database.dart';
 import '../../data/trip_repository.dart';
 import '../../data/user_error.dart';
+import '../../rules/amount_formatter.dart';
+import '../../rules/currencies.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/amount_input.dart';
+import '../../ui/currency_sheet.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
 import '../../ui/scene_band.dart';
+import 'trip_text.dart';
 
 final _longDay = DateFormat('EEE, d MMM yyyy', 'en_US');
 final _shortDay = DateFormat('d MMM', 'en_US');
 
 /// Starts a trip, or changes [trip]. It closes with true after the trip was deleted, and false after a save.
 class TripFormScreen extends StatefulWidget {
-  const TripFormScreen({super.key, this.trip, this.firstDay});
+  const TripFormScreen({super.key, this.trip, this.firstDay, this.currency});
 
   final Trip? trip;
 
   /// The first day of a new trip. Null is today.
   final DateTime? firstDay;
+
+  /// A currency that the form adds at the start, when the trip has no rate for it.
+  final String? currency;
 
   @override
   State<TripFormScreen> createState() => _TripFormScreenState();
@@ -36,15 +44,20 @@ class _TripFormScreenState extends State<TripFormScreen> {
   StreamSubscription<List<Trip>>? _sub;
   List<Trip> _trips = const [];
   late final _name = TextEditingController(text: widget.trip?.name ?? '');
-  late final _rate = TextEditingController(
-    text: AmountInput.fromAmount(
-      widget.trip?.rupiahRate ?? Decimal.zero,
-      currency: 'IDR',
-    ),
-  );
+
+  /// The rate field of each currency, by code.
+  late final Map<String, TextEditingController> _rates = {
+    for (final MapEntry(:key, :value) in {...?widget.trip?.rates}.entries)
+      key: TextEditingController(
+        text: _wholeRate(key) ? AmountFormatter.formatIn(value, key) : '$value',
+      ),
+    if (widget.currency case final c?
+        when widget.trip?.rates.containsKey(c) != true)
+      c: TextEditingController(),
+  };
+  final _removed = <TextEditingController>[];
   late DateTime _start;
   late DateTime _end;
-  late bool _rupiah = widget.trip == null || widget.trip!.hasRupiah;
   late final Object _initial;
   bool _saving = false;
   String? _error;
@@ -72,13 +85,64 @@ class _TripFormScreenState extends State<TripFormScreen> {
   void dispose() {
     _sub?.cancel();
     _name.dispose();
-    _rate.dispose();
+    for (final c in [..._rates.values, ..._removed]) {
+      c.dispose();
+    }
     super.dispose();
   }
 
-  Object get _form => (_name.text, _rate.text, _start, _end, _rupiah);
+  Object get _form => (
+    _name.text,
+    [for (final e in _rates.entries) '${e.key} ${e.value.text}'].join(','),
+    _start,
+    _end,
+  );
 
-  Decimal? get _rateValue => AmountInput.toAmount(_rate.text, currency: 'IDR');
+  /// RM 1 buys thousands of these, so the rate is a whole number with separators, as a price is.
+  static bool _wholeRate(String code) => code == 'IDR' || code == 'VND';
+
+  /// A whole number for [_wholeRate], else digits with one dot. A typed comma is a dot.
+  static TextInputFormatter _rateFormatter(String code) => _wholeRate(code)
+      ? AmountInput.formatterFor(code)
+      : TextInputFormatter.withFunction((old, next) {
+          final text = next.text.replaceAll(',', '.');
+          return RegExp(r'^\d{0,7}(\.\d{0,6})?$').hasMatch(text)
+              ? next.copyWith(text: text)
+              : old;
+        });
+
+  Decimal? _rateOf(String code) {
+    final text = _rates[code]!.text;
+    final v = _wholeRate(code)
+        ? AmountInput.toAmount(text, currency: code)
+        : Decimal.tryParse(text.endsWith('.') ? '${text}0' : text);
+    return v == null || v <= Decimal.zero ? null : v;
+  }
+
+  /// What a round amount costs, so that a wrong rate shows at once.
+  String _example(String code) {
+    final rate = _rateOf(code);
+    if (rate == null) {
+      return rateIsPerUnit(code)
+          ? 'Type how many ringgit you pay for $code 1.'
+          : 'Type how much ${currencyName(code)} you get for RM 1.';
+    }
+    final perUnit = rateIsPerUnit(code);
+    final amount = perUnit
+        ? Decimal.fromInt(100)
+        : Decimal.parse('1${'0' * ('${rate.truncate()}'.length + 1)}');
+    final ringgit = perUnit
+        ? amount * rate
+        : (amount / rate).toDecimal(scaleOnInfinitePrecision: 4);
+    return '${AmountFormatter.withSymbol(amount, code)} is about '
+        '${rm(ringgit)}. You can change it later.';
+  }
+
+  Future<void> _addCurrency() async {
+    final code = await showCurrencySheet(context, hidden: _rates.keys.toSet());
+    if (code == null || !mounted) return;
+    setState(() => _rates[code] = TextEditingController());
+  }
 
   /// Why Save is off, or null when it is on.
   String? get _blocker {
@@ -90,7 +154,11 @@ class _TripFormScreenState extends State<TripFormScreen> {
       endDay: dayKey(_end),
     );
     if (days != null) return days;
-    if (_rupiah && _rateValue == null) return 'Type the exchange rate.';
+    for (final code in _rates.keys) {
+      if (_rateOf(code) == null) {
+        return 'Type the rate for ${currencyName(code)}.';
+      }
+    }
     return null;
   }
 
@@ -105,7 +173,7 @@ class _TripFormScreenState extends State<TripFormScreen> {
         name: _name.text,
         startDay: dayKey(_start),
         endDay: dayKey(_end),
-        rupiahRate: _rupiah ? _rateValue : null,
+        rates: {for (final code in _rates.keys) code: _rateOf(code)!},
       );
       if (mounted) Navigator.of(context).pop(false);
     } on KobanUserError catch (e) {
@@ -130,9 +198,9 @@ class _TripFormScreenState extends State<TripFormScreen> {
             style: theme.textTheme.headlineSmall,
           ),
           content: Text(
-            trip.hasRupiah
-                ? 'Its payments move to their months. Rupiah amounts become '
-                      'ringgit at your rate. You cannot undo this.'
+            trip.rates.isNotEmpty
+                ? 'Its payments move to their months. Foreign amounts become '
+                      'ringgit at your rates. You cannot undo this.'
                 : 'Its payments move to their months. You cannot undo this.',
             style: theme.textTheme.bodyMedium,
           ),
@@ -279,7 +347,6 @@ class _TripFormScreenState extends State<TripFormScreen> {
     final fieldStyle = theme.textTheme.titleMedium!.copyWith(
       color: scheme.onSurface,
     );
-    final rate = _rateValue;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 20,
@@ -320,41 +387,43 @@ class _TripFormScreenState extends State<TripFormScreen> {
                 style: weighted(theme.textTheme.titleSmall!, 700),
               ),
             ),
-            SegmentedControl(
-              labels: const ['Rupiah', 'Ringgit only'],
-              selectedIndex: _rupiah ? 0 : 1,
-              onPick: (i) => setState(() {
-                _rupiah = i == 0;
-                _error = null;
-              }),
+            Text(
+              'You can always pay in ringgit. Add each other currency with your rate.',
+              style: muted,
             ),
-          ],
-        ),
-        if (_rupiah)
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            spacing: 8,
-            children: [
+            for (final MapEntry(key: code, value: field) in _rates.entries) ...[
+              const SizedBox(height: 4),
               TextField(
-                controller: _rate,
+                controller: field,
                 onChanged: (_) => setState(() {}),
-                inputFormatters: [AmountInput.formatterFor('IDR')],
-                keyboardType: TextInputType.number,
+                inputFormatters: [_rateFormatter(code)],
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 textInputAction: TextInputAction.done,
                 style: tabular(fieldStyle),
                 cursorColor: scheme.primary,
-                decoration: decoration('Exchange rate', prefix: 'RM 1 = Rp '),
+                decoration:
+                    decoration(
+                      currencyName(code),
+                      prefix: ratePrefix(code),
+                    ).copyWith(
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.close),
+                        tooltip: 'Remove ${currencyName(code)}',
+                        onPressed: () => setState(() {
+                          _rates.remove(code);
+                          _removed.add(field);
+                          _error = null;
+                        }),
+                      ),
+                    ),
               ),
-              Text(
-                rate == null
-                    ? 'Type how many rupiah you get for RM 1.'
-                    : 'Rp 50.000 is about '
-                          '${rm((Decimal.fromInt(50000) / rate).toDecimal(scaleOnInfinitePrecision: 4))}. '
-                          'You can change it later.',
-                style: muted,
-              ),
+              Text(_example(code), style: muted),
             ],
-          ),
+            TonalButton('Add currency', _addCurrency, icon: Icons.add),
+          ],
+        ),
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(

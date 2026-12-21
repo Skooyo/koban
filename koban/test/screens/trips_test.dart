@@ -4,6 +4,7 @@ import 'package:koban/app/app_services.dart';
 import 'package:koban/app/routes.dart';
 import 'package:koban/data/database.dart';
 import 'package:koban/data/trip_repository.dart';
+import 'package:koban/data/user_error.dart';
 import 'package:koban/rules/payment_rules.dart';
 import 'package:koban/rules/periods.dart';
 import 'package:koban/rules/types.dart';
@@ -22,7 +23,7 @@ Future<String> bandung(AppServices s) => s.trips.save(
   name: 'Bandung',
   startDay: '2026-12-18',
   endDay: '2026-12-22',
-  rupiahRate: dec('3700'),
+  rates: {'IDR': dec('3700'), 'SGD': dec('3.185')},
 );
 
 /// A notification as the capture engine reads it. Gives the id of the card, or null for a duplicate.
@@ -80,10 +81,7 @@ void main() {
 
     expect(find.text('22.200'), findsOneWidget);
     await tapText(tester, 'Save payment');
-    expect(
-      find.text('This payment needs a trip with a rupiah rate.'),
-      findsOneWidget,
-    );
+    expect(find.text('This payment needs an exchange rate.'), findsOneWidget);
     expect(await payments(s), isEmpty);
     // The message goes away before the next tap.
     await tester.pump(const Duration(seconds: 5));
@@ -92,11 +90,11 @@ void main() {
     await tapText(tester, 'Start a trip');
     await tester.enterText(find.byType(TextField).at(0), 'Bandung');
     await tester.pump();
-    expect(find.text('Type the exchange rate.'), findsOneWidget);
+    expect(find.text('Type the rate for Indonesian rupiah.'), findsOneWidget);
     await tester.enterText(find.byType(TextField).at(1), '3700');
     await tester.pump();
     expect(
-      find.text('Rp 50.000 is about RM 13.51. You can change it later.'),
+      find.text('Rp 100.000 is about RM 27.03. You can change it later.'),
       findsOneWidget,
     );
     await tapText(tester, 'Start trip');
@@ -317,6 +315,87 @@ void main() {
         endDay: '2026-12-24',
       ),
       null,
+    );
+  });
+
+  testWidgets('a payment on the trip can be in its other currency', (
+    tester,
+  ) async {
+    final s = await testServices(now: tripDay);
+    final id = await bandung(s);
+    await openPage(tester, s, openPaymentNew);
+    await tapText(tester, 'SGD');
+    await tester.enterText(find.byType(TextField).first, '1000');
+    await tester.pump();
+    expect(find.text('About RM 31.85 at SGD 1 = RM 3.185'), findsOneWidget);
+    await tapText(tester, 'Save payment');
+    await pay(s, 'Ampera', '74000', tripDay, tripId: id, currency: 'IDR');
+    final trip = TripSummary(
+      (await s.trips.getAll()).single,
+      await payments(s),
+    );
+    expect(trip.paid, {'SGD': dec('10.00'), 'IDR': dec('74000')});
+    expect(trip.total, dec('51.85'));
+  });
+
+  testWidgets('a trip gets a currency from the picker', (tester) async {
+    final s = await testServices(now: tripDay);
+    await openPage(tester, s, openTripForm);
+    await tester.enterText(find.byType(TextField).first, 'Bangkok');
+    await tester.pump();
+    await tapText(tester, 'Add currency');
+    await tester.enterText(find.byType(TextField).last, 'baht');
+    await settle(tester);
+    await tapText(tester, 'Thai baht');
+    await tester.enterText(find.byType(TextField).last, '7,62');
+    await tester.pump();
+    expect(
+      find.text('THB 100.00 is about RM 13.12. You can change it later.'),
+      findsOneWidget,
+    );
+    await tapText(tester, 'Start trip');
+    expect((await s.trips.getAll()).single.rates, {'THB': dec('7.62')});
+  });
+
+  testWidgets(
+    'a foreign card with no trip is saved with a typed ringgit amount',
+    (tester) async {
+      final s = await testServices(now: tripDay);
+      await capture(s, r'You spent US$9.99 at STEAM');
+      await openPage(tester, s, openCheckPayments);
+      await tapText(tester, 'RM');
+      expect(find.text('Type an amount above 0'), findsOneWidget);
+      await tapText(tester, 'Save payment');
+      await tester.pump(const Duration(seconds: 5));
+      await settle(tester);
+      expect(await payments(s), isEmpty);
+      await tester.enterText(find.byType(TextField).first, '4215');
+      await settle(tester);
+      await saveCard(tester);
+      final e = (await payments(s)).single;
+      expect((e.amount, e.currency, e.tripId), (dec('42.15'), 'MYR', null));
+    },
+  );
+
+  test('a trip keeps the rates that its payments need', () async {
+    final s = await testServices(now: tripDay);
+    final id = await bandung(s);
+    await pay(s, 'Ampera', '74000', tripDay, tripId: id, currency: 'IDR');
+    await expectLater(
+      s.trips.save(
+        id: id,
+        name: 'Bandung',
+        startDay: '2026-12-18',
+        endDay: '2026-12-22',
+        rates: {'SGD': dec('3.185')},
+      ),
+      throwsA(
+        isA<KobanUserError>().having(
+          (e) => e.message,
+          'message',
+          'This trip has payments in Indonesian rupiah, so it needs that rate.',
+        ),
+      ),
     );
   });
 }

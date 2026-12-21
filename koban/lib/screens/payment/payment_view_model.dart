@@ -284,16 +284,16 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
       )
       .trip;
 
-  /// Rupiah needs a trip with a rate. With no amount typed yet, a day of such a trip starts in rupiah.
+  /// A foreign currency needs a trip with a rate for it. With no amount typed yet, a day of a trip
+  /// starts in the first foreign currency of the trip.
   String _currencyOf(PaymentForm f) {
-    final c = f.currency;
-    if (c != null && c != 'IDR') return c;
     final trip = _tripOf(f);
-    return trip != null &&
-            trip.hasRupiah &&
-            (c == 'IDR' || trip.covers(f.postTime))
-        ? 'IDR'
-        : 'MYR';
+    final c =
+        f.currency ??
+        (trip != null && trip.covers(f.postTime)
+            ? trip.rates.keys.firstOrNull
+            : null);
+    return c != null && trip != null && trip.takes(c) ? c : 'MYR';
   }
 
   /// The trip the payment counts in, or null for the month.
@@ -302,7 +302,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     null => null,
   };
 
-  /// The currency of the amount: MYR, or IDR in a trip with a rate.
+  /// The currency of the amount: MYR, or a currency that the trip has a rate for.
   String get currency => switch (_form) {
     final f? => _currencyOf(f),
     null => 'MYR',
@@ -323,8 +323,11 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     null => const [],
   };
 
-  /// True when the owner can choose between rupiah and ringgit.
-  bool get canPickCurrency => (trip?.hasRupiah ?? false) && !_inSplit;
+  /// The currencies the owner can choose from. Empty hides the choice.
+  List<String> get currencies => switch (trip?.rates.keys) {
+    final codes? when codes.isNotEmpty && !_inSplit => [...codes, 'MYR'],
+    _ => const [],
+  };
 
   /// A split is in ringgit, and only money out can be split.
   bool get canSplit =>
@@ -423,16 +426,15 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     final f = _form;
     if (f == null) return;
     var next = change(f);
-    final before = AmountInput.toAmount(f.amountText, currency: _currencyOf(f));
+    final was = _currencyOf(f);
+    final before = AmountInput.toAmount(f.amountText, currency: was);
     if (before != null &&
-        next.currency == 'IDR' &&
-        _currencyOf(f) == 'IDR' &&
-        _currencyOf(next) != 'IDR') {
-      // The payment left its trip, so the rupiah become ringgit at the rate of that trip.
+        was != 'MYR' &&
+        next.currency == f.currency &&
+        _currencyOf(next) != was) {
+      // The payment left its trip, so it becomes ringgit at the rate of that trip.
       next = next.copyWith(
-        amountText: AmountInput.fromAmount(
-          _tripOf(f)!.toRinggit(before, 'IDR'),
-        ),
+        amountText: AmountInput.fromAmount(_tripOf(f)!.toRinggit(before, was)),
         currency: 'MYR',
       );
     }
@@ -465,10 +467,13 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   void setAmount(String text) =>
       _edit((f) => f.copyWith(amountText: text, currency: _currencyOf(f)));
 
-  /// Reads the typed digits in the other currency.
+  /// Keeps the typed number, now in [currency].
   void setCurrency(String currency) => _edit(
     (f) => f.copyWith(
-      amountText: AmountInput.fromDigits(f.amountText, currency: currency),
+      amountText: AmountInput.fromAmount(
+        amount ?? Decimal.zero,
+        currency: currency,
+      ),
       currency: currency,
     ),
   );

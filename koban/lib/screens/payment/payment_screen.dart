@@ -4,6 +4,7 @@ import '../../app/app_services.dart';
 import '../../app/routes.dart';
 import '../../rules/subscription_rules.dart';
 import '../../rules/amount_formatter.dart';
+import '../../rules/currencies.dart';
 import '../../rules/types.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/amount_input.dart';
@@ -143,7 +144,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final amount = _vm.amount;
     final valid = amount != null;
     final trip = _vm.trip;
-    final rupiah = _vm.currency == 'IDR';
+    final foreign = _vm.currency != 'MYR';
     final splitting = _vm.splitWithFriends && _vm.canSplit;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -170,14 +171,23 @@ class _PaymentScreenState extends State<PaymentScreen> {
                     spacing: 12,
                     children: [
                       DirectionSegments(selected: f.type, onPick: _vm.setType),
-                      if (_vm.canPickCurrency)
-                        SegmentedControl(
-                          labels: const ['Rupiah', 'Ringgit'],
-                          selectedIndex: rupiah ? 0 : 1,
-                          onPick: (i) {
-                            final next = i == 0 ? 'IDR' : 'MYR';
-                            if (next != _vm.currency) _vm.setCurrency(next);
-                          },
+                      if (_vm.currencies.isNotEmpty)
+                        Wrap(
+                          alignment: WrapAlignment.center,
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: [
+                            for (final c in _vm.currencies)
+                              ChoiceChip(
+                                label: Text(AmountFormatter.currencySymbol(c)),
+                                tooltip: c == 'MYR'
+                                    ? 'Malaysian ringgit'
+                                    : currencyName(c),
+                                showCheckmark: false,
+                                selected: c == _vm.currency,
+                                onSelected: (_) => _vm.setCurrency(c),
+                              ),
+                          ],
                         ),
                       _AmountField(
                         value: f.amountText,
@@ -186,9 +196,9 @@ class _PaymentScreenState extends State<PaymentScreen> {
                         income: income,
                         onChanged: _vm.setAmount,
                       ),
-                      if (rupiah && amount != null && trip != null)
+                      if (foreign && amount != null && trip != null)
                         Text(
-                          aboutRinggit(amount, trip),
+                          aboutRinggit(amount, _vm.currency, trip),
                           textAlign: TextAlign.center,
                           style: Theme.of(context).textTheme.bodyMedium!
                               .copyWith(
@@ -516,7 +526,7 @@ class _LabeledFieldState extends State<_LabeledField> {
   }
 }
 
-/// The big amount: "RM" or "Rp" and a number field that opens the number keyboard.
+/// The big amount: the currency and a number field that opens the number keyboard.
 /// A tap anywhere on it types. The text shrinks to fit, as the old amount text did.
 class _AmountField extends StatefulWidget {
   const _AmountField({

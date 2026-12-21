@@ -295,7 +295,11 @@ Future<bool?> openTripForm(
   BuildContext context, {
   Trip? trip,
   DateTime? firstDay,
-}) => pushSheet<bool>(context, TripFormScreen(trip: trip, firstDay: firstDay));
+  String? currency,
+}) => pushSheet<bool>(
+  context,
+  TripFormScreen(trip: trip, firstDay: firstDay, currency: currency),
+);
 
 /// Opens the sheet that adds a free trial. It gives true after a save.
 Future<bool?> openTrialNew(BuildContext context) =>

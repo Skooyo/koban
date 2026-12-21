@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 
@@ -16,6 +18,22 @@ class MoneyConverter extends TypeConverter<Decimal, String> {
   @override
   String toSql(Decimal value) =>
       AmountFormatter.toMoney(value).toStringAsFixed(2);
+}
+
+/// Stores the rates of a trip as JSON, such as {"IDR":"3700","SGD":"3.185"}. The order stays.
+class RatesConverter extends TypeConverter<Map<String, Decimal>, String> {
+  const RatesConverter();
+
+  @override
+  Map<String, Decimal> fromSql(String fromDb) => {
+    for (final MapEntry(:key, :value)
+        in (jsonDecode(fromDb) as Map<String, Object?>).entries)
+      key: Decimal.parse(value! as String),
+  };
+
+  @override
+  String toSql(Map<String, Decimal> value) =>
+      jsonEncode({for (final e in value.entries) e.key: '${e.value}'});
 }
 
 /// Stores a [TransactionType] as the Kotlin constant name.

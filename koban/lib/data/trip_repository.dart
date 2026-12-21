@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 
+import '../rules/currencies.dart';
 import '../rules/merchant_normalizer.dart';
 import '../rules/subscription_rules.dart';
 import '../rules/types.dart';
@@ -28,7 +29,9 @@ String _dayKeyOfMs(int ms) => dayKey(DateTime.fromMillisecondsSinceEpoch(ms));
 DateTime dayOfKey(String key) => DateTime.parse('${key}T00:00:00Z');
 
 extension TripRules on Trip {
-  bool get hasRupiah => rupiahRate != null;
+  /// True when the owner can pay in [currency] on the trip: ringgit, or a currency with a rate.
+  bool takes(String currency) =>
+      currency == 'MYR' || rates.containsKey(currency);
 
   /// "Bandung trip". A name that says trip already stays as it is.
   String get title => name.toLowerCase().endsWith('trip') ? name : '$name trip';
@@ -46,24 +49,27 @@ extension TripRules on Trip {
   int dayNumber(DateTime now) =>
       dayOfKey(dayKey(now)).difference(dayOfKey(startDay)).inDays + 1;
 
-  /// [amount] in ringgit. Rupiah goes through the rate of the trip.
-  Decimal toRinggit(Decimal amount, String currency) => currency != 'IDR'
-      ? amount
-      : (amount / rupiahRate!)
-            .toDecimal(scaleOnInfinitePrecision: 6)
-            .round(scale: 2);
+  /// [amount] in ringgit, at the rate of the trip.
+  Decimal toRinggit(Decimal amount, String currency) {
+    if (currency == 'MYR') return amount;
+    final rate = rates[currency]!;
+    return (rateIsPerUnit(currency)
+            ? amount * rate
+            : (amount / rate).toDecimal(scaleOnInfinitePrecision: 6))
+        .round(scale: 2);
+  }
 }
 
 /// Where a payment counts. [trip] null means the month.
-/// [rateTrip] is the trip whose rate turns a rupiah payment into ringgit.
+/// [rateTrip] is the trip whose rate turns a foreign payment into ringgit.
 class TripPlace {
   const TripPlace(this.trip, [this.rateTrip]);
 
   final Trip? trip;
   final Trip? rateTrip;
 
-  /// True when Koban cannot save the payment: it is in rupiah and there is no rate for it.
-  bool blocks(String currency) => currency == 'IDR' && rateTrip == null;
+  /// True when Koban cannot save the payment: it is in a foreign currency with no rate.
+  bool blocks(String currency) => currency != 'MYR' && rateTrip == null;
 }
 
 extension TripChoices on List<Trip> {
@@ -74,7 +80,7 @@ extension TripChoices on List<Trip> {
 
   /// The trips that a payment of [postTime] can go into: the trip of its date, the trip it is in,
   /// and a trip that is coming up, is on, or ended a short time ago.
-  /// A rupiah payment needs a trip with a rate.
+  /// A foreign payment needs a trip with a rate for it.
   List<Trip> choicesFor(
     int postTime, {
     required DateTime now,
@@ -84,7 +90,7 @@ extension TripChoices on List<Trip> {
     final recent = dayKey(DateTime(now.year, now.month, now.day - _lateDays));
     return [
       for (final t in this)
-        if ((currency != 'IDR' || t.hasRupiah) &&
+        if (t.takes(currency) &&
             (t.id == current ||
                 t.covers(postTime) ||
                 t.endDay.compareTo(recent) >= 0))
@@ -110,20 +116,26 @@ extension TripChoices on List<Trip> {
     String? choice,
   }) {
     final byDate = covering(postTime);
-    final rupiah = currency == 'IDR';
-    if (rupiah) {
-      final picked = _byId(choice);
-      final trip = picked != null && picked.hasRupiah
-          ? picked
-          : byDate != null && byDate.hasRupiah
-          ? byDate
-          : null;
+    if (currency != 'MYR') {
+      final trip = [
+        _byId(choice),
+        byDate,
+      ].nonNulls.where((t) => t.takes(currency)).firstOrNull;
       return TripPlace(choice == monthChoice ? null : trip, trip);
     }
     if (choice != null) return TripPlace(_byId(choice));
     final stays = type == TransactionType.receive || isSubscription;
     return TripPlace(stays ? null : byDate);
   }
+}
+
+/// Adds up money by its currency.
+Map<String, Decimal> sumByCurrency(Iterable<(String, Decimal)> amounts) {
+  final sums = <String, Decimal>{};
+  for (final (currency, v) in amounts) {
+    sums.update(currency, (sum) => sum + v, ifAbsent: () => v);
+  }
+  return sums;
 }
 
 /// A trip with its payments, newest first. Every total is in ringgit.
@@ -156,17 +168,13 @@ class TripSummary {
 
   late final Decimal total = _sum(_spent, ringgitOf);
 
-  /// The part of [total] that was paid in rupiah, in rupiah.
-  late final Decimal rupiah = _sum(
-    _spent.where((e) => e.currency == 'IDR'),
-    (e) => e.countedAmount ?? e.amount,
+  /// What was spent in each currency, in that currency.
+  late final Map<String, Decimal> paid = sumByCurrency(
+    _spent.map((e) => (e.currency, e.countedAmount ?? e.amount)),
   );
 
-  /// The part of [total] that was paid in ringgit.
-  late final Decimal ringgit = _sum(
-    _spent.where((e) => e.currency != 'IDR'),
-    ringgitOf,
-  );
+  /// [paid] without ringgit.
+  Map<String, Decimal> get paidAbroad => {...paid}..remove('MYR');
 
   late final Decimal received = _sum(
     expenses.where(
@@ -272,7 +280,7 @@ class TripRepository {
     required String name,
     required String startDay,
     required String endDay,
-    required Decimal? rupiahRate,
+    required Map<String, Decimal> rates,
   }) => _db.transaction(() async {
     final why = blocker(
       await getAll(),
@@ -281,11 +289,12 @@ class TripRepository {
       endDay: endDay,
     );
     if (why != null) throw KobanUserError(why);
-    if (id != null && rupiahRate == null) {
-      final rows = await _db.expensesOfTrip(id).get();
-      if (rows.any((e) => e.currency == 'IDR')) {
-        throw const KobanUserError(
-          'This trip has payments in rupiah, so it needs the rate.',
+    if (id != null) {
+      for (final e in await _db.expensesOfTrip(id).get()) {
+        if (e.currency == 'MYR' || rates.containsKey(e.currency)) continue;
+        throw KobanUserError(
+          'This trip has payments in ${currencyName(e.currency)}, so it needs '
+          'that rate.',
         );
       }
     }
@@ -294,14 +303,13 @@ class TripRepository {
       name: name.trim(),
       startDay: startDay,
       endDay: endDay,
-      rupiahRate: rupiahRate,
+      rates: rates,
     );
-    // Replace, so a removed rate is written as NULL.
     await _db.into(_db.trips).insert(trip, mode: InsertMode.insertOrReplace);
     return trip.id;
   });
 
-  /// Deletes the trip. Its payments move to their months, and rupiah becomes ringgit at the rate of the trip.
+  /// Deletes the trip. Its payments move to their months, and foreign amounts become ringgit at its rates.
   Future<void> delete(String id) => _db.transaction(() async {
     final trip = (await getAll())._byId(id);
     if (trip == null) return;
@@ -311,7 +319,7 @@ class TripRepository {
           .replace(
             e.copyWith(
               amount: trip.toRinggit(e.amount, e.currency),
-              currency: e.currency == 'IDR' ? 'MYR' : e.currency,
+              currency: 'MYR',
               tripId: const Value(null),
             ),
           );
