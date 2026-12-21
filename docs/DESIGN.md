@@ -24,7 +24,7 @@ The values are in the Tokens section below. Light is the main theme; dark is a s
 5. Use `error` for errors only. Spent money is `ink`, not red.
 6. Use `received` for money that came in. Put a plus sign in front: `+ RM 50.00`. Color is never the only sign.
 7. Use `review` only for payments that wait in Check payments.
-   - Use `warn` (amber) for a budget at 80% to 99% of its limit. Use `error` for over budget only, always with the word "over".
+   - Use `warn` (amber) for a budget at 80% to 99% of its limit. Use `error` for over budget only, always with the word "over". The budget ring of a group member is `received` green under 80%, with the words "Within budgets".
    - A red button is only for an action that removes something, such as Delete or Remove.
 8. Use the `cat-*` colors only for category dots, chart parts and the edge of a category chip. Never for text, never for a button fill.
 9. Keep text at 4.5:1 or more on its ground in both themes. Dots, icons and focus rings need 3:1. Every token note gives its number.

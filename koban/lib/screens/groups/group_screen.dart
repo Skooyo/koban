@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
+import '../../data/budget_repository.dart';
 import '../../data/category_repository.dart';
 import '../../data/undoable.dart';
 import '../../online/group_repository.dart';
@@ -12,6 +13,7 @@ import '../../rules/periods.dart';
 import '../../theme/koban_theme.dart';
 import '../../theme/mon.dart';
 import '../../theme/tokens.dart';
+import '../../ui/budget_lines.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
 import '../../ui/scene_band.dart';
@@ -189,7 +191,7 @@ class _GroupScreenState extends State<GroupScreen> {
       context,
       _vm!,
       title: 'Leave ${g.name}?',
-      body: 'Members stop seeing your totals. To come back, ask the owner again with the group code.',
+      body: 'Members stop seeing your totals and budgets. To come back, ask the owner again with the group code.',
       confirm: 'Leave group',
       destructive: true,
       action: (r) => r.leave(g.id),
@@ -203,7 +205,7 @@ class _GroupScreenState extends State<GroupScreen> {
       _vm!,
       title: 'Remove ${m.alias}?',
       body:
-          "${m.alias} stops seeing this group, and the members stop seeing ${m.alias}'s totals.",
+          "${m.alias} stops seeing this group, and the members stop seeing ${m.alias}'s totals and budgets.",
       confirm: 'Remove',
       destructive: true,
       action: (r) => r.remove(g.id, m.userId),
@@ -640,7 +642,8 @@ class _GroupScreenState extends State<GroupScreen> {
               ),
             if (_help)
               Text(
-                'Members are listed by total spending. A higher total is not a win. Tap a member to see their categories, in their own names.',
+                'Members are listed by total spending. A higher total is not a win. Tap a member to see their categories, in their own names.'
+                '${month && back == 0 ? ' The ring shows the budget nearest its limit: green, amber from 80%, red at the limit.' : ''}',
                 style: theme.textTheme.bodySmall!.copyWith(color: muted),
               ),
           ],
@@ -668,7 +671,7 @@ class _GroupScreenState extends State<GroupScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'Only category totals are shared',
+                      'Only category totals and budgets are shared',
                       style: theme.textTheme.titleSmall,
                     ),
                     Text(
@@ -804,6 +807,7 @@ class _MemberRow extends StatelessWidget {
     final muted = scheme.onSurfaceVariant;
     final m = member;
     final updated = m.updatedAt;
+    final budgets = m.budgets;
     final stale =
         updated == null ||
         updated.isBefore(now.subtract(const Duration(hours: 24)));
@@ -839,10 +843,13 @@ class _MemberRow extends StatelessWidget {
                         ),
                       ),
                     ),
-                    InitialsAvatar(
-                      m.alias,
-                      size: 36,
-                      tint: isMe ? scheme.primary : null,
+                    _BudgetRing(
+                      budget: budgets.firstOrNull,
+                      child: InitialsAvatar(
+                        m.alias,
+                        size: 36,
+                        tint: isMe ? scheme.primary : null,
+                      ),
                     ),
                     Expanded(
                       child: Padding(
@@ -868,6 +875,9 @@ class _MemberRow extends StatelessWidget {
                                   color: muted,
                                 ),
                               ),
+                            // A member who sent nothing yet has unknown budgets, not none.
+                            if (m.limits != null && updated != null)
+                              _BudgetStatus(budgets),
                           ],
                         ),
                       ),
@@ -938,27 +948,47 @@ class _MemberRow extends StatelessWidget {
                           ),
                         ),
                 if (expanded) ...[
-                  if (m.categories.isEmpty)
+                  if (m.categories.isEmpty && budgets.isEmpty)
                     Text(
                       'No spending in this period.',
                       style: theme.textTheme.bodyMedium,
                     ),
-                  for (final (c, v) in m.categories)
-                    Row(
+                  for (final (c, v) in [
+                    ...m.categories,
+                    // A limit with no spending yet shows after the spent categories.
+                    for (final b in budgets)
+                      if (b.spent == Decimal.zero) (b.category, b.spent),
+                  ])
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        CategoryDot(_categoryColor(context, c)),
-                        Expanded(
-                          child: Padding(
-                            padding: const EdgeInsets.only(left: 12),
-                            child: Text(c, style: theme.textTheme.bodyMedium),
-                          ),
+                        Row(
+                          children: [
+                            CategoryDot(_categoryColor(context, c)),
+                            Expanded(
+                              child: Padding(
+                                padding: const EdgeInsets.only(left: 12),
+                                child: Text(
+                                  c,
+                                  style: theme.textTheme.bodyMedium,
+                                ),
+                              ),
+                            ),
+                            MoneyText(rm(v), style: theme.textTheme.bodyMedium),
+                          ],
                         ),
-                        MoneyText(rm(v), style: theme.textTheme.bodyMedium),
+                        if (m.limits?[c] case final limit?)
+                          BudgetLines(
+                            spent: v,
+                            limit: limit,
+                            color: _categoryColor(context, c),
+                          ),
                       ],
                     ),
                   if (isMe)
                     Text(
-                      'This is what the other members see about you. Never shared: single payments, shops, times, notes and money in.',
+                      'This is what the other members see about you. Never shared: single payments, shops, times, notes and money in.'
+                      '${budgets.isEmpty ? '' : ' A payment you keep out of the group totals does not count here, so your own budget can show more.'}',
                       style: theme.textTheme.bodySmall!.copyWith(color: muted),
                     ),
                   if (isOwner && !isMe)
@@ -988,6 +1018,95 @@ class _MemberRow extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// [child] inside a ring that fills as [budget] nears its limit. With no budget, only the space of the ring.
+class _BudgetRing extends StatelessWidget {
+  const _BudgetRing({required this.budget, required this.child});
+
+  final MemberBudget? budget;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final b = budget;
+    return SizedBox.square(
+      dimension: 44,
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // The status text says the same in words.
+          if (b != null)
+            Positioned.fill(
+              child: ExcludeSemantics(
+                child: CircularProgressIndicator(
+                  value: b.fraction.clamp(0.0, 1.0),
+                  strokeWidth: 3,
+                  strokeAlign: BorderSide.strokeAlignInside,
+                  color: _budgetColor(context, b.state),
+                  backgroundColor: Theme.of(context).colorScheme.outlineVariant,
+                ),
+              ),
+            ),
+          child,
+        ],
+      ),
+    );
+  }
+}
+
+Color _budgetColor(BuildContext context, BudgetState state) => switch (state) {
+  BudgetState.under => MoneyColors.of(context).received,
+  BudgetState.warn => MoneyColors.of(context).warn,
+  BudgetState.over => Theme.of(context).colorScheme.error,
+};
+
+/// How a member stands against their budgets, in words with an icon: "Over Food limit", "Near 2 limits".
+class _BudgetStatus extends StatelessWidget {
+  const _BudgetStatus(this.budgets);
+
+  /// Nearest to its limit first.
+  final List<MemberBudget> budgets;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final style = theme.textTheme.bodySmall!;
+    if (budgets.isEmpty) {
+      return Text(
+        'No budgets set',
+        style: style.copyWith(color: theme.colorScheme.onSurfaceVariant),
+      );
+    }
+    final worst = budgets.first;
+    final same = budgets.where((b) => b.state == worst.state).length;
+    final (icon, text) = switch (worst.state) {
+      BudgetState.over => (
+        Icons.error,
+        same > 1
+            ? 'Over $same limits'
+            // 100% exactly is in the over state, but nothing is over yet.
+            : worst.spent == worst.limit
+            ? 'At ${worst.category} limit'
+            : 'Over ${worst.category} limit',
+      ),
+      BudgetState.warn => (
+        Icons.warning,
+        same > 1 ? 'Near $same limits' : 'Near ${worst.category} limit',
+      ),
+      BudgetState.under => (Icons.check_circle, 'Within budgets'),
+    };
+    final color = _budgetColor(context, worst.state);
+    return Row(
+      spacing: 4,
+      children: [
+        Icon(icon, size: 16, color: color),
+        Flexible(
+          child: Text(text, style: style.copyWith(color: color)),
+        ),
+      ],
     );
   }
 }

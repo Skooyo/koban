@@ -25,6 +25,9 @@ void main() {
   /// The group list that the server gives. A test can change it.
   var groups = <Map<String, Object?>>[];
 
+  /// The budget limits that the server gives. A test can change it.
+  var limits = <Map<String, Object?>>[];
+
   Map<String, Object?> makan() => {
     'id': 'g1',
     'name': 'Makan Group',
@@ -40,6 +43,7 @@ void main() {
   Future<AppServices> open() async {
     backend = FakeBackend();
     groups = [makan()];
+    limits = [];
     device = FakeChannel(deviceChannelName, {
       'relativeTime': '2 days ago',
       'shareText': null,
@@ -124,6 +128,8 @@ void main() {
       ]);
     });
     backend.on('DELETE', '/rest/v1/shared_totals', empty);
+    backend.on('DELETE', '/rest/v1/budget_limits', empty);
+    backend.on('GET', '/rest/v1/budget_limits', (r) => jsonReply(limits));
     backend.on('PATCH', '/rest/v1/profiles', empty);
   }
 
@@ -323,7 +329,7 @@ void main() {
       expect(inDialog('Remove Mei?'), findsOneWidget);
       expect(
         inDialog(
-          "Mei stops seeing this group, and the members stop seeing Mei's totals.",
+          "Mei stops seeing this group, and the members stop seeing Mei's totals and budgets.",
         ),
         findsOneWidget,
       );
@@ -555,7 +561,7 @@ void main() {
     expect(inDialog('Leave Makan Group?'), findsOneWidget);
     expect(
       inDialog(
-        'Members stop seeing your totals. To come back, ask the owner again with the group code.',
+        'Members stop seeing your totals and budgets. To come back, ask the owner again with the group code.',
       ),
       findsOneWidget,
     );
@@ -630,7 +636,7 @@ void main() {
       expect(find.byTooltip('Hide how to read this list'), findsOneWidget);
       expect(
         onPageText(
-          'Members are listed by total spending. A higher total is not a win. Tap a member to see their categories, in their own names.',
+          'Members are listed by total spending. A higher total is not a win. Tap a member to see their categories, in their own names. The ring shows the budget nearest its limit: green, amber from 80%, red at the limit.',
         ),
         findsOneWidget,
       );
@@ -638,6 +644,51 @@ void main() {
       await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
       expect(tester.takeException(), isNull);
       handle.dispose();
+    },
+  );
+
+  testWidgets(
+    'members show how they stand against their budgets, in this month only',
+    (tester) async {
+      final s = await open();
+      routes();
+      // Ali spent 20 on Food and 10 on Coffee Club. Mei spent 45.50 on Transport.
+      limits = [
+        {'user_id': 'user-1', 'category': 'Food & Dining', 'amount': 25},
+        {'user_id': 'user-1', 'category': 'Bills', 'amount': 100},
+        {'user_id': 'user-2', 'category': 'Transport', 'amount': 40},
+      ];
+      await openGroup(tester, s);
+
+      List<double?> rings() => [
+        for (final r in tester.widgetList<CircularProgressIndicator>(
+          onPage(find.byType(CircularProgressIndicator)),
+        ))
+          r.value,
+      ];
+      expect(onPageText('Near Food & Dining limit'), findsOneWidget);
+      expect(onPageText('Over Transport limit'), findsOneWidget);
+      // Mei is first, then Ali. Abu sent nothing, so his budgets are unknown.
+      expect(rings(), [1.0, 0.8]);
+      expect(onPageText('No budgets set'), findsNothing);
+
+      await tester.tap(onPageText('Ali (you)'));
+      await tester.pumpAndSettle();
+      expect(onPageText('RM 20.00 of RM 25.00'), findsOneWidget);
+      expect(onPageText('RM 5.00 left'), findsOneWidget);
+      // A budget with no spending yet, and a category with no budget.
+      expect(onPageText('RM 0.00 of RM 100.00'), findsOneWidget);
+      expect(onPageText('Coffee Club'), findsOneWidget);
+      await tester.tap(onPageText('Mei'));
+      await tester.pumpAndSettle();
+      expect(onPageText('RM 5.50 over'), findsOneWidget);
+
+      // Limits are monthly, so a week shows none.
+      await tester.tap(onPageText('Week'));
+      await tester.pumpAndSettle();
+      expect(rings(), isEmpty);
+      expect(onPageText('Over Transport limit'), findsNothing);
+      expect(onPageText('RM 5.50 over'), findsNothing);
     },
   );
 

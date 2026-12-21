@@ -34,7 +34,7 @@ const _tall = Size(0, 48);
   return (
     face: MonFace.idle,
     line: 'Nobody sees your shops.',
-    detail: 'Only category totals are shared.',
+    detail: 'Only totals and budgets are shared.',
   );
 }
 
@@ -226,7 +226,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
       context,
       _vm!,
       title: 'Delete your account?',
-      body: "This removes you from all your groups and deletes your shared totals from Koban's server. The payments on this phone stay.",
+      body: "This removes you from all your groups and deletes your shared totals and budgets from Koban's server. The payments on this phone stay.",
       confirm: 'Delete account',
       destructive: true,
       action: (r) => r.deleteAccount(),
@@ -561,12 +561,12 @@ class _SignedOut extends StatelessWidget {
                   style: theme.textTheme.headlineSmall,
                 ),
                 Text(
-                  "Members see each other's totals per category, for each week and month.",
+                  "Members see each other's totals per category, for each week and month, and each other's monthly budgets.",
                   style: body.copyWith(color: scheme.onSurfaceVariant),
                 ),
                 line(
                   Icon(Icons.check, color: MoneyColors.of(context).received),
-                  'Shared: category totals, week and month',
+                  'Shared: category totals by week and month, and budgets',
                 ),
                 line(
                   Icon(Icons.lock, color: scheme.onSurfaceVariant),

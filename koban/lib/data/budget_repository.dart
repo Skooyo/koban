@@ -13,7 +13,15 @@ enum BudgetState {
   warn,
 
   /// 100% of the limit or more.
-  over,
+  over;
+
+  /// The state of [spent] against [limit].
+  static BudgetState of(Decimal spent, Decimal limit) {
+    if (spent >= limit) return over;
+    // 80% or more: spent / limit >= 4 / 5, with no division.
+    if (spent * Decimal.fromInt(5) >= limit * Decimal.fromInt(4)) return warn;
+    return under;
+  }
 }
 
 /// One budgeted category in one month.
@@ -32,14 +40,7 @@ class CategoryBudget {
   /// The MYR money out of the category in the month.
   final Decimal spent;
 
-  BudgetState get state {
-    if (spent >= limit) return BudgetState.over;
-    // 80% or more: spent / limit >= 4 / 5, with no division.
-    if (spent * Decimal.fromInt(5) >= limit * Decimal.fromInt(4)) {
-      return BudgetState.warn;
-    }
-    return BudgetState.under;
-  }
+  BudgetState get state => BudgetState.of(spent, limit);
 
   /// The amount above the limit. Zero when the category is not over.
   Decimal get over => spent > limit ? spent - limit : Decimal.zero;

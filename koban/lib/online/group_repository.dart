@@ -5,6 +5,7 @@ import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/foundation.dart';
 import 'package:supabase/supabase.dart';
 
+import '../data/budget_repository.dart';
 import '../data/category_repository.dart';
 import '../data/database.dart';
 import '../rules/amount_formatter.dart';
@@ -52,6 +53,7 @@ class Member {
     required this.joinedAt,
     required this.updatedAt,
     required this.categories,
+    this.limits,
   });
 
   final String userId;
@@ -60,10 +62,40 @@ class Member {
   final DateTime? updatedAt;
 
   /// Category name to amount for the shown period, largest first.
-  // Budget limits (the budget_limits table) show here once personal budgets exist (map #33).
   final List<(String, Decimal)> categories;
 
+  /// Category name to monthly limit. Null when the shown period is not the current month:
+  /// the server keeps only the limits of now.
+  final Map<String, Decimal>? limits;
+
+  /// The shared spending against each limit, nearest to its limit first.
+  /// Private payments are not in it, as they are not in [categories].
+  List<MemberBudget> get budgets {
+    final spent = {for (final (name, amount) in categories) name: amount};
+    return [
+      for (final MapEntry(key: name, value: limit)
+          in (limits ?? const <String, Decimal>{}).entries)
+        MemberBudget(name, spent[name] ?? Decimal.zero, limit),
+    ]..sort((a, b) => b.fraction.compareTo(a.fraction));
+  }
+
   Decimal get total => categories.fold(Decimal.zero, (sum, c) => sum + c.$2);
+}
+
+/// One budgeted category of a group member in the current month.
+class MemberBudget {
+  const MemberBudget(this.category, this.spent, this.limit);
+
+  final String category;
+  final Decimal spent;
+
+  /// Always above zero.
+  final Decimal limit;
+
+  BudgetState get state => BudgetState.of(spent, limit);
+
+  /// 0.5 at half of the limit. Above 1 when over.
+  double get fraction => spent.toDouble() / limit.toDouble();
 }
 
 /// One group with its members and its open join requests.
@@ -172,7 +204,7 @@ class GroupRepository {
 
   var _started = false;
   Timer? _syncTimer;
-  StreamSubscription<void>? _expenseUpdates;
+  StreamSubscription<void>? _dataUpdates;
 
   bool get _allowed => _online.allowed;
 
@@ -181,7 +213,8 @@ class GroupRepository {
     _inGroups.value = s.groups.isNotEmpty;
   }
 
-  /// Starts the work after Online features turn on, and the sync after payment changes.
+  /// Starts the work after Online features turn on, and the sync after a change of a
+  /// payment, a limit or a category.
   /// Call it one time, from the app's first screen.
   void start() {
     if (_started) return;
@@ -190,16 +223,23 @@ class GroupRepository {
     _onOnlineChanged();
     // ponytail: syncs while the app process lives (app open, or the listener service). Payments saved while
     // offline go up at the next change or app start; WorkManager would retry in the background.
-    _expenseUpdates = _db
-        .tableUpdates(TableUpdateQuery.onTable(_db.expenses))
-        .listen((_) => _expensesChanged());
+    _dataUpdates = _db
+        .tableUpdates(
+          TableUpdateQuery.onAllTables([
+            _db.expenses,
+            _db.budgetLimits,
+            // The server has the names, so a rename must reach the totals and the limits.
+            _db.categories,
+          ]),
+        )
+        .listen((_) => _dataChanged());
   }
 
   /// Stops the timer and the listeners.
   void dispose() {
     _syncTimer?.cancel();
     _online.settings.onlineFeatures.removeListener(_onOnlineChanged);
-    _expenseUpdates?.cancel().ignore();
+    _dataUpdates?.cancel().ignore();
   }
 
   void _onOnlineChanged() {
@@ -215,8 +255,8 @@ class GroupRepository {
     }).ignore();
   }
 
-  /// Starts the sync after [_syncDelay] with no other payment change.
-  void _expensesChanged() {
+  /// Starts the sync after [_syncDelay] with no other change.
+  void _dataChanged() {
     if (!_allowed || _session.userId == null) return;
     _syncTimer?.cancel();
     _syncTimer = Timer(_syncDelay, () => syncTotals().ignore());
@@ -422,6 +462,21 @@ class GroupRepository {
         .eq('currency', currency)
         .eq('period', period.key)
         .eq('period_start', _date(start));
+    // The server has no history of limits, so only the current month shows them.
+    final thisMonth =
+        period == Period.month &&
+        start ==
+            GroupPeriodMath.start(GroupPeriodMath.malaysiaDay(_now()), period);
+    final limits = thisMonth
+        ? await sb.rest
+              .from('budget_limits')
+              .select('user_id,category,amount')
+              .inFilter('user_id', [
+                for (final r in rows) r['user_id']! as String,
+              ])
+              .eq('currency', currency)
+              .eq('period', period.key)
+        : null;
     final members = [
       for (final r in rows)
         Member(
@@ -438,6 +493,13 @@ class GroupRepository {
               if (t['user_id'] == r['user_id'])
                 (t['category']! as String, Decimal.parse('${t['amount']}')),
           ]..sort((a, b) => b.$2.compareTo(a.$2)),
+          limits: limits == null
+              ? null
+              : {
+                  for (final l in limits)
+                    if (l['user_id'] == r['user_id'])
+                      l['category']! as String: Decimal.parse('${l['amount']}'),
+                },
         ),
     ]..sort((a, b) => b.total.compareTo(a.total));
     return GroupDetail(
@@ -647,6 +709,7 @@ class GroupRepository {
   // ---- Shared totals ----
 
   /// Sends this person's shared totals: every week and month from the earliest group join until now, for each account.
+  /// It also sends the monthly limits of now.
   /// Rows are replaced as a whole, so an edit to an earlier period or a moved category shows correctly.
   Future<void> syncTotals() async {
     if (!_allowed) return;
@@ -687,9 +750,7 @@ class GroupRepository {
                 'currency': currency,
                 'period': period.key,
                 'period_start': _date(start),
-                'category': t.category.length > 40
-                    ? t.category.substring(0, 40)
-                    : t.category,
+                'category': _sharedName(t.category),
                 'amount': AmountFormatter.formatDisplay(t.total!),
               });
             }
@@ -699,6 +760,24 @@ class GroupRepository {
       }
       await sb.rest.from('shared_totals').delete().eq('user_id', uid);
       if (rows.isNotEmpty) await sb.rest.from('shared_totals').insert(rows);
+      final budgets = await BudgetRepository(_db, now: _now).getMonth();
+      // By name: two long names can be equal after the cut, and the server takes one row per name.
+      final limits = {
+        for (final b in budgets.items) _sharedName(b.category.name): b.limit,
+      };
+      await sb.rest.from('budget_limits').delete().eq('user_id', uid);
+      if (limits.isNotEmpty) {
+        await sb.rest.from('budget_limits').insert([
+          for (final MapEntry(key: name, value: limit) in limits.entries)
+            {
+              'user_id': uid,
+              'currency': BudgetRepository.currency,
+              'period': Period.month.key,
+              'category': name,
+              'amount': AmountFormatter.formatDisplay(limit),
+            },
+        ]);
+      }
       await sb.rest
           .from('profiles')
           .update({'totals_updated_at': _now().toUtc().toIso8601String()})
@@ -709,6 +788,10 @@ class GroupRepository {
       debugPrint('Koban: shared totals sync failed (${e.runtimeType})');
     }
   }
+
+  /// A category name as the server stores it: 40 characters at most.
+  static String _sharedName(String name) =>
+      name.length > 40 ? name.substring(0, 40) : name;
 
   /// The alias in a `profiles(alias)` value, else `?`.
   static String _alias(Object? profiles) => switch (profiles) {
