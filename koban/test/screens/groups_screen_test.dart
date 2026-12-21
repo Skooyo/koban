@@ -126,6 +126,7 @@ void main() {
       ]),
     );
     backend.on('DELETE', '/rest/v1/shared_totals', empty);
+    backend.on('DELETE', '/rest/v1/budget_limits', empty);
     backend.on('PATCH', '/rest/v1/profiles', empty);
   }
 
@@ -190,12 +191,12 @@ void main() {
     expect(find.text('Compare spending with friends'), findsOneWidget);
     expect(
       find.text(
-        "Members see each other's totals per category, for each week and month.",
+        "Members see each other's totals per category, for each week and month, and each other's monthly budgets.",
       ),
       findsOneWidget,
     );
     expect(
-      find.text('Shared: category totals, week and month'),
+      find.text('Shared: category totals by week and month, and budgets'),
       findsOneWidget,
     );
     expect(
@@ -743,7 +744,7 @@ void main() {
     expect(inDialog('Delete your account?'), findsOneWidget);
     expect(
       inDialog(
-        "This removes you from all your groups and deletes your shared totals from Koban's server. The payments on this phone stay.",
+        "This removes you from all your groups and deletes your shared totals and budgets from Koban's server. The payments on this phone stay.",
       ),
       findsOneWidget,
     );

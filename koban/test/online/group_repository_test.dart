@@ -135,6 +135,8 @@ void main() {
       ]),
     );
     backend.on('DELETE', '/rest/v1/shared_totals', empty);
+    backend.on('DELETE', '/rest/v1/budget_limits', empty);
+    backend.on('POST', '/rest/v1/budget_limits', (r) => http.Response('', 201));
     backend.on('POST', '/rest/v1/shared_totals', (r) => http.Response('', 201));
     backend.on('PATCH', '/rest/v1/profiles', empty);
   }
@@ -648,6 +650,7 @@ void main() {
       'GET /rest/v1/group_members',
       'DELETE /rest/v1/shared_totals',
       'POST /rest/v1/shared_totals',
+      'DELETE /rest/v1/budget_limits',
       'PATCH /rest/v1/profiles',
     ]);
     expect(backend.requests[0].url.queryParameters, {
@@ -655,9 +658,62 @@ void main() {
       'user_id': 'eq.user-1',
     });
     expect(backend.requests[1].url.queryParameters, {'user_id': 'eq.user-1'});
-    expect(jsonDecode(backend.requests[3].body), {
+    expect(jsonDecode(backend.requests[4].body), {
       'totals_updated_at': '2026-11-13T04:00:00.000Z',
     });
+  });
+
+  test('a limit change sends the limits of now by category name, and a rename '
+      'sends the new name', () async {
+    await open(syncDelay: const Duration(milliseconds: 20));
+    readRoutes();
+    syncRoutes();
+    List<http.Request> limitPosts() => [
+      for (final r in backend.requests)
+        if (r.method == 'POST' && r.url.path == '/rest/v1/budget_limits') r,
+    ];
+    repo.start();
+    await until(() => calls().contains('PATCH /rest/v1/profiles'));
+    expect(limitPosts(), isEmpty);
+
+    await s.budgets.setLimit('food', Decimal.parse('500'));
+    await until(() => limitPosts().length == 1);
+    expect(jsonDecode(limitPosts().last.body), [
+      {
+        'user_id': 'user-1',
+        'currency': 'MYR',
+        'period': 'month',
+        'category': 'Food & Dining',
+        'amount': '500.00',
+      },
+    ]);
+    expect(
+      backend.requests
+          .lastWhere(
+            (r) =>
+                r.method == 'DELETE' && r.url.path == '/rest/v1/budget_limits',
+          )
+          .url
+          .queryParameters,
+      {'user_id': 'eq.user-1'},
+    );
+
+    await (s.db.update(s.db.categories)..where((c) => c.id.equals('food')))
+        .write(CategoriesCompanion(name: Value('M' * 45)));
+    await until(() => limitPosts().length == 2);
+    expect(
+      (jsonDecode(limitPosts().last.body) as List).single['category'],
+      'M' * 40,
+    );
+
+    // Removing the last limit clears the server and sends no row.
+    int clears() =>
+        calls().where((c) => c == 'DELETE /rest/v1/budget_limits').length;
+    final before = clears();
+    await s.budgets.clearLimit('food');
+    await until(() => clears() == before + 1);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(limitPosts(), hasLength(2));
   });
 
   // Review Focus 4
@@ -782,6 +838,55 @@ void main() {
       });
     },
   );
+
+  test('loadGroup reads the limits only for the current month', () async {
+    await open();
+    readRoutes();
+    await repo.refresh();
+    backend.on(
+      'GET',
+      '/rest/v1/group_members',
+      (r) => fixture('group_members_select.json'),
+    );
+    backend.on('GET', '/rest/v1/shared_totals', (r) => jsonReply([]));
+    backend.on(
+      'GET',
+      '/rest/v1/budget_limits',
+      (r) => jsonReply([
+        {'user_id': 'user-1', 'category': 'Transport', 'amount': 80.5},
+      ]),
+    );
+    int reads() =>
+        calls().where((c) => c == 'GET /rest/v1/budget_limits').length;
+
+    final now = (await repo.loadGroup('g1', Period.month, 'MYR'))!;
+    expect(
+      {for (final m in now.members) m.userId: m.limits},
+      {
+        'user-1': {'Transport': Decimal.parse('80.5')},
+        'user-2': <String, Decimal>{},
+        'user-3': <String, Decimal>{},
+      },
+    );
+    expect(backend.requests.last.url.queryParameters, {
+      'select': 'user_id,category,amount',
+      'user_id': 'in.("user-1","user-2","user-3")',
+      'currency': 'eq.MYR',
+      'period': 'eq.month',
+    });
+
+    final october = (await repo.loadGroup(
+      'g1',
+      Period.month,
+      'MYR',
+      day: DateTime.utc(2026, 10, 1),
+    ))!;
+    final week = (await repo.loadGroup('g1', Period.week, 'MYR'))!;
+    expect([...october.members, ...week.members].map((m) => m.limits).toSet(), {
+      null,
+    });
+    expect(reads(), 1);
+  });
 
   // Review Focus 2
   test('with Online features off no method sends a request', () async {

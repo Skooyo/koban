@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/app_services.dart';
 import '../../data/database.dart' show Category;
 import '../../rules/amount_formatter.dart';
 import '../../theme/koban_theme.dart';
@@ -124,7 +125,8 @@ class _CategoriesScreenState extends State<CategoriesScreen> {
           Padding(
             padding: const EdgeInsets.only(bottom: 12),
             child: Text(
-              'A monthly limit counts this month’s Spent payments in RM. Empty means no limit.',
+              'A monthly limit counts this month’s Spent payments in RM. Empty means no limit.'
+              '${AppScope.of(context).inGroups.value ? ' Members of your groups see your limits and how close you are.' : ''}',
               style: text.bodyMedium!.copyWith(color: muted),
             ),
           ),

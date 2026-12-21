@@ -14,6 +14,7 @@ import '../../theme/koban_theme.dart';
 import '../../theme/tokens.dart';
 import '../../ui/category_donut.dart';
 import '../../ui/date_labels.dart';
+import '../../ui/budget_lines.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
 import '../../ui/payment_row.dart';
@@ -944,53 +945,6 @@ class _CategoryRow extends StatelessWidget {
     final dotColor = sliceColor(context, item.categoryId);
     final percent = '${(item.fraction * 100).round()}%';
     final b = budget;
-    Widget? budgetLines;
-    if (b != null) {
-      final colors = MoneyColors.of(context);
-      final (barColor, note, noteColor) = switch (b.state) {
-        BudgetState.under => (
-          dotColor,
-          '${rm(b.limit - b.spent)} left',
-          scheme.onSurfaceVariant,
-        ),
-        BudgetState.warn => (
-          colors.warn,
-          '${rm(b.limit - b.spent)} left',
-          colors.warn,
-        ),
-        BudgetState.over => (scheme.error, '${rm(b.over)} over', scheme.error),
-      };
-      budgetLines = Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: ExcludeSemantics(
-              child: RelativeBar(
-                total: b.spent,
-                max: b.limit,
-                color: barColor,
-                height: 6,
-              ),
-            ),
-          ),
-          Wrap(
-            alignment: WrapAlignment.spaceBetween,
-            spacing: 8,
-            children: [
-              Text('${rm(b.spent)} of ${rm(b.limit)}', style: muted),
-              Text(
-                note,
-                style: weighted(
-                  theme.textTheme.bodyMedium!,
-                  b.state == BudgetState.under ? 500 : 800,
-                ).copyWith(color: noteColor),
-              ),
-            ],
-          ),
-        ],
-      );
-    }
     return Semantics(
       selected: selected,
       onTapHint: selected
@@ -1045,7 +999,8 @@ class _CategoryRow extends StatelessWidget {
                     ),
                   ],
                 ),
-                ?budgetLines,
+                if (b != null)
+                  BudgetLines(spent: b.spent, limit: b.limit, color: dotColor),
               ],
             ),
           ),

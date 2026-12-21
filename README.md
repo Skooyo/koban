@@ -79,9 +79,9 @@ The 37-second video has sound. It shows a payment notification that Koban reads,
 ### Groups
 
 - **Groups** compare spending with friends. Sign in with Google, make a group and share its code, or ask to join a friend's group. The group owner approves each request.
-- Members see each other's totals per category, for each week and month. Single payments, shops, times, notes and money in are never shared. To keep one payment out of the group totals, turn off **Count in group totals** on that payment.
+- Members see each other's totals per category, for each week and month, and each other's monthly budgets. Single payments, shops, times, notes and money in are never shared. To keep one payment out of the group totals, turn off **Count in group totals** on that payment.
 - You can be in up to 5 groups. Each group has up to 10 members.
-- **Delete account** removes you from all groups and deletes your shared totals from the server. The payments on your phone stay.
+- **Delete account** removes you from all groups and deletes your shared totals and budgets from the server. The payments on your phone stay.
 - Groups use the invite code from **Settings**.
 
 ### App
