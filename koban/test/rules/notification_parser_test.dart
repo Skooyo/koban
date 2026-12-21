@@ -142,4 +142,65 @@ void main() {
     // The desktop JVM gives null (its \s is ASCII only). Android ICU \s matches U+00A0 like Dart, so 12.50 is the Android result.
     expect(r?.amount, d('12.50'));
   });
+
+  // The formats are the ones Indonesian wallets and banks write, with made-up shops.
+  for (final (text, amount, merchant, type, clear) in [
+    (
+      'Pembayaran Rp 22.200 ke Es Cendol Contoh berhasil',
+      '22200',
+      'Es Cendol Contoh',
+      TransactionType.withdraw,
+      true,
+    ),
+    (
+      'Kamu telah membayar Rp74.000,00 di Warung Contoh pada 21 Des 2026.',
+      '74000',
+      'Warung Contoh',
+      TransactionType.withdraw,
+      true,
+    ),
+    (
+      'You paid IDR 1,250,000.00 to HOTEL CONTOH.',
+      '1250000',
+      'HOTEL CONTOH',
+      TransactionType.withdraw,
+      true,
+    ),
+    (
+      'Kamu menerima Rp 50.000 dari BUDI. Terima kasih!',
+      '50000',
+      'BUDI',
+      TransactionType.receive,
+      true,
+    ),
+    // Both a debit and a credit word: the owner chooses.
+    (
+      'Pembayaran Rp 5.000 ke Parkir Contoh telah diterima',
+      '5000',
+      'Parkir Contoh',
+      TransactionType.withdraw,
+      false,
+    ),
+  ]) {
+    test('rupiah: $text', () {
+      final r = NotificationParser.parse(text)!;
+      expect(r.amount, d(amount));
+      expect(r.currency, 'IDR');
+      expect(r.merchant, merchant);
+      expect(r.transactionType, type);
+      expect(r.directionClear, clear);
+    });
+  }
+
+  test('a text with ringgit and rupiah is the ringgit that the card paid', () {
+    final r = NotificationParser.parse(
+      'You spent RM 6.05 at ES CENDOL CONTOH (IDR 22,200.00).',
+    )!;
+    expect(r.amount, d('6.05'));
+    expect(r.currency, 'MYR');
+  });
+
+  test('the short price of a promotion is not a payment', () {
+    expect(NotificationParser.parse('Diskon sampai Rp 50rb hari ini!'), null);
+  });
 }

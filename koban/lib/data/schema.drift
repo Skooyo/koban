@@ -19,7 +19,9 @@ CREATE TABLE expenses (
     notes TEXT,
     transactionType TEXT NOT NULL MAPPED BY `const TransactionTypeConverter()`,
     countedAmount TEXT MAPPED BY `const MoneyConverter()`,
-    privateToGroups INTEGER NOT NULL MAPPED BY `const BoolConverter()`
+    privateToGroups INTEGER NOT NULL MAPPED BY `const BoolConverter()`,
+    -- Not a Room column: it starts in schema version 4. The trip that the payment counts in, or NULL for the month.
+    tripId TEXT
 );
 
 CREATE TABLE categories (

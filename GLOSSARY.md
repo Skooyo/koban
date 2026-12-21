@@ -16,6 +16,16 @@ _Avoid_: error, failed read
 A second reading of a receipt by Claude, started only when the friend taps "Read with Claude" on a mismatch.
 _Avoid_: LLM mode, AI scan, auto-read
 
+## Trips
+
+**Trip**:
+A name and a range of days whose spending counts apart from the month. Trips do not share days, and only the owner of the phone sees them.
+_Avoid_: travel mode, account, wallet
+
+**Trip rate**:
+How many rupiah RM 1 buys on one trip, typed by the owner. It applies to every rupiah payment of the trip, past ones included.
+_Avoid_: live rate, conversion
+
 ## Access
 
 **Local feature**:

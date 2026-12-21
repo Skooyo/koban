@@ -225,7 +225,7 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
   void runParserTest(String text) {
     _parserResult = switch (PaymentRules.match('', text.trim())) {
       Matched(:final expense) =>
-        'Amount: ${AmountFormatter.currencySymbol(expense.currency)} ${AmountFormatter.formatDisplay(expense.amount)}\n'
+        'Amount: ${AmountFormatter.withSymbol(expense.amount, expense.currency)}\n'
             'Shop: ${expense.merchant ?? '—'}\n'
             'Kind: ${expense.transactionType == TransactionType.receive ? 'Received' : 'Spent'}',
       NoMatch() => 'No rule matched this text',

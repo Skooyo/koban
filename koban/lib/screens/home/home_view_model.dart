@@ -11,11 +11,14 @@ import '../../data/legacy_import.dart';
 import '../../data/subscription_alerts.dart';
 import '../../data/subscription_repository.dart';
 import '../../data/summaries.dart';
+import '../../data/trip_repository.dart';
 import '../../data/user_error.dart';
 import '../../rules/periods.dart';
 import '../../rules/subscription_rules.dart';
 import '../../rules/types.dart';
 import '../../ui/alerts_off_row.dart';
+import '../../ui/money.dart';
+import '../trips/trip_text.dart';
 import 'home_mon.dart';
 
 /// The state of the Home tab: the access status, the 3 period summaries and the category names.
@@ -31,12 +34,17 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
     _subs.add(
       _s.paymentChecks.watchVisible().listen((v) {
         _waitingCount = v.length;
-        _waitingSpent = [
+        Decimal spent({required bool rupiah}) => [
           for (final p in v)
             if (p.transactionType == TransactionType.withdraw &&
-                !p.directionUnclear)
+                !p.directionUnclear &&
+                (p.currency == 'IDR') == rupiah)
               p.amount,
         ].fold(Decimal.zero, (a, b) => a + b);
+        _waitingSpent = rupiahAndRinggit(
+          spent(rupiah: true),
+          spent(rupiah: false),
+        );
         notifyListeners();
       }, onError: onLoadError),
     );
@@ -55,6 +63,12 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
     _subs.add(
       _s.subscriptions.watchMarks().listen((v) {
         _marks = v;
+        notifyListeners();
+      }, onError: onLoadError),
+    );
+    _subs.add(
+      _s.trips.watchSummaries().listen((v) {
+        _trips = v;
         notifyListeners();
       }, onError: onLoadError),
     );
@@ -84,7 +98,8 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
   Map<String, String> _categoryNames = const {};
   bool _hasAnyPayment = true;
   int _waitingCount = 0;
-  Decimal _waitingSpent = Decimal.zero;
+  String _waitingSpent = '';
+  List<TripSummary> _trips = const [];
   int _suggestionCount = 0;
   List<TrackedSubscription> _tracked = const [];
   SubscriptionMarks _marks = SubscriptionMarks.none;
@@ -120,6 +135,30 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
     DateTime(weekStart.year, weekStart.month, weekStart.day - 7),
   ).take(todayIndex + 1).fold(Decimal.zero, (a, b) => a + b);
 
+  /// The trip that is on today. Home shows it in place of the week. Null on every other day.
+  TripSummary? get activeTrip {
+    final now = _s.now().millisecondsSinceEpoch;
+    return _trips.where((t) => t.trip.covers(now)).firstOrNull;
+  }
+
+  /// What the trip that is on cost today, in ringgit.
+  Decimal get tripSpentToday {
+    final (start, end) = PeriodCalculator.range(
+      SpendingPeriod.day,
+      anchor: _s.now(),
+    );
+    return activeTrip?.between(start, end).total ?? Decimal.zero;
+  }
+
+  String? get _tripLine {
+    final t = activeTrip;
+    if (t == null) return null;
+    if (t.total == Decimal.zero) return 'Have a good trip.';
+    final perDay = (t.total / Decimal.fromInt(t.trip.dayNumber(_s.now())))
+        .toDecimal(scaleOnInfinitePrecision: 4);
+    return '${t.trip.name} costs ${rm(perDay)} a day.';
+  }
+
   /// Mon's face and line for the band.
   MonSay get monSay => homeMon(
     trackingOn: _isAccessGranted,
@@ -128,6 +167,7 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
     hasAnyPayment: _hasAnyPayment,
     weekSpent: _week?.total ?? Decimal.zero,
     lastWeekSoFar: lastWeekSoFar,
+    tripLine: _tripLine,
   );
 
   /// Waiting payments. Home shows a row when there is one or more.
@@ -144,8 +184,9 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
   SubscriptionPeriod? subscriptionOf(Expense e) =>
       _marks.of(e.merchant)?.period;
 
-  /// The sum of the waiting payments that are Spent. Zero when none is known to be Spent.
-  Decimal get waitingSpent => _waitingSpent;
+  /// The sum of the waiting payments that are Spent, such as "Rp 22.200 and RM 17.90".
+  /// Empty when none is known to be Spent.
+  String get waitingSpent => _waitingSpent;
 
   /// True when the owner chose the payment apps and chose none.
   bool get listensToNoApp =>

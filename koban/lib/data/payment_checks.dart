@@ -10,6 +10,7 @@ import 'database.dart';
 import 'expense_dedup.dart';
 import 'expense_repository.dart';
 import 'pending_payment_repository.dart';
+import 'trip_repository.dart';
 
 enum ConfirmResult { saved, alreadySaved, dropped }
 
@@ -41,6 +42,7 @@ class PaymentChecks {
   final ExpenseRepository _expenses;
   final int Function() _now;
   final Duration _hold;
+  late final _trips = TripRepository(_db);
 
   // ponytail: kept in memory, so an app restart before the save ticks the box again.
   // The box shows again then, so the owner sees it. Upgrade: a column on pending_payments.
@@ -51,6 +53,14 @@ class PaymentChecks {
 
   void setOneOff(String id, bool on) =>
       on ? _oneOff.add(id) : _oneOff.remove(id);
+
+  // ponytail: in memory for the same reason, with the same upgrade.
+  final _tripChoice = <String, String>{};
+
+  /// Where the owner said the card counts: a trip id, [monthChoice], or null for no pick.
+  String? tripChoiceOf(String id) => _tripChoice[id];
+
+  void setTripChoice(String id, String choice) => _tripChoice[id] = choice;
 
   /// The hold and Undo window: 6000 ms (DESIGN.md; 0.1.1 had 4000 ms).
   Duration get holdWindow => _hold;
@@ -133,6 +143,7 @@ class PaymentChecks {
                     amount: amount,
                     merchant: p.merchant,
                     postTime: p.notificationPostTime,
+                    currency: p.currency,
                   ),
             edited: true,
           ),
@@ -208,11 +219,16 @@ class PaymentChecks {
             _db.pendingPayments,
           )..where((t) => t.id.equals(id))).getSingleOrNull();
           if (payment == null) continue;
+          final place = await _trips.placeOfPending(payment, _tripChoice[id]);
+          // The screen does not save such a card. If its trip went away since, the card stays.
+          if (entry.save && place.blocks(payment.currency)) continue;
+          _tripChoice.remove(id);
           final oneOff = _oneOff.remove(id);
           if (entry.save) {
             final inserted = await _expenses.saveConfirmed(
               payment,
               oneOff: oneOff,
+              place: place,
             );
             // A payment covers the card in both outcomes, so the card goes.
             await _deleteCard(payment.id);

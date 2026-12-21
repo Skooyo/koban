@@ -87,10 +87,10 @@ DELETE FROM split_debts WHERE billId = :billId;
 deleteBill:
 DELETE FROM split_bills WHERE id = :billId;
 
--- ExpenseDao.getRecentByType: active rows of one type since :since that no split has adjusted yet, newest first.
+-- ExpenseDao.getRecentByType: active ringgit rows of one type since :since that no split has adjusted yet, newest first.
 recentByType:
 SELECT * FROM expenses
-WHERE status != 'DISMISSED' AND transactionType = :type
+WHERE status != 'DISMISSED' AND currency = 'MYR' AND transactionType = :type
 AND countedAmount IS NULL AND notificationPostTime >= :since
 ORDER BY notificationPostTime DESC;
 

@@ -50,11 +50,15 @@ void main() {
       for (final t in fixtureCounts.keys) {
         final rows = [
           for (final r in await db.customSelect('SELECT * FROM $t').get())
-            r.data.values.toList(),
+            // Version 4 adds expenses.tripId, which is NULL for every old row.
+            [
+              for (final c in r.data.entries)
+                if (c.key != 'tripId') c.value,
+            ],
         ];
         expect(rows, rowsBefore[t], reason: t);
       }
-      expect(await userVersion(db), 3);
+      expect(await userVersion(db), 4);
 
       // The new table works on the upgraded file.
       final repo = BudgetRepository(db, now: () => DateTime.utc(2026, 11, 20));
@@ -63,11 +67,12 @@ void main() {
     },
   );
 
-  test('a new database starts at version 3 with the tables', () async {
+  test('a new database starts at version 4 with the tables', () async {
     final db = KobanDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(await userVersion(db), 3);
+    expect(await userVersion(db), 4);
     expect(await db.allLimitRows('MYR').get(), isEmpty);
     expect(await db.select(db.subscriptions).get(), isEmpty);
+    expect(await db.allTrips().get(), isEmpty);
   });
 }

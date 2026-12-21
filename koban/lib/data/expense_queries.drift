@@ -5,6 +5,8 @@ import 'schema.drift';
 -- Each money total is CAST(<Room expression> AS TEXT), so MoneyConverter reads text, not a REAL.
 -- HAVING and ORDER BY keep the number expression: the text of the alias would sort as text.
 -- recentByType and expenseById are in split_queries.drift.
+-- Payments of a trip (tripId) stay out of every total and range. allActive still has them,
+-- and monthlyTotals keeps a row for a month that has only trip payments.
 
 anyExpense:
 SELECT EXISTS(SELECT 1 FROM expenses WHERE status != 'DISMISSED') AS anyExpense;
@@ -17,17 +19,17 @@ SELECT CAST(COALESCE(SUM(
     CASE WHEN transactionType = 'RECEIVE' THEN 0 ELSE COALESCE(countedAmount, amount) END
 ), 0) AS TEXT) MAPPED BY `const MoneyConverter()` AS total
 FROM expenses
-WHERE status != 'DISMISSED'
+WHERE status != 'DISMISSED' AND tripId IS NULL
 AND notificationPostTime >= :start AND notificationPostTime < :end;
 
 receivedForRange:
 SELECT CAST(COALESCE(SUM(amount), 0) AS TEXT) MAPPED BY `const MoneyConverter()` AS total
 FROM expenses
-WHERE status != 'DISMISSED' AND transactionType = 'RECEIVE'
+WHERE status != 'DISMISSED' AND tripId IS NULL AND transactionType = 'RECEIVE'
 AND notificationPostTime >= :start AND notificationPostTime < :end;
 
 inRange:
-SELECT * FROM expenses WHERE status != 'DISMISSED'
+SELECT * FROM expenses WHERE status != 'DISMISSED' AND tripId IS NULL
 AND notificationPostTime >= :start AND notificationPostTime < :end
 ORDER BY notificationPostTime DESC;
 
@@ -38,7 +40,7 @@ CAST(COALESCE(SUM(
 ), 0) AS TEXT) MAPPED BY `const MoneyConverter()` AS total,
 SUM(CASE WHEN transactionType = 'RECEIVE' THEN 0 ELSE 1 END) AS spentCount
 FROM expenses
-WHERE status != 'DISMISSED'
+WHERE status != 'DISMISSED' AND tripId IS NULL
 AND notificationPostTime >= :start AND notificationPostTime < :end
 GROUP BY categoryId
 HAVING COALESCE(SUM(
@@ -53,9 +55,9 @@ SELECT
     (CAST(strftime('%Y', notificationPostTime / 1000, 'unixepoch', 'localtime') AS INTEGER) * 100
     + CAST(strftime('%m', notificationPostTime / 1000, 'unixepoch', 'localtime') AS INTEGER)) AS yearMonth,
     CAST(COALESCE(SUM(
-        CASE WHEN transactionType = 'RECEIVE' THEN 0 ELSE COALESCE(countedAmount, amount) END
+        CASE WHEN transactionType = 'RECEIVE' OR tripId IS NOT NULL THEN 0 ELSE COALESCE(countedAmount, amount) END
     ), 0) AS TEXT) MAPPED BY `const MoneyConverter()` AS total,
-    CAST(COALESCE(SUM(CASE WHEN transactionType = 'RECEIVE' THEN amount ELSE 0 END), 0) AS TEXT) MAPPED BY `const MoneyConverter()` AS received
+    CAST(COALESCE(SUM(CASE WHEN transactionType = 'RECEIVE' AND tripId IS NULL THEN amount ELSE 0 END), 0) AS TEXT) MAPPED BY `const MoneyConverter()` AS received
 FROM expenses
 WHERE status != 'DISMISSED'
 GROUP BY yearMonth
@@ -66,7 +68,7 @@ SELECT CAST(COALESCE(SUM(
     CASE WHEN transactionType = 'RECEIVE' THEN 0 ELSE COALESCE(countedAmount, amount) END
 ), 0) AS TEXT) MAPPED BY `const MoneyConverter()` AS total
 FROM expenses
-WHERE status != 'DISMISSED'
+WHERE status != 'DISMISSED' AND tripId IS NULL
 AND notificationPostTime >= :start AND notificationPostTime < :end;
 
 allCategories:

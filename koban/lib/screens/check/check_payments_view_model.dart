@@ -8,6 +8,7 @@ import '../../data/category_repository.dart';
 import '../../data/database.dart';
 import '../../data/payment_checks.dart';
 import '../../data/subscription_repository.dart';
+import '../../data/trip_repository.dart';
 import '../../data/user_error.dart';
 import '../../rules/amount_formatter.dart';
 import '../../rules/subscription_rules.dart';
@@ -25,6 +26,9 @@ class CheckCard {
     required this.categoryId,
     required this.categoryName,
     this.shopDefaultId,
+    this.trips = const [],
+    this.place = const TripPlace(null),
+    this.tripOfDate,
   });
 
   final PendingPayment payment;
@@ -34,6 +38,18 @@ class CheckCard {
 
   /// The category the shop gets by default. Null when Koban has none for it.
   final String? shopDefaultId;
+
+  /// The trips the payment can go into. Empty hides the choice.
+  final List<Trip> trips;
+
+  /// Where the payment goes when it is saved.
+  final TripPlace place;
+
+  /// The trip of the date of the payment, also when it has no rate.
+  final Trip? tripOfDate;
+
+  /// True for a rupiah payment with no rate: it cannot be saved yet.
+  bool get needsRate => place.blocks(payment.currency);
 }
 
 /// What the owner did with a "Looks like a subscription" card.
@@ -71,6 +87,12 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
         }, onError: onLoadError),
       )
       ..add(
+        _s.trips.watchAll().listen((list) {
+          _trips = list;
+          _build();
+        }, onError: onLoadError),
+      )
+      ..add(
         _s.subscriptions.watchSuggestions().listen((list) {
           _suggestions = list;
           for (final c in list) {
@@ -92,6 +114,7 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
   final List<StreamSubscription<Object?>> _subs = [];
   final Map<String, String> _appNames = {};
   List<Category>? _categories;
+  List<Trip>? _trips;
   List<PendingPayment>? _rows;
   int _generation = 0;
   bool _disposed = false;
@@ -156,7 +179,8 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
   Future<void> _build() async {
     final rows = _rows;
     final categories = _categories;
-    if (rows == null || categories == null) return;
+    final trips = _trips;
+    if (rows == null || categories == null || trips == null) return;
     final generation = ++_generation;
     final names = {for (final c in categories) c.id: c.name};
     final missing = {
@@ -192,6 +216,16 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
           categoryId: known,
           categoryName: names[known] ?? CategoryRepository.uncategorizedName,
           shopDefaultId: shopDefault,
+          trips: trips.choicesFor(
+            p.notificationPostTime,
+            now: _s.now(),
+            currency: p.currency,
+          ),
+          place: await _s.trips.placeOfPending(
+            p,
+            _s.paymentChecks.tripChoiceOf(p.id),
+          ),
+          tripOfDate: trips.covering(p.notificationPostTime),
         ),
       );
     }
@@ -300,11 +334,18 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
     notifyListeners();
   }
 
+  /// The owner picked where the card [id] counts: a trip id, or [monthChoice].
+  void setTripChoice(String id, String choice) {
+    _s.paymentChecks.setTripChoice(id, choice);
+    _build();
+  }
+
   /// True when Koban is sure of every field of the card: the direction, the shop,
   /// a known message format, a category, and not a wallet top-up.
   static bool isSure(CheckCard c) {
     final p = c.payment;
     return !p.directionUnclear &&
+        !c.needsRate &&
         p.format != CaptureFormat.unknown &&
         !looksLikeTopUp(p.rawNotificationText) &&
         (p.merchant ?? '').trim().isNotEmpty &&
@@ -326,8 +367,7 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
     if (payment == null) return;
     final what =
         payment.merchant ??
-        '${AmountFormatter.currencySymbol(payment.currency)} '
-            '${AmountFormatter.formatGrouped(payment.amount)}';
+        AmountFormatter.withSymbol(payment.amount, payment.currency);
     _hold([id], '${save ? 'Payment saved' : 'Not a payment'}: $what', save);
   }
 

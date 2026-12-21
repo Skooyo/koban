@@ -118,6 +118,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onTap: () => openSubscriptions(context),
                         ),
                         KobanRow(
+                          title: 'Trips',
+                          subtitle: 'Keep trip spending out of your month',
+                          leading: const RowIcon(Icons.luggage),
+                          showChevron: true,
+                          onTap: () => openTrips(context),
+                        ),
+                        KobanRow(
                           title: 'Online features',
                           subtitle: !online
                               ? 'Off'

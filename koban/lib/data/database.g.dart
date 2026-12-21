@@ -3,6 +3,1410 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class Trips extends Table with TableInfo<Trips, Trip> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Trips(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _nameMeta = const VerificationMeta('name');
+  late final GeneratedColumn<String> name = GeneratedColumn<String>(
+    'name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _startDayMeta = const VerificationMeta(
+    'startDay',
+  );
+  late final GeneratedColumn<String> startDay = GeneratedColumn<String>(
+    'startDay',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _endDayMeta = const VerificationMeta('endDay');
+  late final GeneratedColumn<String> endDay = GeneratedColumn<String>(
+    'endDay',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumnWithTypeConverter<Decimal?, String> rupiahRate =
+      GeneratedColumn<String>(
+        'rupiahRate',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      ).withConverter<Decimal?>(Trips.$converterrupiahRaten);
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    name,
+    startDay,
+    endDay,
+    rupiahRate,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'trips';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Trip> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('name')) {
+      context.handle(
+        _nameMeta,
+        name.isAcceptableOrUnknown(data['name']!, _nameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_nameMeta);
+    }
+    if (data.containsKey('startDay')) {
+      context.handle(
+        _startDayMeta,
+        startDay.isAcceptableOrUnknown(data['startDay']!, _startDayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startDayMeta);
+    }
+    if (data.containsKey('endDay')) {
+      context.handle(
+        _endDayMeta,
+        endDay.isAcceptableOrUnknown(data['endDay']!, _endDayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endDayMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Trip map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Trip(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      name: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}name'],
+      )!,
+      startDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}startDay'],
+      )!,
+      endDay: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}endDay'],
+      )!,
+      rupiahRate: Trips.$converterrupiahRaten.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}rupiahRate'],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Trips createAlias(String alias) {
+    return Trips(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $converterrupiahRate =
+      const MoneyConverter();
+  static TypeConverter<Decimal?, String?> $converterrupiahRaten =
+      NullAwareTypeConverter.wrap($converterrupiahRate);
+  @override
+  List<String> get customConstraints => const ['CHECK(endDay >= startDay)'];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class Trip extends DataClass implements Insertable<Trip> {
+  final String id;
+  final String name;
+  final String startDay;
+  final String endDay;
+  final Decimal? rupiahRate;
+  const Trip({
+    required this.id,
+    required this.name,
+    required this.startDay,
+    required this.endDay,
+    this.rupiahRate,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    map['name'] = Variable<String>(name);
+    map['startDay'] = Variable<String>(startDay);
+    map['endDay'] = Variable<String>(endDay);
+    if (!nullToAbsent || rupiahRate != null) {
+      map['rupiahRate'] = Variable<String>(
+        Trips.$converterrupiahRaten.toSql(rupiahRate),
+      );
+    }
+    return map;
+  }
+
+  TripsCompanion toCompanion(bool nullToAbsent) {
+    return TripsCompanion(
+      id: Value(id),
+      name: Value(name),
+      startDay: Value(startDay),
+      endDay: Value(endDay),
+      rupiahRate: rupiahRate == null && nullToAbsent
+          ? const Value.absent()
+          : Value(rupiahRate),
+    );
+  }
+
+  factory Trip.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Trip(
+      id: serializer.fromJson<String>(json['id']),
+      name: serializer.fromJson<String>(json['name']),
+      startDay: serializer.fromJson<String>(json['startDay']),
+      endDay: serializer.fromJson<String>(json['endDay']),
+      rupiahRate: serializer.fromJson<Decimal?>(json['rupiahRate']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'name': serializer.toJson<String>(name),
+      'startDay': serializer.toJson<String>(startDay),
+      'endDay': serializer.toJson<String>(endDay),
+      'rupiahRate': serializer.toJson<Decimal?>(rupiahRate),
+    };
+  }
+
+  Trip copyWith({
+    String? id,
+    String? name,
+    String? startDay,
+    String? endDay,
+    Value<Decimal?> rupiahRate = const Value.absent(),
+  }) => Trip(
+    id: id ?? this.id,
+    name: name ?? this.name,
+    startDay: startDay ?? this.startDay,
+    endDay: endDay ?? this.endDay,
+    rupiahRate: rupiahRate.present ? rupiahRate.value : this.rupiahRate,
+  );
+  Trip copyWithCompanion(TripsCompanion data) {
+    return Trip(
+      id: data.id.present ? data.id.value : this.id,
+      name: data.name.present ? data.name.value : this.name,
+      startDay: data.startDay.present ? data.startDay.value : this.startDay,
+      endDay: data.endDay.present ? data.endDay.value : this.endDay,
+      rupiahRate: data.rupiahRate.present
+          ? data.rupiahRate.value
+          : this.rupiahRate,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Trip(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('startDay: $startDay, ')
+          ..write('endDay: $endDay, ')
+          ..write('rupiahRate: $rupiahRate')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(id, name, startDay, endDay, rupiahRate);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Trip &&
+          other.id == this.id &&
+          other.name == this.name &&
+          other.startDay == this.startDay &&
+          other.endDay == this.endDay &&
+          other.rupiahRate == this.rupiahRate);
+}
+
+class TripsCompanion extends UpdateCompanion<Trip> {
+  final Value<String> id;
+  final Value<String> name;
+  final Value<String> startDay;
+  final Value<String> endDay;
+  final Value<Decimal?> rupiahRate;
+  final Value<int> rowid;
+  const TripsCompanion({
+    this.id = const Value.absent(),
+    this.name = const Value.absent(),
+    this.startDay = const Value.absent(),
+    this.endDay = const Value.absent(),
+    this.rupiahRate = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TripsCompanion.insert({
+    required String id,
+    required String name,
+    required String startDay,
+    required String endDay,
+    this.rupiahRate = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       name = Value(name),
+       startDay = Value(startDay),
+       endDay = Value(endDay);
+  static Insertable<Trip> custom({
+    Expression<String>? id,
+    Expression<String>? name,
+    Expression<String>? startDay,
+    Expression<String>? endDay,
+    Expression<String>? rupiahRate,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (name != null) 'name': name,
+      if (startDay != null) 'startDay': startDay,
+      if (endDay != null) 'endDay': endDay,
+      if (rupiahRate != null) 'rupiahRate': rupiahRate,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TripsCompanion copyWith({
+    Value<String>? id,
+    Value<String>? name,
+    Value<String>? startDay,
+    Value<String>? endDay,
+    Value<Decimal?>? rupiahRate,
+    Value<int>? rowid,
+  }) {
+    return TripsCompanion(
+      id: id ?? this.id,
+      name: name ?? this.name,
+      startDay: startDay ?? this.startDay,
+      endDay: endDay ?? this.endDay,
+      rupiahRate: rupiahRate ?? this.rupiahRate,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (name.present) {
+      map['name'] = Variable<String>(name.value);
+    }
+    if (startDay.present) {
+      map['startDay'] = Variable<String>(startDay.value);
+    }
+    if (endDay.present) {
+      map['endDay'] = Variable<String>(endDay.value);
+    }
+    if (rupiahRate.present) {
+      map['rupiahRate'] = Variable<String>(
+        Trips.$converterrupiahRaten.toSql(rupiahRate.value),
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TripsCompanion(')
+          ..write('id: $id, ')
+          ..write('name: $name, ')
+          ..write('startDay: $startDay, ')
+          ..write('endDay: $endDay, ')
+          ..write('rupiahRate: $rupiahRate, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Expenses extends Table with TableInfo<Expenses, Expense> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  Expenses(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  late final GeneratedColumn<String> id = GeneratedColumn<String>(
+    'id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  late final GeneratedColumnWithTypeConverter<Decimal, String> amount =
+      GeneratedColumn<String>(
+        'amount',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      ).withConverter<Decimal>(Expenses.$converteramount);
+  static const VerificationMeta _currencyMeta = const VerificationMeta(
+    'currency',
+  );
+  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
+    'currency',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _merchantMeta = const VerificationMeta(
+    'merchant',
+  );
+  late final GeneratedColumn<String> merchant = GeneratedColumn<String>(
+    'merchant',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _rawNotificationTextMeta =
+      const VerificationMeta('rawNotificationText');
+  late final GeneratedColumn<String> rawNotificationText =
+      GeneratedColumn<String>(
+        'rawNotificationText',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      );
+  static const VerificationMeta _sourcePackageMeta = const VerificationMeta(
+    'sourcePackage',
+  );
+  late final GeneratedColumn<String> sourcePackage = GeneratedColumn<String>(
+    'sourcePackage',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _notificationPostTimeMeta =
+      const VerificationMeta('notificationPostTime');
+  late final GeneratedColumn<int> notificationPostTime = GeneratedColumn<int>(
+    'notificationPostTime',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _createdAtMeta = const VerificationMeta(
+    'createdAt',
+  );
+  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
+    'createdAt',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _dedupKeyMeta = const VerificationMeta(
+    'dedupKey',
+  );
+  late final GeneratedColumn<String> dedupKey = GeneratedColumn<String>(
+    'dedupKey',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  late final GeneratedColumnWithTypeConverter<ExpenseStatus, String> status =
+      GeneratedColumn<String>(
+        'status',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      ).withConverter<ExpenseStatus>(Expenses.$converterstatus);
+  late final GeneratedColumnWithTypeConverter<ParseConfidence, String>
+  confidence = GeneratedColumn<String>(
+    'confidence',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  ).withConverter<ParseConfidence>(Expenses.$converterconfidence);
+  static const VerificationMeta _notificationKeyMeta = const VerificationMeta(
+    'notificationKey',
+  );
+  late final GeneratedColumn<String> notificationKey = GeneratedColumn<String>(
+    'notificationKey',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
+    'categoryId',
+  );
+  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
+    'categoryId',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  late final GeneratedColumnWithTypeConverter<TransactionType, String>
+  transactionType = GeneratedColumn<String>(
+    'transactionType',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  ).withConverter<TransactionType>(Expenses.$convertertransactionType);
+  late final GeneratedColumnWithTypeConverter<Decimal?, String> countedAmount =
+      GeneratedColumn<String>(
+        'countedAmount',
+        aliasedName,
+        true,
+        type: DriftSqlType.string,
+        requiredDuringInsert: false,
+        $customConstraints: '',
+      ).withConverter<Decimal?>(Expenses.$convertercountedAmountn);
+  late final GeneratedColumnWithTypeConverter<bool, int> privateToGroups =
+      GeneratedColumn<int>(
+        'privateToGroups',
+        aliasedName,
+        false,
+        type: DriftSqlType.int,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      ).withConverter<bool>(Expenses.$converterprivateToGroups);
+  static const VerificationMeta _tripIdMeta = const VerificationMeta('tripId');
+  late final GeneratedColumn<String> tripId = GeneratedColumn<String>(
+    'tripId',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    amount,
+    currency,
+    merchant,
+    rawNotificationText,
+    sourcePackage,
+    notificationPostTime,
+    createdAt,
+    dedupKey,
+    status,
+    confidence,
+    notificationKey,
+    categoryId,
+    notes,
+    transactionType,
+    countedAmount,
+    privateToGroups,
+    tripId,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'expenses';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<Expense> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    } else if (isInserting) {
+      context.missing(_idMeta);
+    }
+    if (data.containsKey('currency')) {
+      context.handle(
+        _currencyMeta,
+        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_currencyMeta);
+    }
+    if (data.containsKey('merchant')) {
+      context.handle(
+        _merchantMeta,
+        merchant.isAcceptableOrUnknown(data['merchant']!, _merchantMeta),
+      );
+    }
+    if (data.containsKey('rawNotificationText')) {
+      context.handle(
+        _rawNotificationTextMeta,
+        rawNotificationText.isAcceptableOrUnknown(
+          data['rawNotificationText']!,
+          _rawNotificationTextMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_rawNotificationTextMeta);
+    }
+    if (data.containsKey('sourcePackage')) {
+      context.handle(
+        _sourcePackageMeta,
+        sourcePackage.isAcceptableOrUnknown(
+          data['sourcePackage']!,
+          _sourcePackageMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_sourcePackageMeta);
+    }
+    if (data.containsKey('notificationPostTime')) {
+      context.handle(
+        _notificationPostTimeMeta,
+        notificationPostTime.isAcceptableOrUnknown(
+          data['notificationPostTime']!,
+          _notificationPostTimeMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_notificationPostTimeMeta);
+    }
+    if (data.containsKey('createdAt')) {
+      context.handle(
+        _createdAtMeta,
+        createdAt.isAcceptableOrUnknown(data['createdAt']!, _createdAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_createdAtMeta);
+    }
+    if (data.containsKey('dedupKey')) {
+      context.handle(
+        _dedupKeyMeta,
+        dedupKey.isAcceptableOrUnknown(data['dedupKey']!, _dedupKeyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dedupKeyMeta);
+    }
+    if (data.containsKey('notificationKey')) {
+      context.handle(
+        _notificationKeyMeta,
+        notificationKey.isAcceptableOrUnknown(
+          data['notificationKey']!,
+          _notificationKeyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('categoryId')) {
+      context.handle(
+        _categoryIdMeta,
+        categoryId.isAcceptableOrUnknown(data['categoryId']!, _categoryIdMeta),
+      );
+    }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
+    if (data.containsKey('tripId')) {
+      context.handle(
+        _tripIdMeta,
+        tripId.isAcceptableOrUnknown(data['tripId']!, _tripIdMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  Expense map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return Expense(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}id'],
+      )!,
+      amount: Expenses.$converteramount.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}amount'],
+        )!,
+      ),
+      currency: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}currency'],
+      )!,
+      merchant: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}merchant'],
+      ),
+      rawNotificationText: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}rawNotificationText'],
+      )!,
+      sourcePackage: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sourcePackage'],
+      )!,
+      notificationPostTime: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}notificationPostTime'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}createdAt'],
+      )!,
+      dedupKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}dedupKey'],
+      )!,
+      status: Expenses.$converterstatus.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}status'],
+        )!,
+      ),
+      confidence: Expenses.$converterconfidence.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}confidence'],
+        )!,
+      ),
+      notificationKey: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notificationKey'],
+      ),
+      categoryId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}categoryId'],
+      ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
+      transactionType: Expenses.$convertertransactionType.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}transactionType'],
+        )!,
+      ),
+      countedAmount: Expenses.$convertercountedAmountn.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.string,
+          data['${effectivePrefix}countedAmount'],
+        ),
+      ),
+      privateToGroups: Expenses.$converterprivateToGroups.fromSql(
+        attachedDatabase.typeMapping.read(
+          DriftSqlType.int,
+          data['${effectivePrefix}privateToGroups'],
+        )!,
+      ),
+      tripId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tripId'],
+      ),
+    );
+  }
+
+  @override
+  Expenses createAlias(String alias) {
+    return Expenses(attachedDatabase, alias);
+  }
+
+  static TypeConverter<Decimal, String> $converteramount =
+      const MoneyConverter();
+  static TypeConverter<ExpenseStatus, String> $converterstatus =
+      const ExpenseStatusConverter();
+  static TypeConverter<ParseConfidence, String> $converterconfidence =
+      const ParseConfidenceConverter();
+  static TypeConverter<TransactionType, String> $convertertransactionType =
+      const TransactionTypeConverter();
+  static TypeConverter<Decimal, String> $convertercountedAmount =
+      const MoneyConverter();
+  static TypeConverter<Decimal?, String?> $convertercountedAmountn =
+      NullAwareTypeConverter.wrap($convertercountedAmount);
+  static TypeConverter<bool, int> $converterprivateToGroups =
+      const BoolConverter();
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class Expense extends DataClass implements Insertable<Expense> {
+  final String id;
+  final Decimal amount;
+  final String currency;
+  final String? merchant;
+  final String rawNotificationText;
+  final String sourcePackage;
+  final int notificationPostTime;
+  final int createdAt;
+  final String dedupKey;
+  final ExpenseStatus status;
+  final ParseConfidence confidence;
+  final String? notificationKey;
+  final String? categoryId;
+  final String? notes;
+  final TransactionType transactionType;
+  final Decimal? countedAmount;
+  final bool privateToGroups;
+
+  /// Not a Room column: it starts in schema version 4. The trip that the payment counts in, or NULL for the month.
+  final String? tripId;
+  const Expense({
+    required this.id,
+    required this.amount,
+    required this.currency,
+    this.merchant,
+    required this.rawNotificationText,
+    required this.sourcePackage,
+    required this.notificationPostTime,
+    required this.createdAt,
+    required this.dedupKey,
+    required this.status,
+    required this.confidence,
+    this.notificationKey,
+    this.categoryId,
+    this.notes,
+    required this.transactionType,
+    this.countedAmount,
+    required this.privateToGroups,
+    this.tripId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<String>(id);
+    {
+      map['amount'] = Variable<String>(Expenses.$converteramount.toSql(amount));
+    }
+    map['currency'] = Variable<String>(currency);
+    if (!nullToAbsent || merchant != null) {
+      map['merchant'] = Variable<String>(merchant);
+    }
+    map['rawNotificationText'] = Variable<String>(rawNotificationText);
+    map['sourcePackage'] = Variable<String>(sourcePackage);
+    map['notificationPostTime'] = Variable<int>(notificationPostTime);
+    map['createdAt'] = Variable<int>(createdAt);
+    map['dedupKey'] = Variable<String>(dedupKey);
+    {
+      map['status'] = Variable<String>(Expenses.$converterstatus.toSql(status));
+    }
+    {
+      map['confidence'] = Variable<String>(
+        Expenses.$converterconfidence.toSql(confidence),
+      );
+    }
+    if (!nullToAbsent || notificationKey != null) {
+      map['notificationKey'] = Variable<String>(notificationKey);
+    }
+    if (!nullToAbsent || categoryId != null) {
+      map['categoryId'] = Variable<String>(categoryId);
+    }
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
+    {
+      map['transactionType'] = Variable<String>(
+        Expenses.$convertertransactionType.toSql(transactionType),
+      );
+    }
+    if (!nullToAbsent || countedAmount != null) {
+      map['countedAmount'] = Variable<String>(
+        Expenses.$convertercountedAmountn.toSql(countedAmount),
+      );
+    }
+    {
+      map['privateToGroups'] = Variable<int>(
+        Expenses.$converterprivateToGroups.toSql(privateToGroups),
+      );
+    }
+    if (!nullToAbsent || tripId != null) {
+      map['tripId'] = Variable<String>(tripId);
+    }
+    return map;
+  }
+
+  ExpensesCompanion toCompanion(bool nullToAbsent) {
+    return ExpensesCompanion(
+      id: Value(id),
+      amount: Value(amount),
+      currency: Value(currency),
+      merchant: merchant == null && nullToAbsent
+          ? const Value.absent()
+          : Value(merchant),
+      rawNotificationText: Value(rawNotificationText),
+      sourcePackage: Value(sourcePackage),
+      notificationPostTime: Value(notificationPostTime),
+      createdAt: Value(createdAt),
+      dedupKey: Value(dedupKey),
+      status: Value(status),
+      confidence: Value(confidence),
+      notificationKey: notificationKey == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notificationKey),
+      categoryId: categoryId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(categoryId),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
+      transactionType: Value(transactionType),
+      countedAmount: countedAmount == null && nullToAbsent
+          ? const Value.absent()
+          : Value(countedAmount),
+      privateToGroups: Value(privateToGroups),
+      tripId: tripId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(tripId),
+    );
+  }
+
+  factory Expense.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return Expense(
+      id: serializer.fromJson<String>(json['id']),
+      amount: serializer.fromJson<Decimal>(json['amount']),
+      currency: serializer.fromJson<String>(json['currency']),
+      merchant: serializer.fromJson<String?>(json['merchant']),
+      rawNotificationText: serializer.fromJson<String>(
+        json['rawNotificationText'],
+      ),
+      sourcePackage: serializer.fromJson<String>(json['sourcePackage']),
+      notificationPostTime: serializer.fromJson<int>(
+        json['notificationPostTime'],
+      ),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      dedupKey: serializer.fromJson<String>(json['dedupKey']),
+      status: serializer.fromJson<ExpenseStatus>(json['status']),
+      confidence: serializer.fromJson<ParseConfidence>(json['confidence']),
+      notificationKey: serializer.fromJson<String?>(json['notificationKey']),
+      categoryId: serializer.fromJson<String?>(json['categoryId']),
+      notes: serializer.fromJson<String?>(json['notes']),
+      transactionType: serializer.fromJson<TransactionType>(
+        json['transactionType'],
+      ),
+      countedAmount: serializer.fromJson<Decimal?>(json['countedAmount']),
+      privateToGroups: serializer.fromJson<bool>(json['privateToGroups']),
+      tripId: serializer.fromJson<String?>(json['tripId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<String>(id),
+      'amount': serializer.toJson<Decimal>(amount),
+      'currency': serializer.toJson<String>(currency),
+      'merchant': serializer.toJson<String?>(merchant),
+      'rawNotificationText': serializer.toJson<String>(rawNotificationText),
+      'sourcePackage': serializer.toJson<String>(sourcePackage),
+      'notificationPostTime': serializer.toJson<int>(notificationPostTime),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'dedupKey': serializer.toJson<String>(dedupKey),
+      'status': serializer.toJson<ExpenseStatus>(status),
+      'confidence': serializer.toJson<ParseConfidence>(confidence),
+      'notificationKey': serializer.toJson<String?>(notificationKey),
+      'categoryId': serializer.toJson<String?>(categoryId),
+      'notes': serializer.toJson<String?>(notes),
+      'transactionType': serializer.toJson<TransactionType>(transactionType),
+      'countedAmount': serializer.toJson<Decimal?>(countedAmount),
+      'privateToGroups': serializer.toJson<bool>(privateToGroups),
+      'tripId': serializer.toJson<String?>(tripId),
+    };
+  }
+
+  Expense copyWith({
+    String? id,
+    Decimal? amount,
+    String? currency,
+    Value<String?> merchant = const Value.absent(),
+    String? rawNotificationText,
+    String? sourcePackage,
+    int? notificationPostTime,
+    int? createdAt,
+    String? dedupKey,
+    ExpenseStatus? status,
+    ParseConfidence? confidence,
+    Value<String?> notificationKey = const Value.absent(),
+    Value<String?> categoryId = const Value.absent(),
+    Value<String?> notes = const Value.absent(),
+    TransactionType? transactionType,
+    Value<Decimal?> countedAmount = const Value.absent(),
+    bool? privateToGroups,
+    Value<String?> tripId = const Value.absent(),
+  }) => Expense(
+    id: id ?? this.id,
+    amount: amount ?? this.amount,
+    currency: currency ?? this.currency,
+    merchant: merchant.present ? merchant.value : this.merchant,
+    rawNotificationText: rawNotificationText ?? this.rawNotificationText,
+    sourcePackage: sourcePackage ?? this.sourcePackage,
+    notificationPostTime: notificationPostTime ?? this.notificationPostTime,
+    createdAt: createdAt ?? this.createdAt,
+    dedupKey: dedupKey ?? this.dedupKey,
+    status: status ?? this.status,
+    confidence: confidence ?? this.confidence,
+    notificationKey: notificationKey.present
+        ? notificationKey.value
+        : this.notificationKey,
+    categoryId: categoryId.present ? categoryId.value : this.categoryId,
+    notes: notes.present ? notes.value : this.notes,
+    transactionType: transactionType ?? this.transactionType,
+    countedAmount: countedAmount.present
+        ? countedAmount.value
+        : this.countedAmount,
+    privateToGroups: privateToGroups ?? this.privateToGroups,
+    tripId: tripId.present ? tripId.value : this.tripId,
+  );
+  Expense copyWithCompanion(ExpensesCompanion data) {
+    return Expense(
+      id: data.id.present ? data.id.value : this.id,
+      amount: data.amount.present ? data.amount.value : this.amount,
+      currency: data.currency.present ? data.currency.value : this.currency,
+      merchant: data.merchant.present ? data.merchant.value : this.merchant,
+      rawNotificationText: data.rawNotificationText.present
+          ? data.rawNotificationText.value
+          : this.rawNotificationText,
+      sourcePackage: data.sourcePackage.present
+          ? data.sourcePackage.value
+          : this.sourcePackage,
+      notificationPostTime: data.notificationPostTime.present
+          ? data.notificationPostTime.value
+          : this.notificationPostTime,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      dedupKey: data.dedupKey.present ? data.dedupKey.value : this.dedupKey,
+      status: data.status.present ? data.status.value : this.status,
+      confidence: data.confidence.present
+          ? data.confidence.value
+          : this.confidence,
+      notificationKey: data.notificationKey.present
+          ? data.notificationKey.value
+          : this.notificationKey,
+      categoryId: data.categoryId.present
+          ? data.categoryId.value
+          : this.categoryId,
+      notes: data.notes.present ? data.notes.value : this.notes,
+      transactionType: data.transactionType.present
+          ? data.transactionType.value
+          : this.transactionType,
+      countedAmount: data.countedAmount.present
+          ? data.countedAmount.value
+          : this.countedAmount,
+      privateToGroups: data.privateToGroups.present
+          ? data.privateToGroups.value
+          : this.privateToGroups,
+      tripId: data.tripId.present ? data.tripId.value : this.tripId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('Expense(')
+          ..write('id: $id, ')
+          ..write('amount: $amount, ')
+          ..write('currency: $currency, ')
+          ..write('merchant: $merchant, ')
+          ..write('rawNotificationText: $rawNotificationText, ')
+          ..write('sourcePackage: $sourcePackage, ')
+          ..write('notificationPostTime: $notificationPostTime, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('dedupKey: $dedupKey, ')
+          ..write('status: $status, ')
+          ..write('confidence: $confidence, ')
+          ..write('notificationKey: $notificationKey, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('notes: $notes, ')
+          ..write('transactionType: $transactionType, ')
+          ..write('countedAmount: $countedAmount, ')
+          ..write('privateToGroups: $privateToGroups, ')
+          ..write('tripId: $tripId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    amount,
+    currency,
+    merchant,
+    rawNotificationText,
+    sourcePackage,
+    notificationPostTime,
+    createdAt,
+    dedupKey,
+    status,
+    confidence,
+    notificationKey,
+    categoryId,
+    notes,
+    transactionType,
+    countedAmount,
+    privateToGroups,
+    tripId,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is Expense &&
+          other.id == this.id &&
+          other.amount == this.amount &&
+          other.currency == this.currency &&
+          other.merchant == this.merchant &&
+          other.rawNotificationText == this.rawNotificationText &&
+          other.sourcePackage == this.sourcePackage &&
+          other.notificationPostTime == this.notificationPostTime &&
+          other.createdAt == this.createdAt &&
+          other.dedupKey == this.dedupKey &&
+          other.status == this.status &&
+          other.confidence == this.confidence &&
+          other.notificationKey == this.notificationKey &&
+          other.categoryId == this.categoryId &&
+          other.notes == this.notes &&
+          other.transactionType == this.transactionType &&
+          other.countedAmount == this.countedAmount &&
+          other.privateToGroups == this.privateToGroups &&
+          other.tripId == this.tripId);
+}
+
+class ExpensesCompanion extends UpdateCompanion<Expense> {
+  final Value<String> id;
+  final Value<Decimal> amount;
+  final Value<String> currency;
+  final Value<String?> merchant;
+  final Value<String> rawNotificationText;
+  final Value<String> sourcePackage;
+  final Value<int> notificationPostTime;
+  final Value<int> createdAt;
+  final Value<String> dedupKey;
+  final Value<ExpenseStatus> status;
+  final Value<ParseConfidence> confidence;
+  final Value<String?> notificationKey;
+  final Value<String?> categoryId;
+  final Value<String?> notes;
+  final Value<TransactionType> transactionType;
+  final Value<Decimal?> countedAmount;
+  final Value<bool> privateToGroups;
+  final Value<String?> tripId;
+  final Value<int> rowid;
+  const ExpensesCompanion({
+    this.id = const Value.absent(),
+    this.amount = const Value.absent(),
+    this.currency = const Value.absent(),
+    this.merchant = const Value.absent(),
+    this.rawNotificationText = const Value.absent(),
+    this.sourcePackage = const Value.absent(),
+    this.notificationPostTime = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.dedupKey = const Value.absent(),
+    this.status = const Value.absent(),
+    this.confidence = const Value.absent(),
+    this.notificationKey = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.notes = const Value.absent(),
+    this.transactionType = const Value.absent(),
+    this.countedAmount = const Value.absent(),
+    this.privateToGroups = const Value.absent(),
+    this.tripId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ExpensesCompanion.insert({
+    required String id,
+    required Decimal amount,
+    required String currency,
+    this.merchant = const Value.absent(),
+    required String rawNotificationText,
+    required String sourcePackage,
+    required int notificationPostTime,
+    required int createdAt,
+    required String dedupKey,
+    required ExpenseStatus status,
+    required ParseConfidence confidence,
+    this.notificationKey = const Value.absent(),
+    this.categoryId = const Value.absent(),
+    this.notes = const Value.absent(),
+    required TransactionType transactionType,
+    this.countedAmount = const Value.absent(),
+    required bool privateToGroups,
+    this.tripId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : id = Value(id),
+       amount = Value(amount),
+       currency = Value(currency),
+       rawNotificationText = Value(rawNotificationText),
+       sourcePackage = Value(sourcePackage),
+       notificationPostTime = Value(notificationPostTime),
+       createdAt = Value(createdAt),
+       dedupKey = Value(dedupKey),
+       status = Value(status),
+       confidence = Value(confidence),
+       transactionType = Value(transactionType),
+       privateToGroups = Value(privateToGroups);
+  static Insertable<Expense> custom({
+    Expression<String>? id,
+    Expression<String>? amount,
+    Expression<String>? currency,
+    Expression<String>? merchant,
+    Expression<String>? rawNotificationText,
+    Expression<String>? sourcePackage,
+    Expression<int>? notificationPostTime,
+    Expression<int>? createdAt,
+    Expression<String>? dedupKey,
+    Expression<String>? status,
+    Expression<String>? confidence,
+    Expression<String>? notificationKey,
+    Expression<String>? categoryId,
+    Expression<String>? notes,
+    Expression<String>? transactionType,
+    Expression<String>? countedAmount,
+    Expression<int>? privateToGroups,
+    Expression<String>? tripId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (amount != null) 'amount': amount,
+      if (currency != null) 'currency': currency,
+      if (merchant != null) 'merchant': merchant,
+      if (rawNotificationText != null)
+        'rawNotificationText': rawNotificationText,
+      if (sourcePackage != null) 'sourcePackage': sourcePackage,
+      if (notificationPostTime != null)
+        'notificationPostTime': notificationPostTime,
+      if (createdAt != null) 'createdAt': createdAt,
+      if (dedupKey != null) 'dedupKey': dedupKey,
+      if (status != null) 'status': status,
+      if (confidence != null) 'confidence': confidence,
+      if (notificationKey != null) 'notificationKey': notificationKey,
+      if (categoryId != null) 'categoryId': categoryId,
+      if (notes != null) 'notes': notes,
+      if (transactionType != null) 'transactionType': transactionType,
+      if (countedAmount != null) 'countedAmount': countedAmount,
+      if (privateToGroups != null) 'privateToGroups': privateToGroups,
+      if (tripId != null) 'tripId': tripId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ExpensesCompanion copyWith({
+    Value<String>? id,
+    Value<Decimal>? amount,
+    Value<String>? currency,
+    Value<String?>? merchant,
+    Value<String>? rawNotificationText,
+    Value<String>? sourcePackage,
+    Value<int>? notificationPostTime,
+    Value<int>? createdAt,
+    Value<String>? dedupKey,
+    Value<ExpenseStatus>? status,
+    Value<ParseConfidence>? confidence,
+    Value<String?>? notificationKey,
+    Value<String?>? categoryId,
+    Value<String?>? notes,
+    Value<TransactionType>? transactionType,
+    Value<Decimal?>? countedAmount,
+    Value<bool>? privateToGroups,
+    Value<String?>? tripId,
+    Value<int>? rowid,
+  }) {
+    return ExpensesCompanion(
+      id: id ?? this.id,
+      amount: amount ?? this.amount,
+      currency: currency ?? this.currency,
+      merchant: merchant ?? this.merchant,
+      rawNotificationText: rawNotificationText ?? this.rawNotificationText,
+      sourcePackage: sourcePackage ?? this.sourcePackage,
+      notificationPostTime: notificationPostTime ?? this.notificationPostTime,
+      createdAt: createdAt ?? this.createdAt,
+      dedupKey: dedupKey ?? this.dedupKey,
+      status: status ?? this.status,
+      confidence: confidence ?? this.confidence,
+      notificationKey: notificationKey ?? this.notificationKey,
+      categoryId: categoryId ?? this.categoryId,
+      notes: notes ?? this.notes,
+      transactionType: transactionType ?? this.transactionType,
+      countedAmount: countedAmount ?? this.countedAmount,
+      privateToGroups: privateToGroups ?? this.privateToGroups,
+      tripId: tripId ?? this.tripId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<String>(id.value);
+    }
+    if (amount.present) {
+      map['amount'] = Variable<String>(
+        Expenses.$converteramount.toSql(amount.value),
+      );
+    }
+    if (currency.present) {
+      map['currency'] = Variable<String>(currency.value);
+    }
+    if (merchant.present) {
+      map['merchant'] = Variable<String>(merchant.value);
+    }
+    if (rawNotificationText.present) {
+      map['rawNotificationText'] = Variable<String>(rawNotificationText.value);
+    }
+    if (sourcePackage.present) {
+      map['sourcePackage'] = Variable<String>(sourcePackage.value);
+    }
+    if (notificationPostTime.present) {
+      map['notificationPostTime'] = Variable<int>(notificationPostTime.value);
+    }
+    if (createdAt.present) {
+      map['createdAt'] = Variable<int>(createdAt.value);
+    }
+    if (dedupKey.present) {
+      map['dedupKey'] = Variable<String>(dedupKey.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(
+        Expenses.$converterstatus.toSql(status.value),
+      );
+    }
+    if (confidence.present) {
+      map['confidence'] = Variable<String>(
+        Expenses.$converterconfidence.toSql(confidence.value),
+      );
+    }
+    if (notificationKey.present) {
+      map['notificationKey'] = Variable<String>(notificationKey.value);
+    }
+    if (categoryId.present) {
+      map['categoryId'] = Variable<String>(categoryId.value);
+    }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
+    if (transactionType.present) {
+      map['transactionType'] = Variable<String>(
+        Expenses.$convertertransactionType.toSql(transactionType.value),
+      );
+    }
+    if (countedAmount.present) {
+      map['countedAmount'] = Variable<String>(
+        Expenses.$convertercountedAmountn.toSql(countedAmount.value),
+      );
+    }
+    if (privateToGroups.present) {
+      map['privateToGroups'] = Variable<int>(
+        Expenses.$converterprivateToGroups.toSql(privateToGroups.value),
+      );
+    }
+    if (tripId.present) {
+      map['tripId'] = Variable<String>(tripId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ExpensesCompanion(')
+          ..write('id: $id, ')
+          ..write('amount: $amount, ')
+          ..write('currency: $currency, ')
+          ..write('merchant: $merchant, ')
+          ..write('rawNotificationText: $rawNotificationText, ')
+          ..write('sourcePackage: $sourcePackage, ')
+          ..write('notificationPostTime: $notificationPostTime, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('dedupKey: $dedupKey, ')
+          ..write('status: $status, ')
+          ..write('confidence: $confidence, ')
+          ..write('notificationKey: $notificationKey, ')
+          ..write('categoryId: $categoryId, ')
+          ..write('notes: $notes, ')
+          ..write('transactionType: $transactionType, ')
+          ..write('countedAmount: $countedAmount, ')
+          ..write('privateToGroups: $privateToGroups, ')
+          ..write('tripId: $tripId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Subscriptions extends Table with TableInfo<Subscriptions, Subscription> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -732,994 +2136,6 @@ class SubscriptionsCompanion extends UpdateCompanion<Subscription> {
           ..write('priceAfterTrial: $priceAfterTrial, ')
           ..write('currency: $currency, ')
           ..write('createdAt: $createdAt, ')
-          ..write('rowid: $rowid')
-          ..write(')'))
-        .toString();
-  }
-}
-
-class Expenses extends Table with TableInfo<Expenses, Expense> {
-  @override
-  final GeneratedDatabase attachedDatabase;
-  final String? _alias;
-  Expenses(this.attachedDatabase, [this._alias]);
-  static const VerificationMeta _idMeta = const VerificationMeta('id');
-  late final GeneratedColumn<String> id = GeneratedColumn<String>(
-    'id',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL PRIMARY KEY',
-  );
-  late final GeneratedColumnWithTypeConverter<Decimal, String> amount =
-      GeneratedColumn<String>(
-        'amount',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-        $customConstraints: 'NOT NULL',
-      ).withConverter<Decimal>(Expenses.$converteramount);
-  static const VerificationMeta _currencyMeta = const VerificationMeta(
-    'currency',
-  );
-  late final GeneratedColumn<String> currency = GeneratedColumn<String>(
-    'currency',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  static const VerificationMeta _merchantMeta = const VerificationMeta(
-    'merchant',
-  );
-  late final GeneratedColumn<String> merchant = GeneratedColumn<String>(
-    'merchant',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
-  );
-  static const VerificationMeta _rawNotificationTextMeta =
-      const VerificationMeta('rawNotificationText');
-  late final GeneratedColumn<String> rawNotificationText =
-      GeneratedColumn<String>(
-        'rawNotificationText',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-        $customConstraints: 'NOT NULL',
-      );
-  static const VerificationMeta _sourcePackageMeta = const VerificationMeta(
-    'sourcePackage',
-  );
-  late final GeneratedColumn<String> sourcePackage = GeneratedColumn<String>(
-    'sourcePackage',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  static const VerificationMeta _notificationPostTimeMeta =
-      const VerificationMeta('notificationPostTime');
-  late final GeneratedColumn<int> notificationPostTime = GeneratedColumn<int>(
-    'notificationPostTime',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  static const VerificationMeta _createdAtMeta = const VerificationMeta(
-    'createdAt',
-  );
-  late final GeneratedColumn<int> createdAt = GeneratedColumn<int>(
-    'createdAt',
-    aliasedName,
-    false,
-    type: DriftSqlType.int,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  static const VerificationMeta _dedupKeyMeta = const VerificationMeta(
-    'dedupKey',
-  );
-  late final GeneratedColumn<String> dedupKey = GeneratedColumn<String>(
-    'dedupKey',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  );
-  late final GeneratedColumnWithTypeConverter<ExpenseStatus, String> status =
-      GeneratedColumn<String>(
-        'status',
-        aliasedName,
-        false,
-        type: DriftSqlType.string,
-        requiredDuringInsert: true,
-        $customConstraints: 'NOT NULL',
-      ).withConverter<ExpenseStatus>(Expenses.$converterstatus);
-  late final GeneratedColumnWithTypeConverter<ParseConfidence, String>
-  confidence = GeneratedColumn<String>(
-    'confidence',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  ).withConverter<ParseConfidence>(Expenses.$converterconfidence);
-  static const VerificationMeta _notificationKeyMeta = const VerificationMeta(
-    'notificationKey',
-  );
-  late final GeneratedColumn<String> notificationKey = GeneratedColumn<String>(
-    'notificationKey',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
-  );
-  static const VerificationMeta _categoryIdMeta = const VerificationMeta(
-    'categoryId',
-  );
-  late final GeneratedColumn<String> categoryId = GeneratedColumn<String>(
-    'categoryId',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
-  );
-  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
-  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
-    'notes',
-    aliasedName,
-    true,
-    type: DriftSqlType.string,
-    requiredDuringInsert: false,
-    $customConstraints: '',
-  );
-  late final GeneratedColumnWithTypeConverter<TransactionType, String>
-  transactionType = GeneratedColumn<String>(
-    'transactionType',
-    aliasedName,
-    false,
-    type: DriftSqlType.string,
-    requiredDuringInsert: true,
-    $customConstraints: 'NOT NULL',
-  ).withConverter<TransactionType>(Expenses.$convertertransactionType);
-  late final GeneratedColumnWithTypeConverter<Decimal?, String> countedAmount =
-      GeneratedColumn<String>(
-        'countedAmount',
-        aliasedName,
-        true,
-        type: DriftSqlType.string,
-        requiredDuringInsert: false,
-        $customConstraints: '',
-      ).withConverter<Decimal?>(Expenses.$convertercountedAmountn);
-  late final GeneratedColumnWithTypeConverter<bool, int> privateToGroups =
-      GeneratedColumn<int>(
-        'privateToGroups',
-        aliasedName,
-        false,
-        type: DriftSqlType.int,
-        requiredDuringInsert: true,
-        $customConstraints: 'NOT NULL',
-      ).withConverter<bool>(Expenses.$converterprivateToGroups);
-  @override
-  List<GeneratedColumn> get $columns => [
-    id,
-    amount,
-    currency,
-    merchant,
-    rawNotificationText,
-    sourcePackage,
-    notificationPostTime,
-    createdAt,
-    dedupKey,
-    status,
-    confidence,
-    notificationKey,
-    categoryId,
-    notes,
-    transactionType,
-    countedAmount,
-    privateToGroups,
-  ];
-  @override
-  String get aliasedName => _alias ?? actualTableName;
-  @override
-  String get actualTableName => $name;
-  static const String $name = 'expenses';
-  @override
-  VerificationContext validateIntegrity(
-    Insertable<Expense> instance, {
-    bool isInserting = false,
-  }) {
-    final context = VerificationContext();
-    final data = instance.toColumns(true);
-    if (data.containsKey('id')) {
-      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
-    } else if (isInserting) {
-      context.missing(_idMeta);
-    }
-    if (data.containsKey('currency')) {
-      context.handle(
-        _currencyMeta,
-        currency.isAcceptableOrUnknown(data['currency']!, _currencyMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_currencyMeta);
-    }
-    if (data.containsKey('merchant')) {
-      context.handle(
-        _merchantMeta,
-        merchant.isAcceptableOrUnknown(data['merchant']!, _merchantMeta),
-      );
-    }
-    if (data.containsKey('rawNotificationText')) {
-      context.handle(
-        _rawNotificationTextMeta,
-        rawNotificationText.isAcceptableOrUnknown(
-          data['rawNotificationText']!,
-          _rawNotificationTextMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_rawNotificationTextMeta);
-    }
-    if (data.containsKey('sourcePackage')) {
-      context.handle(
-        _sourcePackageMeta,
-        sourcePackage.isAcceptableOrUnknown(
-          data['sourcePackage']!,
-          _sourcePackageMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_sourcePackageMeta);
-    }
-    if (data.containsKey('notificationPostTime')) {
-      context.handle(
-        _notificationPostTimeMeta,
-        notificationPostTime.isAcceptableOrUnknown(
-          data['notificationPostTime']!,
-          _notificationPostTimeMeta,
-        ),
-      );
-    } else if (isInserting) {
-      context.missing(_notificationPostTimeMeta);
-    }
-    if (data.containsKey('createdAt')) {
-      context.handle(
-        _createdAtMeta,
-        createdAt.isAcceptableOrUnknown(data['createdAt']!, _createdAtMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_createdAtMeta);
-    }
-    if (data.containsKey('dedupKey')) {
-      context.handle(
-        _dedupKeyMeta,
-        dedupKey.isAcceptableOrUnknown(data['dedupKey']!, _dedupKeyMeta),
-      );
-    } else if (isInserting) {
-      context.missing(_dedupKeyMeta);
-    }
-    if (data.containsKey('notificationKey')) {
-      context.handle(
-        _notificationKeyMeta,
-        notificationKey.isAcceptableOrUnknown(
-          data['notificationKey']!,
-          _notificationKeyMeta,
-        ),
-      );
-    }
-    if (data.containsKey('categoryId')) {
-      context.handle(
-        _categoryIdMeta,
-        categoryId.isAcceptableOrUnknown(data['categoryId']!, _categoryIdMeta),
-      );
-    }
-    if (data.containsKey('notes')) {
-      context.handle(
-        _notesMeta,
-        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
-      );
-    }
-    return context;
-  }
-
-  @override
-  Set<GeneratedColumn> get $primaryKey => {id};
-  @override
-  Expense map(Map<String, dynamic> data, {String? tablePrefix}) {
-    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
-    return Expense(
-      id: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}id'],
-      )!,
-      amount: Expenses.$converteramount.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}amount'],
-        )!,
-      ),
-      currency: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}currency'],
-      )!,
-      merchant: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}merchant'],
-      ),
-      rawNotificationText: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}rawNotificationText'],
-      )!,
-      sourcePackage: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}sourcePackage'],
-      )!,
-      notificationPostTime: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}notificationPostTime'],
-      )!,
-      createdAt: attachedDatabase.typeMapping.read(
-        DriftSqlType.int,
-        data['${effectivePrefix}createdAt'],
-      )!,
-      dedupKey: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}dedupKey'],
-      )!,
-      status: Expenses.$converterstatus.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}status'],
-        )!,
-      ),
-      confidence: Expenses.$converterconfidence.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}confidence'],
-        )!,
-      ),
-      notificationKey: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}notificationKey'],
-      ),
-      categoryId: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}categoryId'],
-      ),
-      notes: attachedDatabase.typeMapping.read(
-        DriftSqlType.string,
-        data['${effectivePrefix}notes'],
-      ),
-      transactionType: Expenses.$convertertransactionType.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}transactionType'],
-        )!,
-      ),
-      countedAmount: Expenses.$convertercountedAmountn.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.string,
-          data['${effectivePrefix}countedAmount'],
-        ),
-      ),
-      privateToGroups: Expenses.$converterprivateToGroups.fromSql(
-        attachedDatabase.typeMapping.read(
-          DriftSqlType.int,
-          data['${effectivePrefix}privateToGroups'],
-        )!,
-      ),
-    );
-  }
-
-  @override
-  Expenses createAlias(String alias) {
-    return Expenses(attachedDatabase, alias);
-  }
-
-  static TypeConverter<Decimal, String> $converteramount =
-      const MoneyConverter();
-  static TypeConverter<ExpenseStatus, String> $converterstatus =
-      const ExpenseStatusConverter();
-  static TypeConverter<ParseConfidence, String> $converterconfidence =
-      const ParseConfidenceConverter();
-  static TypeConverter<TransactionType, String> $convertertransactionType =
-      const TransactionTypeConverter();
-  static TypeConverter<Decimal, String> $convertercountedAmount =
-      const MoneyConverter();
-  static TypeConverter<Decimal?, String?> $convertercountedAmountn =
-      NullAwareTypeConverter.wrap($convertercountedAmount);
-  static TypeConverter<bool, int> $converterprivateToGroups =
-      const BoolConverter();
-  @override
-  bool get dontWriteConstraints => true;
-}
-
-class Expense extends DataClass implements Insertable<Expense> {
-  final String id;
-  final Decimal amount;
-  final String currency;
-  final String? merchant;
-  final String rawNotificationText;
-  final String sourcePackage;
-  final int notificationPostTime;
-  final int createdAt;
-  final String dedupKey;
-  final ExpenseStatus status;
-  final ParseConfidence confidence;
-  final String? notificationKey;
-  final String? categoryId;
-  final String? notes;
-  final TransactionType transactionType;
-  final Decimal? countedAmount;
-  final bool privateToGroups;
-  const Expense({
-    required this.id,
-    required this.amount,
-    required this.currency,
-    this.merchant,
-    required this.rawNotificationText,
-    required this.sourcePackage,
-    required this.notificationPostTime,
-    required this.createdAt,
-    required this.dedupKey,
-    required this.status,
-    required this.confidence,
-    this.notificationKey,
-    this.categoryId,
-    this.notes,
-    required this.transactionType,
-    this.countedAmount,
-    required this.privateToGroups,
-  });
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    map['id'] = Variable<String>(id);
-    {
-      map['amount'] = Variable<String>(Expenses.$converteramount.toSql(amount));
-    }
-    map['currency'] = Variable<String>(currency);
-    if (!nullToAbsent || merchant != null) {
-      map['merchant'] = Variable<String>(merchant);
-    }
-    map['rawNotificationText'] = Variable<String>(rawNotificationText);
-    map['sourcePackage'] = Variable<String>(sourcePackage);
-    map['notificationPostTime'] = Variable<int>(notificationPostTime);
-    map['createdAt'] = Variable<int>(createdAt);
-    map['dedupKey'] = Variable<String>(dedupKey);
-    {
-      map['status'] = Variable<String>(Expenses.$converterstatus.toSql(status));
-    }
-    {
-      map['confidence'] = Variable<String>(
-        Expenses.$converterconfidence.toSql(confidence),
-      );
-    }
-    if (!nullToAbsent || notificationKey != null) {
-      map['notificationKey'] = Variable<String>(notificationKey);
-    }
-    if (!nullToAbsent || categoryId != null) {
-      map['categoryId'] = Variable<String>(categoryId);
-    }
-    if (!nullToAbsent || notes != null) {
-      map['notes'] = Variable<String>(notes);
-    }
-    {
-      map['transactionType'] = Variable<String>(
-        Expenses.$convertertransactionType.toSql(transactionType),
-      );
-    }
-    if (!nullToAbsent || countedAmount != null) {
-      map['countedAmount'] = Variable<String>(
-        Expenses.$convertercountedAmountn.toSql(countedAmount),
-      );
-    }
-    {
-      map['privateToGroups'] = Variable<int>(
-        Expenses.$converterprivateToGroups.toSql(privateToGroups),
-      );
-    }
-    return map;
-  }
-
-  ExpensesCompanion toCompanion(bool nullToAbsent) {
-    return ExpensesCompanion(
-      id: Value(id),
-      amount: Value(amount),
-      currency: Value(currency),
-      merchant: merchant == null && nullToAbsent
-          ? const Value.absent()
-          : Value(merchant),
-      rawNotificationText: Value(rawNotificationText),
-      sourcePackage: Value(sourcePackage),
-      notificationPostTime: Value(notificationPostTime),
-      createdAt: Value(createdAt),
-      dedupKey: Value(dedupKey),
-      status: Value(status),
-      confidence: Value(confidence),
-      notificationKey: notificationKey == null && nullToAbsent
-          ? const Value.absent()
-          : Value(notificationKey),
-      categoryId: categoryId == null && nullToAbsent
-          ? const Value.absent()
-          : Value(categoryId),
-      notes: notes == null && nullToAbsent
-          ? const Value.absent()
-          : Value(notes),
-      transactionType: Value(transactionType),
-      countedAmount: countedAmount == null && nullToAbsent
-          ? const Value.absent()
-          : Value(countedAmount),
-      privateToGroups: Value(privateToGroups),
-    );
-  }
-
-  factory Expense.fromJson(
-    Map<String, dynamic> json, {
-    ValueSerializer? serializer,
-  }) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return Expense(
-      id: serializer.fromJson<String>(json['id']),
-      amount: serializer.fromJson<Decimal>(json['amount']),
-      currency: serializer.fromJson<String>(json['currency']),
-      merchant: serializer.fromJson<String?>(json['merchant']),
-      rawNotificationText: serializer.fromJson<String>(
-        json['rawNotificationText'],
-      ),
-      sourcePackage: serializer.fromJson<String>(json['sourcePackage']),
-      notificationPostTime: serializer.fromJson<int>(
-        json['notificationPostTime'],
-      ),
-      createdAt: serializer.fromJson<int>(json['createdAt']),
-      dedupKey: serializer.fromJson<String>(json['dedupKey']),
-      status: serializer.fromJson<ExpenseStatus>(json['status']),
-      confidence: serializer.fromJson<ParseConfidence>(json['confidence']),
-      notificationKey: serializer.fromJson<String?>(json['notificationKey']),
-      categoryId: serializer.fromJson<String?>(json['categoryId']),
-      notes: serializer.fromJson<String?>(json['notes']),
-      transactionType: serializer.fromJson<TransactionType>(
-        json['transactionType'],
-      ),
-      countedAmount: serializer.fromJson<Decimal?>(json['countedAmount']),
-      privateToGroups: serializer.fromJson<bool>(json['privateToGroups']),
-    );
-  }
-  @override
-  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
-    serializer ??= driftRuntimeOptions.defaultSerializer;
-    return <String, dynamic>{
-      'id': serializer.toJson<String>(id),
-      'amount': serializer.toJson<Decimal>(amount),
-      'currency': serializer.toJson<String>(currency),
-      'merchant': serializer.toJson<String?>(merchant),
-      'rawNotificationText': serializer.toJson<String>(rawNotificationText),
-      'sourcePackage': serializer.toJson<String>(sourcePackage),
-      'notificationPostTime': serializer.toJson<int>(notificationPostTime),
-      'createdAt': serializer.toJson<int>(createdAt),
-      'dedupKey': serializer.toJson<String>(dedupKey),
-      'status': serializer.toJson<ExpenseStatus>(status),
-      'confidence': serializer.toJson<ParseConfidence>(confidence),
-      'notificationKey': serializer.toJson<String?>(notificationKey),
-      'categoryId': serializer.toJson<String?>(categoryId),
-      'notes': serializer.toJson<String?>(notes),
-      'transactionType': serializer.toJson<TransactionType>(transactionType),
-      'countedAmount': serializer.toJson<Decimal?>(countedAmount),
-      'privateToGroups': serializer.toJson<bool>(privateToGroups),
-    };
-  }
-
-  Expense copyWith({
-    String? id,
-    Decimal? amount,
-    String? currency,
-    Value<String?> merchant = const Value.absent(),
-    String? rawNotificationText,
-    String? sourcePackage,
-    int? notificationPostTime,
-    int? createdAt,
-    String? dedupKey,
-    ExpenseStatus? status,
-    ParseConfidence? confidence,
-    Value<String?> notificationKey = const Value.absent(),
-    Value<String?> categoryId = const Value.absent(),
-    Value<String?> notes = const Value.absent(),
-    TransactionType? transactionType,
-    Value<Decimal?> countedAmount = const Value.absent(),
-    bool? privateToGroups,
-  }) => Expense(
-    id: id ?? this.id,
-    amount: amount ?? this.amount,
-    currency: currency ?? this.currency,
-    merchant: merchant.present ? merchant.value : this.merchant,
-    rawNotificationText: rawNotificationText ?? this.rawNotificationText,
-    sourcePackage: sourcePackage ?? this.sourcePackage,
-    notificationPostTime: notificationPostTime ?? this.notificationPostTime,
-    createdAt: createdAt ?? this.createdAt,
-    dedupKey: dedupKey ?? this.dedupKey,
-    status: status ?? this.status,
-    confidence: confidence ?? this.confidence,
-    notificationKey: notificationKey.present
-        ? notificationKey.value
-        : this.notificationKey,
-    categoryId: categoryId.present ? categoryId.value : this.categoryId,
-    notes: notes.present ? notes.value : this.notes,
-    transactionType: transactionType ?? this.transactionType,
-    countedAmount: countedAmount.present
-        ? countedAmount.value
-        : this.countedAmount,
-    privateToGroups: privateToGroups ?? this.privateToGroups,
-  );
-  Expense copyWithCompanion(ExpensesCompanion data) {
-    return Expense(
-      id: data.id.present ? data.id.value : this.id,
-      amount: data.amount.present ? data.amount.value : this.amount,
-      currency: data.currency.present ? data.currency.value : this.currency,
-      merchant: data.merchant.present ? data.merchant.value : this.merchant,
-      rawNotificationText: data.rawNotificationText.present
-          ? data.rawNotificationText.value
-          : this.rawNotificationText,
-      sourcePackage: data.sourcePackage.present
-          ? data.sourcePackage.value
-          : this.sourcePackage,
-      notificationPostTime: data.notificationPostTime.present
-          ? data.notificationPostTime.value
-          : this.notificationPostTime,
-      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
-      dedupKey: data.dedupKey.present ? data.dedupKey.value : this.dedupKey,
-      status: data.status.present ? data.status.value : this.status,
-      confidence: data.confidence.present
-          ? data.confidence.value
-          : this.confidence,
-      notificationKey: data.notificationKey.present
-          ? data.notificationKey.value
-          : this.notificationKey,
-      categoryId: data.categoryId.present
-          ? data.categoryId.value
-          : this.categoryId,
-      notes: data.notes.present ? data.notes.value : this.notes,
-      transactionType: data.transactionType.present
-          ? data.transactionType.value
-          : this.transactionType,
-      countedAmount: data.countedAmount.present
-          ? data.countedAmount.value
-          : this.countedAmount,
-      privateToGroups: data.privateToGroups.present
-          ? data.privateToGroups.value
-          : this.privateToGroups,
-    );
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('Expense(')
-          ..write('id: $id, ')
-          ..write('amount: $amount, ')
-          ..write('currency: $currency, ')
-          ..write('merchant: $merchant, ')
-          ..write('rawNotificationText: $rawNotificationText, ')
-          ..write('sourcePackage: $sourcePackage, ')
-          ..write('notificationPostTime: $notificationPostTime, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('dedupKey: $dedupKey, ')
-          ..write('status: $status, ')
-          ..write('confidence: $confidence, ')
-          ..write('notificationKey: $notificationKey, ')
-          ..write('categoryId: $categoryId, ')
-          ..write('notes: $notes, ')
-          ..write('transactionType: $transactionType, ')
-          ..write('countedAmount: $countedAmount, ')
-          ..write('privateToGroups: $privateToGroups')
-          ..write(')'))
-        .toString();
-  }
-
-  @override
-  int get hashCode => Object.hash(
-    id,
-    amount,
-    currency,
-    merchant,
-    rawNotificationText,
-    sourcePackage,
-    notificationPostTime,
-    createdAt,
-    dedupKey,
-    status,
-    confidence,
-    notificationKey,
-    categoryId,
-    notes,
-    transactionType,
-    countedAmount,
-    privateToGroups,
-  );
-  @override
-  bool operator ==(Object other) =>
-      identical(this, other) ||
-      (other is Expense &&
-          other.id == this.id &&
-          other.amount == this.amount &&
-          other.currency == this.currency &&
-          other.merchant == this.merchant &&
-          other.rawNotificationText == this.rawNotificationText &&
-          other.sourcePackage == this.sourcePackage &&
-          other.notificationPostTime == this.notificationPostTime &&
-          other.createdAt == this.createdAt &&
-          other.dedupKey == this.dedupKey &&
-          other.status == this.status &&
-          other.confidence == this.confidence &&
-          other.notificationKey == this.notificationKey &&
-          other.categoryId == this.categoryId &&
-          other.notes == this.notes &&
-          other.transactionType == this.transactionType &&
-          other.countedAmount == this.countedAmount &&
-          other.privateToGroups == this.privateToGroups);
-}
-
-class ExpensesCompanion extends UpdateCompanion<Expense> {
-  final Value<String> id;
-  final Value<Decimal> amount;
-  final Value<String> currency;
-  final Value<String?> merchant;
-  final Value<String> rawNotificationText;
-  final Value<String> sourcePackage;
-  final Value<int> notificationPostTime;
-  final Value<int> createdAt;
-  final Value<String> dedupKey;
-  final Value<ExpenseStatus> status;
-  final Value<ParseConfidence> confidence;
-  final Value<String?> notificationKey;
-  final Value<String?> categoryId;
-  final Value<String?> notes;
-  final Value<TransactionType> transactionType;
-  final Value<Decimal?> countedAmount;
-  final Value<bool> privateToGroups;
-  final Value<int> rowid;
-  const ExpensesCompanion({
-    this.id = const Value.absent(),
-    this.amount = const Value.absent(),
-    this.currency = const Value.absent(),
-    this.merchant = const Value.absent(),
-    this.rawNotificationText = const Value.absent(),
-    this.sourcePackage = const Value.absent(),
-    this.notificationPostTime = const Value.absent(),
-    this.createdAt = const Value.absent(),
-    this.dedupKey = const Value.absent(),
-    this.status = const Value.absent(),
-    this.confidence = const Value.absent(),
-    this.notificationKey = const Value.absent(),
-    this.categoryId = const Value.absent(),
-    this.notes = const Value.absent(),
-    this.transactionType = const Value.absent(),
-    this.countedAmount = const Value.absent(),
-    this.privateToGroups = const Value.absent(),
-    this.rowid = const Value.absent(),
-  });
-  ExpensesCompanion.insert({
-    required String id,
-    required Decimal amount,
-    required String currency,
-    this.merchant = const Value.absent(),
-    required String rawNotificationText,
-    required String sourcePackage,
-    required int notificationPostTime,
-    required int createdAt,
-    required String dedupKey,
-    required ExpenseStatus status,
-    required ParseConfidence confidence,
-    this.notificationKey = const Value.absent(),
-    this.categoryId = const Value.absent(),
-    this.notes = const Value.absent(),
-    required TransactionType transactionType,
-    this.countedAmount = const Value.absent(),
-    required bool privateToGroups,
-    this.rowid = const Value.absent(),
-  }) : id = Value(id),
-       amount = Value(amount),
-       currency = Value(currency),
-       rawNotificationText = Value(rawNotificationText),
-       sourcePackage = Value(sourcePackage),
-       notificationPostTime = Value(notificationPostTime),
-       createdAt = Value(createdAt),
-       dedupKey = Value(dedupKey),
-       status = Value(status),
-       confidence = Value(confidence),
-       transactionType = Value(transactionType),
-       privateToGroups = Value(privateToGroups);
-  static Insertable<Expense> custom({
-    Expression<String>? id,
-    Expression<String>? amount,
-    Expression<String>? currency,
-    Expression<String>? merchant,
-    Expression<String>? rawNotificationText,
-    Expression<String>? sourcePackage,
-    Expression<int>? notificationPostTime,
-    Expression<int>? createdAt,
-    Expression<String>? dedupKey,
-    Expression<String>? status,
-    Expression<String>? confidence,
-    Expression<String>? notificationKey,
-    Expression<String>? categoryId,
-    Expression<String>? notes,
-    Expression<String>? transactionType,
-    Expression<String>? countedAmount,
-    Expression<int>? privateToGroups,
-    Expression<int>? rowid,
-  }) {
-    return RawValuesInsertable({
-      if (id != null) 'id': id,
-      if (amount != null) 'amount': amount,
-      if (currency != null) 'currency': currency,
-      if (merchant != null) 'merchant': merchant,
-      if (rawNotificationText != null)
-        'rawNotificationText': rawNotificationText,
-      if (sourcePackage != null) 'sourcePackage': sourcePackage,
-      if (notificationPostTime != null)
-        'notificationPostTime': notificationPostTime,
-      if (createdAt != null) 'createdAt': createdAt,
-      if (dedupKey != null) 'dedupKey': dedupKey,
-      if (status != null) 'status': status,
-      if (confidence != null) 'confidence': confidence,
-      if (notificationKey != null) 'notificationKey': notificationKey,
-      if (categoryId != null) 'categoryId': categoryId,
-      if (notes != null) 'notes': notes,
-      if (transactionType != null) 'transactionType': transactionType,
-      if (countedAmount != null) 'countedAmount': countedAmount,
-      if (privateToGroups != null) 'privateToGroups': privateToGroups,
-      if (rowid != null) 'rowid': rowid,
-    });
-  }
-
-  ExpensesCompanion copyWith({
-    Value<String>? id,
-    Value<Decimal>? amount,
-    Value<String>? currency,
-    Value<String?>? merchant,
-    Value<String>? rawNotificationText,
-    Value<String>? sourcePackage,
-    Value<int>? notificationPostTime,
-    Value<int>? createdAt,
-    Value<String>? dedupKey,
-    Value<ExpenseStatus>? status,
-    Value<ParseConfidence>? confidence,
-    Value<String?>? notificationKey,
-    Value<String?>? categoryId,
-    Value<String?>? notes,
-    Value<TransactionType>? transactionType,
-    Value<Decimal?>? countedAmount,
-    Value<bool>? privateToGroups,
-    Value<int>? rowid,
-  }) {
-    return ExpensesCompanion(
-      id: id ?? this.id,
-      amount: amount ?? this.amount,
-      currency: currency ?? this.currency,
-      merchant: merchant ?? this.merchant,
-      rawNotificationText: rawNotificationText ?? this.rawNotificationText,
-      sourcePackage: sourcePackage ?? this.sourcePackage,
-      notificationPostTime: notificationPostTime ?? this.notificationPostTime,
-      createdAt: createdAt ?? this.createdAt,
-      dedupKey: dedupKey ?? this.dedupKey,
-      status: status ?? this.status,
-      confidence: confidence ?? this.confidence,
-      notificationKey: notificationKey ?? this.notificationKey,
-      categoryId: categoryId ?? this.categoryId,
-      notes: notes ?? this.notes,
-      transactionType: transactionType ?? this.transactionType,
-      countedAmount: countedAmount ?? this.countedAmount,
-      privateToGroups: privateToGroups ?? this.privateToGroups,
-      rowid: rowid ?? this.rowid,
-    );
-  }
-
-  @override
-  Map<String, Expression> toColumns(bool nullToAbsent) {
-    final map = <String, Expression>{};
-    if (id.present) {
-      map['id'] = Variable<String>(id.value);
-    }
-    if (amount.present) {
-      map['amount'] = Variable<String>(
-        Expenses.$converteramount.toSql(amount.value),
-      );
-    }
-    if (currency.present) {
-      map['currency'] = Variable<String>(currency.value);
-    }
-    if (merchant.present) {
-      map['merchant'] = Variable<String>(merchant.value);
-    }
-    if (rawNotificationText.present) {
-      map['rawNotificationText'] = Variable<String>(rawNotificationText.value);
-    }
-    if (sourcePackage.present) {
-      map['sourcePackage'] = Variable<String>(sourcePackage.value);
-    }
-    if (notificationPostTime.present) {
-      map['notificationPostTime'] = Variable<int>(notificationPostTime.value);
-    }
-    if (createdAt.present) {
-      map['createdAt'] = Variable<int>(createdAt.value);
-    }
-    if (dedupKey.present) {
-      map['dedupKey'] = Variable<String>(dedupKey.value);
-    }
-    if (status.present) {
-      map['status'] = Variable<String>(
-        Expenses.$converterstatus.toSql(status.value),
-      );
-    }
-    if (confidence.present) {
-      map['confidence'] = Variable<String>(
-        Expenses.$converterconfidence.toSql(confidence.value),
-      );
-    }
-    if (notificationKey.present) {
-      map['notificationKey'] = Variable<String>(notificationKey.value);
-    }
-    if (categoryId.present) {
-      map['categoryId'] = Variable<String>(categoryId.value);
-    }
-    if (notes.present) {
-      map['notes'] = Variable<String>(notes.value);
-    }
-    if (transactionType.present) {
-      map['transactionType'] = Variable<String>(
-        Expenses.$convertertransactionType.toSql(transactionType.value),
-      );
-    }
-    if (countedAmount.present) {
-      map['countedAmount'] = Variable<String>(
-        Expenses.$convertercountedAmountn.toSql(countedAmount.value),
-      );
-    }
-    if (privateToGroups.present) {
-      map['privateToGroups'] = Variable<int>(
-        Expenses.$converterprivateToGroups.toSql(privateToGroups.value),
-      );
-    }
-    if (rowid.present) {
-      map['rowid'] = Variable<int>(rowid.value);
-    }
-    return map;
-  }
-
-  @override
-  String toString() {
-    return (StringBuffer('ExpensesCompanion(')
-          ..write('id: $id, ')
-          ..write('amount: $amount, ')
-          ..write('currency: $currency, ')
-          ..write('merchant: $merchant, ')
-          ..write('rawNotificationText: $rawNotificationText, ')
-          ..write('sourcePackage: $sourcePackage, ')
-          ..write('notificationPostTime: $notificationPostTime, ')
-          ..write('createdAt: $createdAt, ')
-          ..write('dedupKey: $dedupKey, ')
-          ..write('status: $status, ')
-          ..write('confidence: $confidence, ')
-          ..write('notificationKey: $notificationKey, ')
-          ..write('categoryId: $categoryId, ')
-          ..write('notes: $notes, ')
-          ..write('transactionType: $transactionType, ')
-          ..write('countedAmount: $countedAmount, ')
-          ..write('privateToGroups: $privateToGroups, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -6766,8 +7182,9 @@ class DroppedNotificationsCompanion
 abstract class _$KobanDatabase extends GeneratedDatabase {
   _$KobanDatabase(QueryExecutor e) : super(e);
   $KobanDatabaseManager get managers => $KobanDatabaseManager(this);
-  late final Subscriptions subscriptions = Subscriptions(this);
+  late final Trips trips = Trips(this);
   late final Expenses expenses = Expenses(this);
+  late final Subscriptions subscriptions = Subscriptions(this);
   late final BudgetLimits budgetLimits = BudgetLimits(this);
   late final Categories categories = Categories(this);
   late final MerchantCategoryMap merchantCategoryMap = MerchantCategoryMap(
@@ -6811,6 +7228,39 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
     'index_split_items_billId',
     'CREATE INDEX index_split_items_billId ON split_items (billId)',
   );
+  Selectable<Trip> allTrips() {
+    return customSelect(
+      'SELECT * FROM trips ORDER BY startDay DESC',
+      variables: [],
+      readsFrom: {this.trips},
+    ).asyncMap(this.trips.mapFromRow);
+  }
+
+  Selectable<Expense> tripExpenses() {
+    return customSelect(
+      'SELECT * FROM expenses WHERE status != \'DISMISSED\' AND tripId IS NOT NULL ORDER BY notificationPostTime DESC',
+      variables: [],
+      readsFrom: {this.expenses},
+    ).asyncMap(this.expenses.mapFromRow);
+  }
+
+  Selectable<Expense> expensesOfTrip(String? tripId) {
+    return customSelect(
+      'SELECT * FROM expenses WHERE tripId = ?1',
+      variables: [Variable<String>(tripId)],
+      readsFrom: {this.expenses},
+    ).asyncMap(this.expenses.mapFromRow);
+  }
+
+  Future<int> deleteTripRow(String id) {
+    return customUpdate(
+      'DELETE FROM trips WHERE id = ?1',
+      variables: [Variable<String>(id)],
+      updates: {this.trips},
+      updateKind: UpdateKind.delete,
+    );
+  }
+
   Selectable<Subscription> subscriptionByMerchantKey(String? merchantKey) {
     return customSelect(
       'SELECT * FROM subscriptions WHERE merchantKey = ?1',
@@ -6918,7 +7368,7 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
     int end,
   ) {
     return customSelect(
-      'SELECT categoryId, CAST(COALESCE(SUM(COALESCE(countedAmount, amount)), 0) AS TEXT) AS total FROM expenses WHERE status != \'DISMISSED\' AND transactionType != \'RECEIVE\' AND currency = ?1 AND categoryId IS NOT NULL AND notificationPostTime >= ?2 AND notificationPostTime < ?3 GROUP BY categoryId',
+      'SELECT categoryId, CAST(COALESCE(SUM(COALESCE(countedAmount, amount)), 0) AS TEXT) AS total FROM expenses WHERE status != \'DISMISSED\' AND tripId IS NULL AND transactionType != \'RECEIVE\' AND currency = ?1 AND categoryId IS NOT NULL AND notificationPostTime >= ?2 AND notificationPostTime < ?3 GROUP BY categoryId',
       variables: [
         Variable<String>(currency),
         Variable<int>(start),
@@ -6940,7 +7390,7 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
     int end,
   ) {
     return customSelect(
-      'SELECT COALESCE(c.name, ?1) AS category, CAST(SUM(COALESCE(e.countedAmount, e.amount)) AS TEXT) AS total FROM expenses AS e LEFT JOIN categories AS c ON c.id = e.categoryId WHERE e.status != \'DISMISSED\' AND e.transactionType != \'RECEIVE\' AND e.privateToGroups = 0 AND e.currency = ?2 AND e.notificationPostTime >= ?3 AND e.notificationPostTime < ?4 GROUP BY category HAVING SUM(COALESCE(e.countedAmount, e.amount)) > 0',
+      'SELECT COALESCE(c.name, ?1) AS category, CAST(SUM(COALESCE(e.countedAmount, e.amount)) AS TEXT) AS total FROM expenses AS e LEFT JOIN categories AS c ON c.id = e.categoryId WHERE e.status != \'DISMISSED\' AND e.transactionType != \'RECEIVE\' AND e.privateToGroups = 0 AND e.tripId IS NULL AND e.currency = ?2 AND e.notificationPostTime >= ?3 AND e.notificationPostTime < ?4 GROUP BY category HAVING SUM(COALESCE(e.countedAmount, e.amount)) > 0',
       variables: [
         Variable<String>(uncategorized),
         Variable<String>(currency),
@@ -6977,7 +7427,7 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
 
   Selectable<Decimal> totalForRange(int start, int end) {
     return customSelect(
-      'SELECT CAST(COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) AS TEXT) AS total FROM expenses WHERE status != \'DISMISSED\' AND notificationPostTime >= ?1 AND notificationPostTime < ?2',
+      'SELECT CAST(COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) AS TEXT) AS total FROM expenses WHERE status != \'DISMISSED\' AND tripId IS NULL AND notificationPostTime >= ?1 AND notificationPostTime < ?2',
       variables: [Variable<int>(start), Variable<int>(end)],
       readsFrom: {this.expenses},
     ).map(
@@ -6988,7 +7438,7 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
 
   Selectable<Decimal> receivedForRange(int start, int end) {
     return customSelect(
-      'SELECT CAST(COALESCE(SUM(amount), 0) AS TEXT) AS total FROM expenses WHERE status != \'DISMISSED\' AND transactionType = \'RECEIVE\' AND notificationPostTime >= ?1 AND notificationPostTime < ?2',
+      'SELECT CAST(COALESCE(SUM(amount), 0) AS TEXT) AS total FROM expenses WHERE status != \'DISMISSED\' AND tripId IS NULL AND transactionType = \'RECEIVE\' AND notificationPostTime >= ?1 AND notificationPostTime < ?2',
       variables: [Variable<int>(start), Variable<int>(end)],
       readsFrom: {this.expenses},
     ).map(
@@ -6999,7 +7449,7 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
 
   Selectable<Expense> inRange(int start, int end) {
     return customSelect(
-      'SELECT * FROM expenses WHERE status != \'DISMISSED\' AND notificationPostTime >= ?1 AND notificationPostTime < ?2 ORDER BY notificationPostTime DESC',
+      'SELECT * FROM expenses WHERE status != \'DISMISSED\' AND tripId IS NULL AND notificationPostTime >= ?1 AND notificationPostTime < ?2 ORDER BY notificationPostTime DESC',
       variables: [Variable<int>(start), Variable<int>(end)],
       readsFrom: {this.expenses},
     ).asyncMap(this.expenses.mapFromRow);
@@ -7007,7 +7457,7 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
 
   Selectable<TotalsByCategoryResult> totalsByCategory(int start, int end) {
     return customSelect(
-      'SELECT categoryId, CAST(COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) AS TEXT) AS total, SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE 1 END) AS spentCount FROM expenses WHERE status != \'DISMISSED\' AND notificationPostTime >= ?1 AND notificationPostTime < ?2 GROUP BY categoryId HAVING COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) != 0 ORDER BY COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) DESC',
+      'SELECT categoryId, CAST(COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) AS TEXT) AS total, SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE 1 END) AS spentCount FROM expenses WHERE status != \'DISMISSED\' AND tripId IS NULL AND notificationPostTime >= ?1 AND notificationPostTime < ?2 GROUP BY categoryId HAVING COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) != 0 ORDER BY COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) DESC',
       variables: [Variable<int>(start), Variable<int>(end)],
       readsFrom: {this.expenses},
     ).map(
@@ -7021,7 +7471,7 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
 
   Selectable<MonthlyTotalsResult> monthlyTotals() {
     return customSelect(
-      'SELECT(CAST(strftime(\'%Y\', notificationPostTime / 1000, \'unixepoch\', \'localtime\') AS INTEGER) * 100 + CAST(strftime(\'%m\', notificationPostTime / 1000, \'unixepoch\', \'localtime\') AS INTEGER))AS yearMonth, CAST(COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) AS TEXT) AS total, CAST(COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN amount ELSE 0 END), 0) AS TEXT) AS received FROM expenses WHERE status != \'DISMISSED\' GROUP BY yearMonth ORDER BY yearMonth DESC',
+      'SELECT(CAST(strftime(\'%Y\', notificationPostTime / 1000, \'unixepoch\', \'localtime\') AS INTEGER) * 100 + CAST(strftime(\'%m\', notificationPostTime / 1000, \'unixepoch\', \'localtime\') AS INTEGER))AS yearMonth, CAST(COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' OR tripId IS NOT NULL THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) AS TEXT) AS total, CAST(COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' AND tripId IS NULL THEN amount ELSE 0 END), 0) AS TEXT) AS received FROM expenses WHERE status != \'DISMISSED\' GROUP BY yearMonth ORDER BY yearMonth DESC',
       variables: [],
       readsFrom: {this.expenses},
     ).map(
@@ -7035,7 +7485,7 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
 
   Selectable<Decimal> totalForRangeOnce(int start, int end) {
     return customSelect(
-      'SELECT CAST(COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) AS TEXT) AS total FROM expenses WHERE status != \'DISMISSED\' AND notificationPostTime >= ?1 AND notificationPostTime < ?2',
+      'SELECT CAST(COALESCE(SUM(CASE WHEN transactionType = \'RECEIVE\' THEN 0 ELSE COALESCE(countedAmount, amount) END), 0) AS TEXT) AS total FROM expenses WHERE status != \'DISMISSED\' AND tripId IS NULL AND notificationPostTime >= ?1 AND notificationPostTime < ?2',
       variables: [Variable<int>(start), Variable<int>(end)],
       readsFrom: {this.expenses},
     ).map(
@@ -7312,7 +7762,7 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
 
   Selectable<Expense> recentByType(TransactionType type, int since) {
     return customSelect(
-      'SELECT * FROM expenses WHERE status != \'DISMISSED\' AND transactionType = ?1 AND countedAmount IS NULL AND notificationPostTime >= ?2 ORDER BY notificationPostTime DESC',
+      'SELECT * FROM expenses WHERE status != \'DISMISSED\' AND currency = \'MYR\' AND transactionType = ?1 AND countedAmount IS NULL AND notificationPostTime >= ?2 ORDER BY notificationPostTime DESC',
       variables: [
         Variable<String>(Expenses.$convertertransactionType.toSql(type)),
         Variable<int>(since),
@@ -7463,8 +7913,9 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
-    subscriptions,
+    trips,
     expenses,
+    subscriptions,
     budgetLimits,
     categories,
     merchantCategoryMap,
@@ -7486,6 +7937,677 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
   ];
 }
 
+typedef $TripsCreateCompanionBuilder = TripsCompanion Function({
+  required String id,
+  required String name,
+  required String startDay,
+  required String endDay,
+  Value<Decimal?> rupiahRate,
+  Value<int> rowid,
+});
+typedef $TripsUpdateCompanionBuilder = TripsCompanion Function({
+  Value<String> id,
+  Value<String> name,
+  Value<String> startDay,
+  Value<String> endDay,
+  Value<Decimal?> rupiahRate,
+  Value<int> rowid,
+});
+
+class $TripsFilterComposer extends Composer<_$KobanDatabase, Trips> {
+  $TripsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get startDay => $composableBuilder(
+    column: $table.startDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get endDay => $composableBuilder(
+    column: $table.endDay,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get rupiahRate =>
+      $composableBuilder(
+        column: $table.rupiahRate,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+}
+
+class $TripsOrderingComposer extends Composer<_$KobanDatabase, Trips> {
+  $TripsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get name => $composableBuilder(
+    column: $table.name,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get startDay => $composableBuilder(
+    column: $table.startDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get endDay => $composableBuilder(
+    column: $table.endDay,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rupiahRate => $composableBuilder(
+    column: $table.rupiahRate,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $TripsAnnotationComposer extends Composer<_$KobanDatabase, Trips> {
+  $TripsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get name =>
+      $composableBuilder(column: $table.name, builder: (column) => column);
+
+  GeneratedColumn<String> get startDay =>
+      $composableBuilder(column: $table.startDay, builder: (column) => column);
+
+  GeneratedColumn<String> get endDay =>
+      $composableBuilder(column: $table.endDay, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get rupiahRate =>
+      $composableBuilder(
+        column: $table.rupiahRate,
+        builder: (column) => column,
+      );
+}
+
+class $TripsTableManager
+    extends
+        RootTableManager<
+          _$KobanDatabase,
+          Trips,
+          Trip,
+          $TripsFilterComposer,
+          $TripsOrderingComposer,
+          $TripsAnnotationComposer,
+          $TripsCreateCompanionBuilder,
+          $TripsUpdateCompanionBuilder,
+          (Trip, BaseReferences<_$KobanDatabase, Trips, Trip>),
+          Trip,
+          PrefetchHooks Function()
+        > {
+  $TripsTableManager(_$KobanDatabase db, Trips table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $TripsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $TripsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $TripsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<String> name = const Value.absent(),
+                Value<String> startDay = const Value.absent(),
+                Value<String> endDay = const Value.absent(),
+                Value<Decimal?> rupiahRate = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TripsCompanion(
+                id: id,
+                name: name,
+                startDay: startDay,
+                endDay: endDay,
+                rupiahRate: rupiahRate,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required String name,
+                required String startDay,
+                required String endDay,
+                Value<Decimal?> rupiahRate = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TripsCompanion.insert(
+                id: id,
+                name: name,
+                startDay: startDay,
+                endDay: endDay,
+                rupiahRate: rupiahRate,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<Trips, Trip>(table),
+                  BaseReferences<_$KobanDatabase, Trips, Trip>(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $TripsProcessedTableManager =
+    ProcessedTableManager<
+      _$KobanDatabase,
+      Trips,
+      Trip,
+      $TripsFilterComposer,
+      $TripsOrderingComposer,
+      $TripsAnnotationComposer,
+      $TripsCreateCompanionBuilder,
+      $TripsUpdateCompanionBuilder,
+      (Trip, BaseReferences<_$KobanDatabase, Trips, Trip>),
+      Trip,
+      PrefetchHooks Function()
+    >;
+typedef $ExpensesCreateCompanionBuilder = ExpensesCompanion Function({
+  required String id,
+  required Decimal amount,
+  required String currency,
+  Value<String?> merchant,
+  required String rawNotificationText,
+  required String sourcePackage,
+  required int notificationPostTime,
+  required int createdAt,
+  required String dedupKey,
+  required ExpenseStatus status,
+  required ParseConfidence confidence,
+  Value<String?> notificationKey,
+  Value<String?> categoryId,
+  Value<String?> notes,
+  required TransactionType transactionType,
+  Value<Decimal?> countedAmount,
+  required bool privateToGroups,
+  Value<String?> tripId,
+  Value<int> rowid,
+});
+typedef $ExpensesUpdateCompanionBuilder = ExpensesCompanion Function({
+  Value<String> id,
+  Value<Decimal> amount,
+  Value<String> currency,
+  Value<String?> merchant,
+  Value<String> rawNotificationText,
+  Value<String> sourcePackage,
+  Value<int> notificationPostTime,
+  Value<int> createdAt,
+  Value<String> dedupKey,
+  Value<ExpenseStatus> status,
+  Value<ParseConfidence> confidence,
+  Value<String?> notificationKey,
+  Value<String?> categoryId,
+  Value<String?> notes,
+  Value<TransactionType> transactionType,
+  Value<Decimal?> countedAmount,
+  Value<bool> privateToGroups,
+  Value<String?> tripId,
+  Value<int> rowid,
+});
+
+class $ExpensesFilterComposer extends Composer<_$KobanDatabase, Expenses> {
+  $ExpensesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get amount =>
+      $composableBuilder(
+        column: $table.amount,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get merchant => $composableBuilder(
+    column: $table.merchant,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get rawNotificationText => $composableBuilder(
+    column: $table.rawNotificationText,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get sourcePackage => $composableBuilder(
+    column: $table.sourcePackage,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get notificationPostTime => $composableBuilder(
+    column: $table.notificationPostTime,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ExpenseStatus, ExpenseStatus, String>
+  get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<ParseConfidence, ParseConfidence, String>
+  get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnFilters<String> get notificationKey => $composableBuilder(
+    column: $table.notificationKey,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<TransactionType, TransactionType, String>
+  get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => ColumnWithTypeConverterFilters(column),
+  );
+
+  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get countedAmount =>
+      $composableBuilder(
+        column: $table.countedAmount,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnWithTypeConverterFilters<bool, bool, int> get privateToGroups =>
+      $composableBuilder(
+        column: $table.privateToGroups,
+        builder: (column) => ColumnWithTypeConverterFilters(column),
+      );
+
+  ColumnFilters<String> get tripId => $composableBuilder(
+    column: $table.tripId,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $ExpensesOrderingComposer extends Composer<_$KobanDatabase, Expenses> {
+  $ExpensesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get amount => $composableBuilder(
+    column: $table.amount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get currency => $composableBuilder(
+    column: $table.currency,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get merchant => $composableBuilder(
+    column: $table.merchant,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get rawNotificationText => $composableBuilder(
+    column: $table.rawNotificationText,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get sourcePackage => $composableBuilder(
+    column: $table.sourcePackage,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get notificationPostTime => $composableBuilder(
+    column: $table.notificationPostTime,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get createdAt => $composableBuilder(
+    column: $table.createdAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get dedupKey => $composableBuilder(
+    column: $table.dedupKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get confidence => $composableBuilder(
+    column: $table.confidence,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notificationKey => $composableBuilder(
+    column: $table.notificationKey,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get countedAmount => $composableBuilder(
+    column: $table.countedAmount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get privateToGroups => $composableBuilder(
+    column: $table.privateToGroups,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tripId => $composableBuilder(
+    column: $table.tripId,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $ExpensesAnnotationComposer extends Composer<_$KobanDatabase, Expenses> {
+  $ExpensesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<Decimal, String> get amount =>
+      $composableBuilder(column: $table.amount, builder: (column) => column);
+
+  GeneratedColumn<String> get currency =>
+      $composableBuilder(column: $table.currency, builder: (column) => column);
+
+  GeneratedColumn<String> get merchant =>
+      $composableBuilder(column: $table.merchant, builder: (column) => column);
+
+  GeneratedColumn<String> get rawNotificationText => $composableBuilder(
+    column: $table.rawNotificationText,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get sourcePackage => $composableBuilder(
+    column: $table.sourcePackage,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get notificationPostTime => $composableBuilder(
+    column: $table.notificationPostTime,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get createdAt =>
+      $composableBuilder(column: $table.createdAt, builder: (column) => column);
+
+  GeneratedColumn<String> get dedupKey =>
+      $composableBuilder(column: $table.dedupKey, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ExpenseStatus, String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<ParseConfidence, String> get confidence =>
+      $composableBuilder(
+        column: $table.confidence,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get notificationKey => $composableBuilder(
+    column: $table.notificationKey,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get categoryId => $composableBuilder(
+    column: $table.categoryId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
+
+  GeneratedColumnWithTypeConverter<TransactionType, String>
+  get transactionType => $composableBuilder(
+    column: $table.transactionType,
+    builder: (column) => column,
+  );
+
+  GeneratedColumnWithTypeConverter<Decimal?, String> get countedAmount =>
+      $composableBuilder(
+        column: $table.countedAmount,
+        builder: (column) => column,
+      );
+
+  GeneratedColumnWithTypeConverter<bool, int> get privateToGroups =>
+      $composableBuilder(
+        column: $table.privateToGroups,
+        builder: (column) => column,
+      );
+
+  GeneratedColumn<String> get tripId =>
+      $composableBuilder(column: $table.tripId, builder: (column) => column);
+}
+
+class $ExpensesTableManager
+    extends
+        RootTableManager<
+          _$KobanDatabase,
+          Expenses,
+          Expense,
+          $ExpensesFilterComposer,
+          $ExpensesOrderingComposer,
+          $ExpensesAnnotationComposer,
+          $ExpensesCreateCompanionBuilder,
+          $ExpensesUpdateCompanionBuilder,
+          (Expense, BaseReferences<_$KobanDatabase, Expenses, Expense>),
+          Expense,
+          PrefetchHooks Function()
+        > {
+  $ExpensesTableManager(_$KobanDatabase db, Expenses table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $ExpensesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $ExpensesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $ExpensesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> id = const Value.absent(),
+                Value<Decimal> amount = const Value.absent(),
+                Value<String> currency = const Value.absent(),
+                Value<String?> merchant = const Value.absent(),
+                Value<String> rawNotificationText = const Value.absent(),
+                Value<String> sourcePackage = const Value.absent(),
+                Value<int> notificationPostTime = const Value.absent(),
+                Value<int> createdAt = const Value.absent(),
+                Value<String> dedupKey = const Value.absent(),
+                Value<ExpenseStatus> status = const Value.absent(),
+                Value<ParseConfidence> confidence = const Value.absent(),
+                Value<String?> notificationKey = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                Value<TransactionType> transactionType = const Value.absent(),
+                Value<Decimal?> countedAmount = const Value.absent(),
+                Value<bool> privateToGroups = const Value.absent(),
+                Value<String?> tripId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ExpensesCompanion(
+                id: id,
+                amount: amount,
+                currency: currency,
+                merchant: merchant,
+                rawNotificationText: rawNotificationText,
+                sourcePackage: sourcePackage,
+                notificationPostTime: notificationPostTime,
+                createdAt: createdAt,
+                dedupKey: dedupKey,
+                status: status,
+                confidence: confidence,
+                notificationKey: notificationKey,
+                categoryId: categoryId,
+                notes: notes,
+                transactionType: transactionType,
+                countedAmount: countedAmount,
+                privateToGroups: privateToGroups,
+                tripId: tripId,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String id,
+                required Decimal amount,
+                required String currency,
+                Value<String?> merchant = const Value.absent(),
+                required String rawNotificationText,
+                required String sourcePackage,
+                required int notificationPostTime,
+                required int createdAt,
+                required String dedupKey,
+                required ExpenseStatus status,
+                required ParseConfidence confidence,
+                Value<String?> notificationKey = const Value.absent(),
+                Value<String?> categoryId = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
+                required TransactionType transactionType,
+                Value<Decimal?> countedAmount = const Value.absent(),
+                required bool privateToGroups,
+                Value<String?> tripId = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ExpensesCompanion.insert(
+                id: id,
+                amount: amount,
+                currency: currency,
+                merchant: merchant,
+                rawNotificationText: rawNotificationText,
+                sourcePackage: sourcePackage,
+                notificationPostTime: notificationPostTime,
+                createdAt: createdAt,
+                dedupKey: dedupKey,
+                status: status,
+                confidence: confidence,
+                notificationKey: notificationKey,
+                categoryId: categoryId,
+                notes: notes,
+                transactionType: transactionType,
+                countedAmount: countedAmount,
+                privateToGroups: privateToGroups,
+                tripId: tripId,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<Expenses, Expense>(table),
+                  BaseReferences<_$KobanDatabase, Expenses, Expense>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $ExpensesProcessedTableManager =
+    ProcessedTableManager<
+      _$KobanDatabase,
+      Expenses,
+      Expense,
+      $ExpensesFilterComposer,
+      $ExpensesOrderingComposer,
+      $ExpensesAnnotationComposer,
+      $ExpensesCreateCompanionBuilder,
+      $ExpensesUpdateCompanionBuilder,
+      (Expense, BaseReferences<_$KobanDatabase, Expenses, Expense>),
+      Expense,
+      PrefetchHooks Function()
+    >;
 typedef $SubscriptionsCreateCompanionBuilder = SubscriptionsCompanion Function({
   required String id,
   required SubscriptionKind kind,
@@ -7839,460 +8961,6 @@ typedef $SubscriptionsProcessedTableManager =
         BaseReferences<_$KobanDatabase, Subscriptions, Subscription>,
       ),
       Subscription,
-      PrefetchHooks Function()
-    >;
-typedef $ExpensesCreateCompanionBuilder = ExpensesCompanion Function({
-  required String id,
-  required Decimal amount,
-  required String currency,
-  Value<String?> merchant,
-  required String rawNotificationText,
-  required String sourcePackage,
-  required int notificationPostTime,
-  required int createdAt,
-  required String dedupKey,
-  required ExpenseStatus status,
-  required ParseConfidence confidence,
-  Value<String?> notificationKey,
-  Value<String?> categoryId,
-  Value<String?> notes,
-  required TransactionType transactionType,
-  Value<Decimal?> countedAmount,
-  required bool privateToGroups,
-  Value<int> rowid,
-});
-typedef $ExpensesUpdateCompanionBuilder = ExpensesCompanion Function({
-  Value<String> id,
-  Value<Decimal> amount,
-  Value<String> currency,
-  Value<String?> merchant,
-  Value<String> rawNotificationText,
-  Value<String> sourcePackage,
-  Value<int> notificationPostTime,
-  Value<int> createdAt,
-  Value<String> dedupKey,
-  Value<ExpenseStatus> status,
-  Value<ParseConfidence> confidence,
-  Value<String?> notificationKey,
-  Value<String?> categoryId,
-  Value<String?> notes,
-  Value<TransactionType> transactionType,
-  Value<Decimal?> countedAmount,
-  Value<bool> privateToGroups,
-  Value<int> rowid,
-});
-
-class $ExpensesFilterComposer extends Composer<_$KobanDatabase, Expenses> {
-  $ExpensesFilterComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnFilters<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<Decimal, Decimal, String> get amount =>
-      $composableBuilder(
-        column: $table.amount,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
-
-  ColumnFilters<String> get currency => $composableBuilder(
-    column: $table.currency,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get merchant => $composableBuilder(
-    column: $table.merchant,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get rawNotificationText => $composableBuilder(
-    column: $table.rawNotificationText,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get sourcePackage => $composableBuilder(
-    column: $table.sourcePackage,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get notificationPostTime => $composableBuilder(
-    column: $table.notificationPostTime,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<int> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get dedupKey => $composableBuilder(
-    column: $table.dedupKey,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<ExpenseStatus, ExpenseStatus, String>
-  get status => $composableBuilder(
-    column: $table.status,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<ParseConfidence, ParseConfidence, String>
-  get confidence => $composableBuilder(
-    column: $table.confidence,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
-  ColumnFilters<String> get notificationKey => $composableBuilder(
-    column: $table.notificationKey,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get categoryId => $composableBuilder(
-    column: $table.categoryId,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnFilters<String> get notes => $composableBuilder(
-    column: $table.notes,
-    builder: (column) => ColumnFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<TransactionType, TransactionType, String>
-  get transactionType => $composableBuilder(
-    column: $table.transactionType,
-    builder: (column) => ColumnWithTypeConverterFilters(column),
-  );
-
-  ColumnWithTypeConverterFilters<Decimal?, Decimal, String> get countedAmount =>
-      $composableBuilder(
-        column: $table.countedAmount,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
-
-  ColumnWithTypeConverterFilters<bool, bool, int> get privateToGroups =>
-      $composableBuilder(
-        column: $table.privateToGroups,
-        builder: (column) => ColumnWithTypeConverterFilters(column),
-      );
-}
-
-class $ExpensesOrderingComposer extends Composer<_$KobanDatabase, Expenses> {
-  $ExpensesOrderingComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  ColumnOrderings<String> get id => $composableBuilder(
-    column: $table.id,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get amount => $composableBuilder(
-    column: $table.amount,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get currency => $composableBuilder(
-    column: $table.currency,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get merchant => $composableBuilder(
-    column: $table.merchant,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get rawNotificationText => $composableBuilder(
-    column: $table.rawNotificationText,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get sourcePackage => $composableBuilder(
-    column: $table.sourcePackage,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get notificationPostTime => $composableBuilder(
-    column: $table.notificationPostTime,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get createdAt => $composableBuilder(
-    column: $table.createdAt,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get dedupKey => $composableBuilder(
-    column: $table.dedupKey,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get status => $composableBuilder(
-    column: $table.status,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get confidence => $composableBuilder(
-    column: $table.confidence,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get notificationKey => $composableBuilder(
-    column: $table.notificationKey,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get categoryId => $composableBuilder(
-    column: $table.categoryId,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get notes => $composableBuilder(
-    column: $table.notes,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get transactionType => $composableBuilder(
-    column: $table.transactionType,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<String> get countedAmount => $composableBuilder(
-    column: $table.countedAmount,
-    builder: (column) => ColumnOrderings(column),
-  );
-
-  ColumnOrderings<int> get privateToGroups => $composableBuilder(
-    column: $table.privateToGroups,
-    builder: (column) => ColumnOrderings(column),
-  );
-}
-
-class $ExpensesAnnotationComposer extends Composer<_$KobanDatabase, Expenses> {
-  $ExpensesAnnotationComposer({
-    required super.$db,
-    required super.$table,
-    super.joinBuilder,
-    super.$addJoinBuilderToRootComposer,
-    super.$removeJoinBuilderFromRootComposer,
-  });
-  GeneratedColumn<String> get id =>
-      $composableBuilder(column: $table.id, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<Decimal, String> get amount =>
-      $composableBuilder(column: $table.amount, builder: (column) => column);
-
-  GeneratedColumn<String> get currency =>
-      $composableBuilder(column: $table.currency, builder: (column) => column);
-
-  GeneratedColumn<String> get merchant =>
-      $composableBuilder(column: $table.merchant, builder: (column) => column);
-
-  GeneratedColumn<String> get rawNotificationText => $composableBuilder(
-    column: $table.rawNotificationText,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get sourcePackage => $composableBuilder(
-    column: $table.sourcePackage,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<int> get notificationPostTime => $composableBuilder(
-    column: $table.notificationPostTime,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<int> get createdAt =>
-      $composableBuilder(column: $table.createdAt, builder: (column) => column);
-
-  GeneratedColumn<String> get dedupKey =>
-      $composableBuilder(column: $table.dedupKey, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<ExpenseStatus, String> get status =>
-      $composableBuilder(column: $table.status, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<ParseConfidence, String> get confidence =>
-      $composableBuilder(
-        column: $table.confidence,
-        builder: (column) => column,
-      );
-
-  GeneratedColumn<String> get notificationKey => $composableBuilder(
-    column: $table.notificationKey,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get categoryId => $composableBuilder(
-    column: $table.categoryId,
-    builder: (column) => column,
-  );
-
-  GeneratedColumn<String> get notes =>
-      $composableBuilder(column: $table.notes, builder: (column) => column);
-
-  GeneratedColumnWithTypeConverter<TransactionType, String>
-  get transactionType => $composableBuilder(
-    column: $table.transactionType,
-    builder: (column) => column,
-  );
-
-  GeneratedColumnWithTypeConverter<Decimal?, String> get countedAmount =>
-      $composableBuilder(
-        column: $table.countedAmount,
-        builder: (column) => column,
-      );
-
-  GeneratedColumnWithTypeConverter<bool, int> get privateToGroups =>
-      $composableBuilder(
-        column: $table.privateToGroups,
-        builder: (column) => column,
-      );
-}
-
-class $ExpensesTableManager
-    extends
-        RootTableManager<
-          _$KobanDatabase,
-          Expenses,
-          Expense,
-          $ExpensesFilterComposer,
-          $ExpensesOrderingComposer,
-          $ExpensesAnnotationComposer,
-          $ExpensesCreateCompanionBuilder,
-          $ExpensesUpdateCompanionBuilder,
-          (Expense, BaseReferences<_$KobanDatabase, Expenses, Expense>),
-          Expense,
-          PrefetchHooks Function()
-        > {
-  $ExpensesTableManager(_$KobanDatabase db, Expenses table)
-    : super(
-        TableManagerState(
-          db: db,
-          table: table,
-          createFilteringComposer: () =>
-              $ExpensesFilterComposer($db: db, $table: table),
-          createOrderingComposer: () =>
-              $ExpensesOrderingComposer($db: db, $table: table),
-          createComputedFieldComposer: () =>
-              $ExpensesAnnotationComposer($db: db, $table: table),
-          updateCompanionCallback:
-              ({
-                Value<String> id = const Value.absent(),
-                Value<Decimal> amount = const Value.absent(),
-                Value<String> currency = const Value.absent(),
-                Value<String?> merchant = const Value.absent(),
-                Value<String> rawNotificationText = const Value.absent(),
-                Value<String> sourcePackage = const Value.absent(),
-                Value<int> notificationPostTime = const Value.absent(),
-                Value<int> createdAt = const Value.absent(),
-                Value<String> dedupKey = const Value.absent(),
-                Value<ExpenseStatus> status = const Value.absent(),
-                Value<ParseConfidence> confidence = const Value.absent(),
-                Value<String?> notificationKey = const Value.absent(),
-                Value<String?> categoryId = const Value.absent(),
-                Value<String?> notes = const Value.absent(),
-                Value<TransactionType> transactionType = const Value.absent(),
-                Value<Decimal?> countedAmount = const Value.absent(),
-                Value<bool> privateToGroups = const Value.absent(),
-                Value<int> rowid = const Value.absent(),
-              }) => ExpensesCompanion(
-                id: id,
-                amount: amount,
-                currency: currency,
-                merchant: merchant,
-                rawNotificationText: rawNotificationText,
-                sourcePackage: sourcePackage,
-                notificationPostTime: notificationPostTime,
-                createdAt: createdAt,
-                dedupKey: dedupKey,
-                status: status,
-                confidence: confidence,
-                notificationKey: notificationKey,
-                categoryId: categoryId,
-                notes: notes,
-                transactionType: transactionType,
-                countedAmount: countedAmount,
-                privateToGroups: privateToGroups,
-                rowid: rowid,
-              ),
-          createCompanionCallback:
-              ({
-                required String id,
-                required Decimal amount,
-                required String currency,
-                Value<String?> merchant = const Value.absent(),
-                required String rawNotificationText,
-                required String sourcePackage,
-                required int notificationPostTime,
-                required int createdAt,
-                required String dedupKey,
-                required ExpenseStatus status,
-                required ParseConfidence confidence,
-                Value<String?> notificationKey = const Value.absent(),
-                Value<String?> categoryId = const Value.absent(),
-                Value<String?> notes = const Value.absent(),
-                required TransactionType transactionType,
-                Value<Decimal?> countedAmount = const Value.absent(),
-                required bool privateToGroups,
-                Value<int> rowid = const Value.absent(),
-              }) => ExpensesCompanion.insert(
-                id: id,
-                amount: amount,
-                currency: currency,
-                merchant: merchant,
-                rawNotificationText: rawNotificationText,
-                sourcePackage: sourcePackage,
-                notificationPostTime: notificationPostTime,
-                createdAt: createdAt,
-                dedupKey: dedupKey,
-                status: status,
-                confidence: confidence,
-                notificationKey: notificationKey,
-                categoryId: categoryId,
-                notes: notes,
-                transactionType: transactionType,
-                countedAmount: countedAmount,
-                privateToGroups: privateToGroups,
-                rowid: rowid,
-              ),
-          withReferenceMapper: (p0) => p0
-              .map(
-                (e) => (
-                  e.readTable<Expenses, Expense>(table),
-                  BaseReferences<_$KobanDatabase, Expenses, Expense>(
-                    db,
-                    table,
-                    e,
-                  ),
-                ),
-              )
-              .toList(),
-          prefetchHooksCallback: null,
-        ),
-      );
-}
-
-typedef $ExpensesProcessedTableManager =
-    ProcessedTableManager<
-      _$KobanDatabase,
-      Expenses,
-      Expense,
-      $ExpensesFilterComposer,
-      $ExpensesOrderingComposer,
-      $ExpensesAnnotationComposer,
-      $ExpensesCreateCompanionBuilder,
-      $ExpensesUpdateCompanionBuilder,
-      (Expense, BaseReferences<_$KobanDatabase, Expenses, Expense>),
-      Expense,
       PrefetchHooks Function()
     >;
 typedef $BudgetLimitsCreateCompanionBuilder = BudgetLimitsCompanion Function({
@@ -10980,10 +11648,11 @@ typedef $DroppedNotificationsProcessedTableManager =
 class $KobanDatabaseManager {
   final _$KobanDatabase _db;
   $KobanDatabaseManager(this._db);
-  $SubscriptionsTableManager get subscriptions =>
-      $SubscriptionsTableManager(_db, _db.subscriptions);
+  $TripsTableManager get trips => $TripsTableManager(_db, _db.trips);
   $ExpensesTableManager get expenses =>
       $ExpensesTableManager(_db, _db.expenses);
+  $SubscriptionsTableManager get subscriptions =>
+      $SubscriptionsTableManager(_db, _db.subscriptions);
   $BudgetLimitsTableManager get budgetLimits =>
       $BudgetLimitsTableManager(_db, _db.budgetLimits);
   $CategoriesTableManager get categories =>

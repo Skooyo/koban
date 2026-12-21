@@ -9,7 +9,7 @@ import '../../ui/date_labels.dart';
 
 /// "RM 12.50", or "USD 12.50" for another currency.
 String moneyIn(Decimal amount, String currency) =>
-    '${AmountFormatter.currencySymbol(currency)} ${AmountFormatter.formatGrouped(amount)}';
+    AmountFormatter.withSymbol(amount, currency);
 
 /// "a month" or "a year".
 String perPeriod(SubscriptionPeriod period) => switch (period) {

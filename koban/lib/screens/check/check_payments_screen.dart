@@ -6,6 +6,7 @@ import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
+import '../../app/routes.dart';
 import '../../rules/top_up.dart';
 import '../../theme/koban_theme.dart';
 import '../../theme/mon.dart';
@@ -22,6 +23,7 @@ const _commitAt = 100.0;
 const _flyTo = 520.0;
 const _move = Duration(milliseconds: 250);
 const _chooseDirectionMessage = 'Choose Spent or Received first.';
+const _needsRateMessage = 'This payment needs a trip with a rupiah rate.';
 
 /// The Compose default spring: no bounce, medium stiffness.
 final _spring = SpringDescription.withDampingRatio(
@@ -168,10 +170,16 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
   Future<void> _decide({required bool save, bool all = false}) async {
     final top = _vm!.cards?.firstOrNull;
     if (top == null || _flying) return;
-    // Save waits for a direction; the card springs back. Drop still works.
-    if (save && !all && top.payment.directionUnclear) {
+    // Save waits for a direction, and for a rate when the payment is in rupiah. The card springs back.
+    // Drop still works.
+    final blocked = top.payment.directionUnclear
+        ? _chooseDirectionMessage
+        : top.needsRate
+        ? _needsRateMessage
+        : null;
+    if (save && !all && blocked != null) {
       _springBack();
-      if (_snackBars == 0) _showMessage(_chooseDirectionMessage);
+      if (_snackBars == 0) _showMessage(blocked);
       return;
     }
     // Typed text goes to the database first. A bad amount stops the save.
@@ -438,7 +446,8 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
         container: true,
         // No Save while the direction is unclear; the Spent and Received buttons come first.
         customSemanticsActions: {
-          if (!payment.directionUnclear) _saveAction: () => _decide(save: true),
+          if (!payment.directionUnclear && !card.needsRate)
+            _saveAction: () => _decide(save: true),
           _dropAction: () => _decide(save: false),
         },
         child: AnimatedBuilder(
@@ -462,6 +471,14 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
             onMoreCategories: () => _pickCategory(card),
             useForShop: vm.useForShop(card.payment.id),
             onUseForShop: (on) => vm.setUseForShop(card.payment.id, on),
+            onTrip: (choice) => vm.setTripChoice(card.payment.id, choice),
+            onNeedsRate: () => openTripForm(
+              context,
+              trip: card.tripOfDate,
+              firstDay: DateTime.fromMillisecondsSinceEpoch(
+                card.payment.notificationPostTime,
+              ),
+            ),
           ),
         ),
       ),

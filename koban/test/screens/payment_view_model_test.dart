@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koban/app/app_services.dart';
 import 'package:koban/data/database.dart';
+import 'package:koban/data/trip_repository.dart';
 import 'package:koban/rules/types.dart';
 import 'package:koban/screens/payment/payment_view_model.dart';
 
@@ -113,6 +114,8 @@ void main() {
         postTime: edited,
         merchant: 'Kedai Contoh',
         notes: 'Makan',
+        tripChoice: monthChoice,
+        currency: 'MYR',
       ),
     );
     expect(vm.hasChanges, false);

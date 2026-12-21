@@ -5,15 +5,18 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
 import '../../data/database.dart';
+import '../../data/trip_repository.dart';
 import '../../rules/amount_formatter.dart';
 import '../../rules/top_up.dart';
 import '../../rules/types.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/amount_input.dart';
 import '../../ui/category_chips.dart';
+import '../../ui/counts_in.dart';
 import '../../ui/date_labels.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
+import '../trips/trip_text.dart';
 import 'check_payments_view_model.dart';
 
 /// The time of [ms] in the phone's 12-hour or 24-hour format.
@@ -41,6 +44,8 @@ class CheckPaymentCard extends StatefulWidget {
     required this.onMoreCategories,
     this.useForShop = true,
     this.onUseForShop,
+    this.onTrip,
+    this.onNeedsRate,
   });
 
   final CheckCard card;
@@ -53,6 +58,12 @@ class CheckPaymentCard extends StatefulWidget {
   final bool useForShop;
   final ValueChanged<bool>? onUseForShop;
 
+  /// The owner picked where the payment counts.
+  final ValueChanged<String>? onTrip;
+
+  /// Opens the form that gives a rupiah payment its rate.
+  final VoidCallback? onNeedsRate;
+
   @override
   State<CheckPaymentCard> createState() => CheckPaymentCardState();
 }
@@ -61,7 +72,7 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
   PendingPayment get _payment => widget.card.payment;
 
   late final _amount = TextEditingController(
-    text: AmountInput.fromAmount(_payment.amount),
+    text: AmountInput.fromAmount(_payment.amount, currency: _payment.currency),
   );
   late final _shop = TextEditingController(text: _payment.merchant ?? '');
 
@@ -77,9 +88,9 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
   /// Writes the typed amount and shop. False when the amount is not above 0;
   /// the field shows the error then.
   Future<bool> flush() async {
-    final amount = AmountInput.toAmount(_amount.text);
-    if (amount == null) return false;
     final p = _payment;
+    final amount = AmountInput.toAmount(_amount.text, currency: p.currency);
+    if (amount == null) return false;
     final shop = _shop.text.trim();
     final edited = p.copyWith(
       // 23.4 and 23.40 are the same money.
@@ -122,7 +133,13 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
         '${dateLabel(payment.notificationPostTime, now)}, '
         '${_timeText(context, payment.notificationPostTime)}';
     final symbol = AmountFormatter.currencySymbol(payment.currency);
-    final amountBad = AmountInput.toAmount(_amount.text) == null;
+    final typed = AmountInput.toAmount(
+      _amount.text,
+      currency: payment.currency,
+    );
+    final amountBad = typed == null;
+    final rateTrip = card.place.rateTrip;
+    final tripOfDate = card.tripOfDate;
 
     InputDecoration field(
       String label, {
@@ -224,7 +241,7 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
               controller: _amount,
               onChanged: (_) => setState(() {}),
               onSubmitted: (_) => FocusScope.of(context).unfocus(),
-              inputFormatters: [AmountInput.formatter],
+              inputFormatters: [AmountInput.formatterFor(payment.currency)],
               keyboardType: TextInputType.number,
               textInputAction: TextInputAction.done,
               style: tabular(
@@ -240,6 +257,11 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
               ),
             ),
           ),
+          if (typed != null && rateTrip != null && payment.currency == 'IDR')
+            Text(
+              aboutRinggit(typed, rateTrip),
+              style: tabular(text.bodyMedium!.copyWith(color: muted)),
+            ),
           Focus(
             onFocusChange: (focused) {
               if (!focused) flush();
@@ -294,6 +316,29 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
                 ),
               ),
             ),
+          if (card.trips.isNotEmpty)
+            CountsIn(
+              trips: card.trips,
+              selected: card.place.trip,
+              postTime: payment.notificationPostTime,
+              monthAllowed: !card.needsRate,
+              onPick: (choice) => widget.onTrip?.call(choice),
+            ),
+          if (card.needsRate) ...[
+            _Note(
+              icon: Icons.luggage,
+              color: money.review,
+              text: tripOfDate == null
+                  ? 'This payment is in rupiah. Start a trip with your '
+                        'exchange rate to save it.'
+                  : 'This payment is in rupiah, and ${tripOfDate.title} has '
+                        'no exchange rate. Add the rate to save it.',
+            ),
+            TonalButton(
+              tripOfDate == null ? 'Start a trip' : 'Add the rate',
+              widget.onNeedsRate,
+            ),
+          ],
           if (topUp)
             _Note(
               icon: Icons.swap_horiz,

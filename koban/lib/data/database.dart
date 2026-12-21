@@ -23,7 +23,7 @@ const legacyTableOrder = <String>[
   'owed_items',
 ];
 
-/// The Koban database. Its tables equal Room version 11, so the import is a copy.
+/// The Koban database. Its first tables equal Room version 11, so the import is a copy.
 @DriftDatabase(
   include: {
     'schema.drift',
@@ -33,20 +33,26 @@ const legacyTableOrder = <String>[
     'group_queries.drift',
     'budget_queries.drift',
     'subscription_queries.drift',
+    'trip_queries.drift',
   },
 )
 class KobanDatabase extends _$KobanDatabase {
   KobanDatabase(super.executor);
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
-  /// Version 2 adds `budget_limits`. Version 3 adds `subscriptions`. Every other table and row stays.
+  /// Version 2 adds `budget_limits`. Version 3 adds `subscriptions`.
+  /// Version 4 adds `trips` and `expenses.tripId`. Every other table and row stays.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onUpgrade: (m, from, to) async {
       if (from < 2) await m.createTable(budgetLimits);
       if (from < 3) await m.createTable(subscriptions);
+      if (from < 4) {
+        await m.createTable(trips);
+        await m.addColumn(expenses, expenses.tripId);
+      }
     },
   );
 }
