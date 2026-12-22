@@ -61,11 +61,17 @@ void main() {
     await newDb.close();
   });
 
-  test('the new database has the 11 Room tables, budget_limits, subscriptions and trips', () {
+  test('the new database has the 11 Room tables, budget_limits, subscriptions, trips and shared trips', () {
     expect(
       userTables(fresh),
-      [...userTables(fixture), 'budget_limits', 'subscriptions', 'trips']
-        ..sort(),
+      [
+        ...userTables(fixture),
+        'budget_limits',
+        'subscriptions',
+        'trips',
+        'trip_copies',
+        'trip_outbox',
+      ]..sort(),
     );
     expect(userTables(fixture).length, 11);
   });

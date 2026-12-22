@@ -1,6 +1,8 @@
 package io.github.skooyo.koban
 
+import android.app.Activity
 import android.content.Context
+import android.content.Intent
 import android.os.Handler
 import android.os.Looper
 import com.expensetracker.app.listener.CaptureQueue
@@ -29,7 +31,7 @@ import java.util.concurrent.RejectedExecutionException
  * The native channels for one Flutter engine. The app engine and the capture engine both add it.
  * Disk work runs on [executor]. Each reply goes back on the main thread.
  */
-class KobanNativePlugin(private val executor: Executor = Executors.newSingleThreadExecutor()) : FlutterPlugin, ActivityAware, PluginRegistry.RequestPermissionsResultListener {
+class KobanNativePlugin(private val executor: Executor = Executors.newSingleThreadExecutor()) : FlutterPlugin, ActivityAware, PluginRegistry.RequestPermissionsResultListener, PluginRegistry.ActivityResultListener {
     private val main = Handler(Looper.getMainLooper())
     private var capture: MethodChannel? = null
     private var device: DeviceChannel? = null
@@ -39,6 +41,7 @@ class KobanNativePlugin(private val executor: Executor = Executors.newSingleThre
     override fun onAttachedToActivity(binding: ActivityPluginBinding) {
         activityBinding = binding
         binding.addRequestPermissionsResultListener(this)
+        binding.addActivityResultListener(this)
     }
 
     override fun onDetachedFromActivityForConfigChanges() = unlinkActivity()
@@ -53,11 +56,15 @@ class KobanNativePlugin(private val executor: Executor = Executors.newSingleThre
 
     private fun unlinkActivity() {
         activityBinding?.removeRequestPermissionsResultListener(this)
+        activityBinding?.removeActivityResultListener(this)
         activityBinding = null
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray): Boolean =
         device?.onPermissionResult(requestCode, grantResults) ?: false
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean =
+        device?.onActivityResult(requestCode, if (resultCode == Activity.RESULT_OK) data?.data else null) ?: false
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) =
         register(binding.applicationContext, binding.binaryMessenger)

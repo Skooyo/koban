@@ -1,0 +1,23 @@
+import 'schema.drift';
+import 'trip_queries.drift';
+
+-- Shared trips. The tables start in schema version 6.
+-- [data] is the trip as the server last gave it, as JSON. See SharedTrip.
+CREATE TABLE trip_copies (
+    tripId TEXT NOT NULL PRIMARY KEY,
+    data TEXT NOT NULL
+) AS TripCopy;
+
+-- The changes of shared costs that the server does not have yet. A later change of the same cost
+-- replaces the one before. [data] is the cost as JSON, or NULL for a delete.
+CREATE TABLE trip_outbox (
+    costId TEXT NOT NULL PRIMARY KEY,
+    tripId TEXT NOT NULL,
+    data TEXT
+);
+
+allTripCopies:
+SELECT * FROM trip_copies;
+
+allOutbox:
+SELECT * FROM trip_outbox;

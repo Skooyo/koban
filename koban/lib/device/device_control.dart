@@ -173,6 +173,18 @@ class DeviceControl {
     'imagePath': ?imagePath,
   });
 
+  /// Copies the file at [path] to a place that the person picks. False when they cancel.
+  Future<bool> saveDocument(String path, String name, String mimeType) async =>
+      (await _channel.invokeMethod<bool>('saveDocument', {
+        'path': path,
+        'name': name,
+        'mimeType': mimeType,
+      }))!;
+
+  /// Lets the person pick a file. Gives the path of a copy in the app cache, or null when they cancel.
+  Future<String?> openDocument() =>
+      _channel.invokeMethod<String>('openDocument');
+
   /// Gives the phone the full list of reminders. It replaces the list from before:
   /// the alarms of the old list are cancelled and one alarm is set for each reminder.
   Future<void> scheduleSubscriptionReminders(List<Reminder> reminders) =>

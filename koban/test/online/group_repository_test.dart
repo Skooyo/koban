@@ -324,11 +324,7 @@ void main() {
     // After the action: a refresh, then the shared totals.
     expect(
       calls(),
-      containsAllInOrder([
-        'GET /rest/v1/groups',
-        'DELETE /rest/v1/shared_totals',
-        'PATCH /rest/v1/profiles',
-      ]),
+      containsAllInOrder(['GET /rest/v1/groups', 'PATCH /rest/v1/profiles']),
     );
   });
 
@@ -657,7 +653,13 @@ void main() {
       'select': 'joined_at',
       'user_id': 'eq.user-1',
     });
-    expect(backend.requests[1].url.queryParameters, {'user_id': 'eq.user-1'});
+    expect(backend.requests[1].url.queryParameters, {
+      'user_id': 'eq.user-1',
+      // Only from the first day that this phone has payments for.
+      'or':
+          '(and(period.eq.week,period_start.gte.2026-11-09),'
+          'and(period.eq.month,period_start.gte.2026-11-01))',
+    });
     expect(jsonDecode(backend.requests[4].body), {
       'totals_updated_at': '2026-11-13T04:00:00.000Z',
     });
@@ -755,6 +757,30 @@ void main() {
     );
   });
 
+  test('a new phone leaves the totals and limits of the time before it on the server', () async {
+    await open();
+    syncRoutes();
+    await repo.syncTotals();
+    expect(calls().where((c) => c.startsWith('DELETE')), isEmpty);
+
+    await pay('4.50', DateTime.utc(2026, 11, 12, 4));
+    await repo.syncTotals();
+    // Deleting that payment again takes it out of the totals.
+    await s.db.delete(s.db.expenses).go();
+    await repo.syncTotals();
+    final cleared = [
+      for (final r in backend.requests)
+        if (r.method == 'DELETE' && r.url.path == '/rest/v1/shared_totals')
+          r.url.queryParameters['or'],
+    ];
+    expect(cleared, hasLength(2));
+    expect(cleared.toSet().single, contains('period_start.gte.2026-11-09'));
+    expect(
+      calls().where((c) => c == 'POST /rest/v1/shared_totals'),
+      hasLength(1),
+    );
+  });
+
   test('a payment change starts one sync after the quiet time', () async {
     await open(syncDelay: const Duration(milliseconds: 20));
     readRoutes();
@@ -764,16 +790,16 @@ void main() {
 
     repo.start();
     await until(() => calls().contains('PATCH /rest/v1/profiles'));
-    expect(deletes(), 1);
+    expect(deletes(), 0, reason: 'nothing on this phone yet');
 
     final t = DateTime.utc(2026, 11, 12, 4);
     await pay('1.00', t);
     await pay('2.00', t);
     await pay('3.00', t);
-    await until(() => deletes() == 2);
+    await until(() => deletes() == 1);
     await Future<void>.delayed(const Duration(milliseconds: 100));
 
-    expect(deletes(), 2);
+    expect(deletes(), 1);
     expect(sentTotals().cast<Map<String, Object?>>().map((r) => r['amount']), [
       '6.00',
       '6.00',

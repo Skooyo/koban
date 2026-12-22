@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
+import '../../app/routes.dart';
 import '../../theme/koban_theme.dart';
 import '../../theme/mon.dart';
 import '../../ui/kit.dart';
@@ -63,6 +64,11 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
     if (!mounted || ModalRoute.isCurrentOf(context) != true) return;
     Navigator.of(context).popUntil((r) => r.isFirst);
+  }
+
+  /// After a restore the setup goes on: the phone still has to allow notifications.
+  Future<void> _restore() async {
+    if (await openBackup(context, restoreOnly: true) == true) _vm!.next();
   }
 
   void _openAccessSettings() {
@@ -161,6 +167,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                 children: switch (step) {
                   OnboardingStep.welcome => [
                     _MainButton('Get started', vm.next),
+                    TextButton(
+                      onPressed: _restore,
+                      child: const Text('Restore a backup'),
+                    ),
                   ],
                   OnboardingStep.access => [
                     _MainButton(

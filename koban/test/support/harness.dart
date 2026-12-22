@@ -140,6 +140,7 @@ class FakeReceiptPhotos implements ReceiptPhotos {
 /// fails the test when it recorded one: no test may reach the network. A test that expects
 /// requests gives its own client.
 /// [google] is the Google sign-in (default: the phone sign-in, which no test may start).
+/// [drive] is the access to Google Drive (default: the phone sign-in, which no test may start).
 /// The database closes after the widget tree is gone.
 Future<AppServices> testServices({
   DateTime? now,
@@ -154,6 +155,7 @@ Future<AppServices> testServices({
   http.Client? http,
   Map<String, Object> secrets = const {},
   GoogleAccounts? google,
+  DriveAccess? drive,
   ReceiptOcr? ocr,
   ReceiptPhotos? photos,
   UpdateInstaller? updateInstaller,
@@ -223,6 +225,7 @@ Future<AppServices> testServices({
       db: db,
       now: () => time,
       google: google,
+      drive: drive,
     ),
     now: () => time,
     checkHold: checkHold,

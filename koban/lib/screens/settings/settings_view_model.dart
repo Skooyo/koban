@@ -15,6 +15,7 @@ import '../../rules/amount_formatter.dart';
 import '../../rules/payment_rules.dart';
 import '../../rules/types.dart';
 import '../../ui/alerts_off_row.dart';
+import '../../ui/date_labels.dart';
 import '../../update/update_repository.dart';
 
 /// The Xiaomi background steps of 0.1.1 (`OemBatteryHelper.xiaomiChecklist`).
@@ -59,6 +60,7 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
     for (final l in _listenables) {
       l.addListener(notifyListeners);
     }
+    unawaited(_s.backups.load());
   }
 
   final AppServices _s;
@@ -76,6 +78,7 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
     _s.settings.alerts,
     _s.settings.eveningHour,
     _s.updates.state,
+    _s.backups,
   ];
 
   bool _isAccessGranted = false;
@@ -95,6 +98,19 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
   bool get isBatteryOptimizationIgnored => _isBatteryOptimizationIgnored;
   bool get isXiaomi => _isXiaomi;
   bool get onlineFeatures => _s.settings.onlineFeatures.value;
+
+  /// The state of the weekly backup in one line.
+  String get backupLine {
+    final b = _s.backups;
+    if (b.email == null) return 'Off · keep a copy in your Google Drive';
+    if (b.problem != null) return 'The last backup did not work';
+    return switch (b.lastAt) {
+      null => 'On · no backup yet',
+      final t => 'On · last ${dateLabel(t.millisecondsSinceEpoch, _s.now())}',
+    };
+  }
+
+  bool get backupLate => _s.backups.isLate;
 
   /// True after a manual check that found nothing new.
   bool get upToDate => _s.updates.state.value is UpdateUpToDate;

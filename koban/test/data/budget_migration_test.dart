@@ -58,7 +58,7 @@ void main() {
         ];
         expect(rows, rowsBefore[t], reason: t);
       }
-      expect(await userVersion(db), 5);
+      expect(await userVersion(db), 6);
 
       // The new table works on the upgraded file.
       final repo = BudgetRepository(db, now: () => DateTime.utc(2026, 11, 20));
@@ -67,10 +67,10 @@ void main() {
     },
   );
 
-  test('a new database starts at version 5 with the tables', () async {
+  test('a new database starts at version 6 with the tables', () async {
     final db = KobanDatabase(NativeDatabase.memory());
     addTearDown(db.close);
-    expect(await userVersion(db), 5);
+    expect(await userVersion(db), 6);
     expect(await db.allLimitRows('MYR').get(), isEmpty);
     expect(await db.select(db.subscriptions).get(), isEmpty);
     expect(await db.allTrips().get(), isEmpty);

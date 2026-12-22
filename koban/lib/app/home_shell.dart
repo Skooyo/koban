@@ -72,6 +72,7 @@ class HomeShellState extends State<HomeShell> {
       if (!mounted) return;
       _stopUpdateWatch = watchUpdateDialog(context, services.updates);
       services.updates.check(manual: false);
+      unawaited(services.backups.backUpIfDue());
     });
     if (!widget.autoOpen) return;
     // As 0.1.1 on each activity start. A rotation does not restart the activity in Flutter.
@@ -80,6 +81,8 @@ class HomeShellState extends State<HomeShell> {
         // The listener keeps the process alive for days, so a check at the start only is not enough.
         // It runs at most once a day.
         services.updates.check(manual: false);
+        unawaited(services.backups.backUpIfDue());
+        unawaited(services.sharedTrips.sync());
         _refreshGroups();
         _autoOpen();
       },
