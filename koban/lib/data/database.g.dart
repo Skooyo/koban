@@ -3,6 +3,476 @@
 part of 'database.dart';
 
 // ignore_for_file: type=lint
+class TripCopies extends Table with TableInfo<TripCopies, TripCopy> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  TripCopies(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _tripIdMeta = const VerificationMeta('tripId');
+  late final GeneratedColumn<String> tripId = GeneratedColumn<String>(
+    'tripId',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _dataMeta = const VerificationMeta('data');
+  late final GeneratedColumn<String> data = GeneratedColumn<String>(
+    'data',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [tripId, data];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'trip_copies';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TripCopy> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('tripId')) {
+      context.handle(
+        _tripIdMeta,
+        tripId.isAcceptableOrUnknown(data['tripId']!, _tripIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tripIdMeta);
+    }
+    if (data.containsKey('data')) {
+      context.handle(
+        _dataMeta,
+        this.data.isAcceptableOrUnknown(data['data']!, _dataMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dataMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {tripId};
+  @override
+  TripCopy map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TripCopy(
+      tripId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tripId'],
+      )!,
+      data: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data'],
+      )!,
+    );
+  }
+
+  @override
+  TripCopies createAlias(String alias) {
+    return TripCopies(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class TripCopy extends DataClass implements Insertable<TripCopy> {
+  final String tripId;
+  final String data;
+  const TripCopy({required this.tripId, required this.data});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['tripId'] = Variable<String>(tripId);
+    map['data'] = Variable<String>(data);
+    return map;
+  }
+
+  TripCopiesCompanion toCompanion(bool nullToAbsent) {
+    return TripCopiesCompanion(tripId: Value(tripId), data: Value(data));
+  }
+
+  factory TripCopy.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TripCopy(
+      tripId: serializer.fromJson<String>(json['tripId']),
+      data: serializer.fromJson<String>(json['data']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'tripId': serializer.toJson<String>(tripId),
+      'data': serializer.toJson<String>(data),
+    };
+  }
+
+  TripCopy copyWith({String? tripId, String? data}) =>
+      TripCopy(tripId: tripId ?? this.tripId, data: data ?? this.data);
+  TripCopy copyWithCompanion(TripCopiesCompanion data) {
+    return TripCopy(
+      tripId: data.tripId.present ? data.tripId.value : this.tripId,
+      data: data.data.present ? data.data.value : this.data,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TripCopy(')
+          ..write('tripId: $tripId, ')
+          ..write('data: $data')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(tripId, data);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TripCopy &&
+          other.tripId == this.tripId &&
+          other.data == this.data);
+}
+
+class TripCopiesCompanion extends UpdateCompanion<TripCopy> {
+  final Value<String> tripId;
+  final Value<String> data;
+  final Value<int> rowid;
+  const TripCopiesCompanion({
+    this.tripId = const Value.absent(),
+    this.data = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TripCopiesCompanion.insert({
+    required String tripId,
+    required String data,
+    this.rowid = const Value.absent(),
+  }) : tripId = Value(tripId),
+       data = Value(data);
+  static Insertable<TripCopy> custom({
+    Expression<String>? tripId,
+    Expression<String>? data,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (tripId != null) 'tripId': tripId,
+      if (data != null) 'data': data,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TripCopiesCompanion copyWith({
+    Value<String>? tripId,
+    Value<String>? data,
+    Value<int>? rowid,
+  }) {
+    return TripCopiesCompanion(
+      tripId: tripId ?? this.tripId,
+      data: data ?? this.data,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (tripId.present) {
+      map['tripId'] = Variable<String>(tripId.value);
+    }
+    if (data.present) {
+      map['data'] = Variable<String>(data.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TripCopiesCompanion(')
+          ..write('tripId: $tripId, ')
+          ..write('data: $data, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class TripOutbox extends Table with TableInfo<TripOutbox, TripOutboxData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  TripOutbox(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _costIdMeta = const VerificationMeta('costId');
+  late final GeneratedColumn<String> costId = GeneratedColumn<String>(
+    'costId',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _tripIdMeta = const VerificationMeta('tripId');
+  late final GeneratedColumn<String> tripId = GeneratedColumn<String>(
+    'tripId',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _dataMeta = const VerificationMeta('data');
+  late final GeneratedColumn<String> data = GeneratedColumn<String>(
+    'data',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [costId, tripId, data];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'trip_outbox';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<TripOutboxData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('costId')) {
+      context.handle(
+        _costIdMeta,
+        costId.isAcceptableOrUnknown(data['costId']!, _costIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_costIdMeta);
+    }
+    if (data.containsKey('tripId')) {
+      context.handle(
+        _tripIdMeta,
+        tripId.isAcceptableOrUnknown(data['tripId']!, _tripIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_tripIdMeta);
+    }
+    if (data.containsKey('data')) {
+      context.handle(
+        _dataMeta,
+        this.data.isAcceptableOrUnknown(data['data']!, _dataMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {costId};
+  @override
+  TripOutboxData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return TripOutboxData(
+      costId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}costId'],
+      )!,
+      tripId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}tripId'],
+      )!,
+      data: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}data'],
+      ),
+    );
+  }
+
+  @override
+  TripOutbox createAlias(String alias) {
+    return TripOutbox(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class TripOutboxData extends DataClass implements Insertable<TripOutboxData> {
+  final String costId;
+  final String tripId;
+  final String? data;
+  const TripOutboxData({required this.costId, required this.tripId, this.data});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['costId'] = Variable<String>(costId);
+    map['tripId'] = Variable<String>(tripId);
+    if (!nullToAbsent || data != null) {
+      map['data'] = Variable<String>(data);
+    }
+    return map;
+  }
+
+  TripOutboxCompanion toCompanion(bool nullToAbsent) {
+    return TripOutboxCompanion(
+      costId: Value(costId),
+      tripId: Value(tripId),
+      data: data == null && nullToAbsent ? const Value.absent() : Value(data),
+    );
+  }
+
+  factory TripOutboxData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return TripOutboxData(
+      costId: serializer.fromJson<String>(json['costId']),
+      tripId: serializer.fromJson<String>(json['tripId']),
+      data: serializer.fromJson<String?>(json['data']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'costId': serializer.toJson<String>(costId),
+      'tripId': serializer.toJson<String>(tripId),
+      'data': serializer.toJson<String?>(data),
+    };
+  }
+
+  TripOutboxData copyWith({
+    String? costId,
+    String? tripId,
+    Value<String?> data = const Value.absent(),
+  }) => TripOutboxData(
+    costId: costId ?? this.costId,
+    tripId: tripId ?? this.tripId,
+    data: data.present ? data.value : this.data,
+  );
+  TripOutboxData copyWithCompanion(TripOutboxCompanion data) {
+    return TripOutboxData(
+      costId: data.costId.present ? data.costId.value : this.costId,
+      tripId: data.tripId.present ? data.tripId.value : this.tripId,
+      data: data.data.present ? data.data.value : this.data,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TripOutboxData(')
+          ..write('costId: $costId, ')
+          ..write('tripId: $tripId, ')
+          ..write('data: $data')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(costId, tripId, data);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is TripOutboxData &&
+          other.costId == this.costId &&
+          other.tripId == this.tripId &&
+          other.data == this.data);
+}
+
+class TripOutboxCompanion extends UpdateCompanion<TripOutboxData> {
+  final Value<String> costId;
+  final Value<String> tripId;
+  final Value<String?> data;
+  final Value<int> rowid;
+  const TripOutboxCompanion({
+    this.costId = const Value.absent(),
+    this.tripId = const Value.absent(),
+    this.data = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  TripOutboxCompanion.insert({
+    required String costId,
+    required String tripId,
+    this.data = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : costId = Value(costId),
+       tripId = Value(tripId);
+  static Insertable<TripOutboxData> custom({
+    Expression<String>? costId,
+    Expression<String>? tripId,
+    Expression<String>? data,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (costId != null) 'costId': costId,
+      if (tripId != null) 'tripId': tripId,
+      if (data != null) 'data': data,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  TripOutboxCompanion copyWith({
+    Value<String>? costId,
+    Value<String>? tripId,
+    Value<String?>? data,
+    Value<int>? rowid,
+  }) {
+    return TripOutboxCompanion(
+      costId: costId ?? this.costId,
+      tripId: tripId ?? this.tripId,
+      data: data ?? this.data,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (costId.present) {
+      map['costId'] = Variable<String>(costId.value);
+    }
+    if (tripId.present) {
+      map['tripId'] = Variable<String>(tripId.value);
+    }
+    if (data.present) {
+      map['data'] = Variable<String>(data.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('TripOutboxCompanion(')
+          ..write('costId: $costId, ')
+          ..write('tripId: $tripId, ')
+          ..write('data: $data, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Trips extends Table with TableInfo<Trips, Trip> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -7167,6 +7637,8 @@ class DroppedNotificationsCompanion
 abstract class _$KobanDatabase extends GeneratedDatabase {
   _$KobanDatabase(QueryExecutor e) : super(e);
   $KobanDatabaseManager get managers => $KobanDatabaseManager(this);
+  late final TripCopies tripCopies = TripCopies(this);
+  late final TripOutbox tripOutbox = TripOutbox(this);
   late final Trips trips = Trips(this);
   late final Expenses expenses = Expenses(this);
   late final Subscriptions subscriptions = Subscriptions(this);
@@ -7213,6 +7685,22 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
     'index_split_items_billId',
     'CREATE INDEX index_split_items_billId ON split_items (billId)',
   );
+  Selectable<TripCopy> allTripCopies() {
+    return customSelect(
+      'SELECT * FROM trip_copies',
+      variables: [],
+      readsFrom: {this.tripCopies},
+    ).asyncMap(this.tripCopies.mapFromRow);
+  }
+
+  Selectable<TripOutboxData> allOutbox() {
+    return customSelect(
+      'SELECT * FROM trip_outbox',
+      variables: [],
+      readsFrom: {this.tripOutbox},
+    ).asyncMap(this.tripOutbox.mapFromRow);
+  }
+
   Selectable<Trip> allTrips() {
     return customSelect(
       'SELECT * FROM trips ORDER BY startDay DESC',
@@ -7809,7 +8297,7 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
     int windowEnd,
   ) {
     return customSelect(
-      'SELECT * FROM expenses WHERE status != \'DISMISSED\' AND amount = ?1 AND currency = ?2 AND transactionType = ?3 AND(?4 = 0 OR merchant IS ?5 OR(transactionType = \'WITHDRAW\' AND sourcePackage != ?6))AND notificationPostTime >= ?7 AND notificationPostTime <= ?8 ORDER BY notificationPostTime DESC LIMIT 1',
+      'SELECT * FROM expenses WHERE status != \'DISMISSED\' AND sourcePackage != \'shared-trip\' AND amount = ?1 AND currency = ?2 AND transactionType = ?3 AND(?4 = 0 OR merchant IS ?5 OR(transactionType = \'WITHDRAW\' AND sourcePackage != ?6))AND notificationPostTime >= ?7 AND notificationPostTime <= ?8 ORDER BY notificationPostTime DESC LIMIT 1',
       variables: [
         Variable<String>(Expenses.$converteramount.toSql(amount)),
         Variable<String>(currency),
@@ -7906,6 +8394,8 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
   @override
   List<DatabaseSchemaEntity> get allSchemaEntities => [
+    tripCopies,
+    tripOutbox,
     trips,
     expenses,
     subscriptions,
@@ -7930,6 +8420,312 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
   ];
 }
 
+typedef $TripCopiesCreateCompanionBuilder = TripCopiesCompanion Function({
+  required String tripId,
+  required String data,
+  Value<int> rowid,
+});
+typedef $TripCopiesUpdateCompanionBuilder = TripCopiesCompanion Function({
+  Value<String> tripId,
+  Value<String> data,
+  Value<int> rowid,
+});
+
+class $TripCopiesFilterComposer extends Composer<_$KobanDatabase, TripCopies> {
+  $TripCopiesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get tripId => $composableBuilder(
+    column: $table.tripId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $TripCopiesOrderingComposer
+    extends Composer<_$KobanDatabase, TripCopies> {
+  $TripCopiesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get tripId => $composableBuilder(
+    column: $table.tripId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $TripCopiesAnnotationComposer
+    extends Composer<_$KobanDatabase, TripCopies> {
+  $TripCopiesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get tripId =>
+      $composableBuilder(column: $table.tripId, builder: (column) => column);
+
+  GeneratedColumn<String> get data =>
+      $composableBuilder(column: $table.data, builder: (column) => column);
+}
+
+class $TripCopiesTableManager
+    extends
+        RootTableManager<
+          _$KobanDatabase,
+          TripCopies,
+          TripCopy,
+          $TripCopiesFilterComposer,
+          $TripCopiesOrderingComposer,
+          $TripCopiesAnnotationComposer,
+          $TripCopiesCreateCompanionBuilder,
+          $TripCopiesUpdateCompanionBuilder,
+          (TripCopy, BaseReferences<_$KobanDatabase, TripCopies, TripCopy>),
+          TripCopy,
+          PrefetchHooks Function()
+        > {
+  $TripCopiesTableManager(_$KobanDatabase db, TripCopies table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $TripCopiesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $TripCopiesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $TripCopiesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback: ({
+            Value<String> tripId = const Value.absent(),
+            Value<String> data = const Value.absent(),
+            Value<int> rowid = const Value.absent(),
+          }) => TripCopiesCompanion(tripId: tripId, data: data, rowid: rowid),
+          createCompanionCallback:
+              ({
+                required String tripId,
+                required String data,
+                Value<int> rowid = const Value.absent(),
+              }) => TripCopiesCompanion.insert(
+                tripId: tripId,
+                data: data,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<TripCopies, TripCopy>(table),
+                  BaseReferences<_$KobanDatabase, TripCopies, TripCopy>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $TripCopiesProcessedTableManager =
+    ProcessedTableManager<
+      _$KobanDatabase,
+      TripCopies,
+      TripCopy,
+      $TripCopiesFilterComposer,
+      $TripCopiesOrderingComposer,
+      $TripCopiesAnnotationComposer,
+      $TripCopiesCreateCompanionBuilder,
+      $TripCopiesUpdateCompanionBuilder,
+      (TripCopy, BaseReferences<_$KobanDatabase, TripCopies, TripCopy>),
+      TripCopy,
+      PrefetchHooks Function()
+    >;
+typedef $TripOutboxCreateCompanionBuilder = TripOutboxCompanion Function({
+  required String costId,
+  required String tripId,
+  Value<String?> data,
+  Value<int> rowid,
+});
+typedef $TripOutboxUpdateCompanionBuilder = TripOutboxCompanion Function({
+  Value<String> costId,
+  Value<String> tripId,
+  Value<String?> data,
+  Value<int> rowid,
+});
+
+class $TripOutboxFilterComposer extends Composer<_$KobanDatabase, TripOutbox> {
+  $TripOutboxFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get costId => $composableBuilder(
+    column: $table.costId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get tripId => $composableBuilder(
+    column: $table.tripId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $TripOutboxOrderingComposer
+    extends Composer<_$KobanDatabase, TripOutbox> {
+  $TripOutboxOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get costId => $composableBuilder(
+    column: $table.costId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get tripId => $composableBuilder(
+    column: $table.tripId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get data => $composableBuilder(
+    column: $table.data,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $TripOutboxAnnotationComposer
+    extends Composer<_$KobanDatabase, TripOutbox> {
+  $TripOutboxAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get costId =>
+      $composableBuilder(column: $table.costId, builder: (column) => column);
+
+  GeneratedColumn<String> get tripId =>
+      $composableBuilder(column: $table.tripId, builder: (column) => column);
+
+  GeneratedColumn<String> get data =>
+      $composableBuilder(column: $table.data, builder: (column) => column);
+}
+
+class $TripOutboxTableManager
+    extends
+        RootTableManager<
+          _$KobanDatabase,
+          TripOutbox,
+          TripOutboxData,
+          $TripOutboxFilterComposer,
+          $TripOutboxOrderingComposer,
+          $TripOutboxAnnotationComposer,
+          $TripOutboxCreateCompanionBuilder,
+          $TripOutboxUpdateCompanionBuilder,
+          (
+            TripOutboxData,
+            BaseReferences<_$KobanDatabase, TripOutbox, TripOutboxData>,
+          ),
+          TripOutboxData,
+          PrefetchHooks Function()
+        > {
+  $TripOutboxTableManager(_$KobanDatabase db, TripOutbox table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $TripOutboxFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $TripOutboxOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $TripOutboxAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> costId = const Value.absent(),
+                Value<String> tripId = const Value.absent(),
+                Value<String?> data = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TripOutboxCompanion(
+                costId: costId,
+                tripId: tripId,
+                data: data,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String costId,
+                required String tripId,
+                Value<String?> data = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => TripOutboxCompanion.insert(
+                costId: costId,
+                tripId: tripId,
+                data: data,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<TripOutbox, TripOutboxData>(table),
+                  BaseReferences<_$KobanDatabase, TripOutbox, TripOutboxData>(
+                    db,
+                    table,
+                    e,
+                  ),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $TripOutboxProcessedTableManager =
+    ProcessedTableManager<
+      _$KobanDatabase,
+      TripOutbox,
+      TripOutboxData,
+      $TripOutboxFilterComposer,
+      $TripOutboxOrderingComposer,
+      $TripOutboxAnnotationComposer,
+      $TripOutboxCreateCompanionBuilder,
+      $TripOutboxUpdateCompanionBuilder,
+      (
+        TripOutboxData,
+        BaseReferences<_$KobanDatabase, TripOutbox, TripOutboxData>,
+      ),
+      TripOutboxData,
+      PrefetchHooks Function()
+    >;
 typedef $TripsCreateCompanionBuilder = TripsCompanion Function({
   required String id,
   required String name,
@@ -11642,6 +12438,10 @@ typedef $DroppedNotificationsProcessedTableManager =
 class $KobanDatabaseManager {
   final _$KobanDatabase _db;
   $KobanDatabaseManager(this._db);
+  $TripCopiesTableManager get tripCopies =>
+      $TripCopiesTableManager(_db, _db.tripCopies);
+  $TripOutboxTableManager get tripOutbox =>
+      $TripOutboxTableManager(_db, _db.tripOutbox);
   $TripsTableManager get trips => $TripsTableManager(_db, _db.trips);
   $ExpensesTableManager get expenses =>
       $ExpensesTableManager(_db, _db.expenses);

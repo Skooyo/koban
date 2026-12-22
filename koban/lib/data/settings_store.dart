@@ -52,6 +52,7 @@ class KobanSettings {
   static const _lastUpdateCheckKey = 'last_update_check';
   static const _budgetAlertsKey = 'budget_alerts_sent';
   static const _eveningHourKey = 'evening_hour';
+  static const _groupTotalsFromKey = 'group_totals_from';
 
   // Flutter only: 0.1.1 kept these two values in a SavedStateHandle.
   static const _onboardingStepKey = 'flutter_onboarding_step';
@@ -185,6 +186,46 @@ class KobanSettings {
 
   Future<void> setBudgetAlertsSent(Set<String> marks) =>
       _prefs.setStringList(_budgetAlertsKey, marks.toList());
+
+  /// The first day that this phone sent group totals for, as "2026-12-18". Null before the first time.
+  Future<String?> groupTotalsFrom() => _prefs.getString(_groupTotalsFromKey);
+
+  Future<void> setGroupTotalsFrom(String day) =>
+      _prefs.setString(_groupTotalsFromKey, day);
+
+  /// The settings that go into a backup. The device token and the group sign-in are not here:
+  /// they are secrets. Onboarding belongs to the phone.
+  static final _backupKeys = {
+    _darkModeKey,
+    _chosenKey,
+    _allowlistKey,
+    _onlineFeaturesKey,
+    _budgetAlertsKey,
+    _eveningHourKey,
+    for (final a in KobanAlert.values) a.key,
+  };
+
+  /// The stored settings for a backup.
+  Future<Map<String, Object?>> exportValues() =>
+      _prefs.getAll(allowList: _backupKeys);
+
+  /// Replaces the settings with the ones of a backup. A setting that the backup
+  /// does not have goes back to its default.
+  Future<void> importValues(Map<String, Object?> values) async {
+    for (final key in _backupKeys) {
+      switch (values[key]) {
+        case final bool v:
+          await _prefs.setBool(key, v);
+        case final int v:
+          await _prefs.setInt(key, v);
+        case final List<Object?> v:
+          await _prefs.setStringList(key, v.cast<String>());
+        default:
+          await _prefs.remove(key);
+      }
+    }
+    await reload();
+  }
 
   Future<void> removeDeviceToken() => _secrets.setDeviceToken('');
 

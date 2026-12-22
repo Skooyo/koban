@@ -41,6 +41,8 @@ internal class DeviceChannel(
 ) {
     private var pendingAlerts: MethodChannel.Result? = null
     private var pendingStorage: MethodChannel.Result? = null
+    private var pendingSave: Pair<MethodChannel.Result, String>? = null
+    private var pendingOpen: MethodChannel.Result? = null
 
     fun onCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -142,6 +144,16 @@ internal class DeviceChannel(
             "saveImageToGallery" -> work(result, "GALLERY") {
                 saveToGallery(call.argument<String>("path")!!, call.argument<String>("displayName")!!).toString()
             }
+            "saveDocument" -> {
+                val pick = Intent(Intent.ACTION_CREATE_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
+                    .setType(call.argument<String>("mimeType")!!)
+                    .putExtra(Intent.EXTRA_TITLE, call.argument<String>("name")!!)
+                if (startPicker(pick, SAVE_CODE, result)) pendingSave = result to call.argument<String>("path")!!
+            }
+            "openDocument" -> {
+                val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+                if (startPicker(pick, OPEN_CODE, result)) pendingOpen = result
+            }
             "shareText" -> {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text")!!)
@@ -190,12 +202,64 @@ internal class DeviceChannel(
         return true
     }
 
+    /** Opens a file picker. False when it cannot open: [result] then has its answer. */
+    private fun startPicker(pick: Intent, code: Int, result: MethodChannel.Result): Boolean {
+        val host = activity()
+        if (host == null || pendingSave != null || pendingOpen != null) {
+            result.error("NATIVE_ERROR", "No picker", null)
+            return false
+        }
+        return try {
+            host.startActivityForResult(pick, code)
+            true
+        } catch (e: ActivityNotFoundException) {
+            result.error("NATIVE_ERROR", e.message, null)
+            false
+        }
+    }
+
+    /** Takes the answer of a file picker. [uri] is null after a cancel. Returns true when the request code is ours. */
+    fun onActivityResult(requestCode: Int, uri: Uri?): Boolean {
+        when (requestCode) {
+            SAVE_CODE -> {
+                val (result, path) = pendingSave ?: return true
+                pendingSave = null
+                if (uri == null) result.success(false) else work(result, "NATIVE_ERROR") {
+                    // "wt" also shortens a longer file that was there before.
+                    (app.contentResolver.openOutputStream(uri, "wt") ?: throw IOException("No output")).use { out ->
+                        File(path).inputStream().use { it.copyTo(out) }
+                    }
+                    true
+                }
+            }
+            OPEN_CODE -> {
+                val result = pendingOpen ?: return true
+                pendingOpen = null
+                if (uri == null) result.success(null) else work(result, "NATIVE_ERROR") {
+                    val copy = File(File(app.cacheDir, "backup").apply { mkdirs() }, "picked.koban")
+                    (app.contentResolver.openInputStream(uri) ?: throw IOException("No input")).use { input ->
+                        copy.outputStream().use { input.copyTo(it) }
+                    }
+                    copy.absolutePath
+                }
+            }
+            else -> return false
+        }
+        return true
+    }
+
     /** Answers each open permission call once with the current state. The activity or the engine is gone. */
     fun cancelPending() {
         val alerts = pendingAlerts
         val storage = pendingStorage
         pendingAlerts = null
         pendingStorage = null
+        val save = pendingSave
+        val open = pendingOpen
+        pendingSave = null
+        pendingOpen = null
+        save?.first?.success(false)
+        open?.success(null)
         alerts?.success(runCatching { notificationsAllowed() }.getOrDefault(false))
         storage?.success(runCatching { storageAllowed() }.getOrDefault(false))
     }
@@ -357,6 +421,8 @@ internal class DeviceChannel(
     companion object {
         const val ALERTS_CODE = 4201
         const val STORAGE_CODE = 4202
+        const val SAVE_CODE = 4203
+        const val OPEN_CODE = 4204
         private const val MAX_SIDE = 1600
     }
 }

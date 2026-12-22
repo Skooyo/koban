@@ -627,6 +627,19 @@ class GroupRepository {
         };
       });
 
+  /// Calls the server function [fn] for the shared trips, with the group sign-in.
+  /// It throws on a problem: [errorText] has the words for it.
+  Future<Object?> callServer(
+    String fn, [
+    Map<String, Object?> args = const {},
+  ]) async => (await _client()).rpc<Object?>(fn, params: args);
+
+  /// True when someone is signed in and Online features are on.
+  bool get signedIn => _allowed && _session.userId != null;
+
+  /// The words for an error of [callServer].
+  String errorText(Object e) => _errorText(e);
+
   /// Calls an RPC that gives one JSON string, and gives that string.
   Future<String> _rpc(String fn, Map<String, Object?> args) async =>
       '${await (await _client()).rpc(fn, params: args)}';
@@ -724,12 +737,24 @@ class GroupRepository {
           .select('joined_at')
           .eq('user_id', uid);
       if (joins.isEmpty) return;
-      final since = GroupPeriodMath.malaysiaDay(
+      final joined = GroupPeriodMath.malaysiaDay(
         joins
             .map((j) => DateTime.parse(j['joined_at']! as String))
             .reduce((a, b) => a.isBefore(b) ? a : b),
       );
       final today = GroupPeriodMath.malaysiaDay(_now());
+      // A new phone has no payments of the time before it. The totals of that time stay on the
+      // server: this phone cannot make them again. The first day that this phone ever sent is
+      // stored, so a payment that the owner deletes here does leave the totals.
+      final sent = await _online.settings.groupTotalsFrom();
+      final from = [
+        ?await _firstPayment(),
+        if (sent != null) DateTime.parse('${sent}T00:00:00Z'),
+      ];
+      final first = from.isEmpty
+          ? today
+          : from.reduce((a, b) => a.isBefore(b) ? a : b);
+      final since = first.isAfter(joined) ? first : joined;
       final rows = <Map<String, Object?>>[];
       for (final currency in const ['MYR', 'IDR']) {
         for (final period in Period.values) {
@@ -760,14 +785,31 @@ class GroupRepository {
           }
         }
       }
-      await sb.rest.from('shared_totals').delete().eq('user_id', uid);
-      if (rows.isNotEmpty) await sb.rest.from('shared_totals').insert(rows);
       final budgets = await BudgetRepository(_db, now: _now).getMonth();
       // By name: two long names can be equal after the cut, and the server takes one row per name.
       final limits = {
         for (final b in budgets.items) _sharedName(b.category.name): b.limit,
       };
-      await sb.rest.from('budget_limits').delete().eq('user_id', uid);
+      // A new phone with nothing on it leaves the server as it is, until the owner adds a payment
+      // or a limit, or restores a backup.
+      if (from.isNotEmpty || limits.isNotEmpty) {
+        await _online.settings.setGroupTotalsFrom(_date(first));
+        await sb.rest
+            .from('shared_totals')
+            .delete()
+            .eq('user_id', uid)
+            .or(
+              [
+                for (final period in Period.values)
+                  'and(period.eq.${period.key},period_start.gte.'
+                      '${_date(GroupPeriodMath.start(since, period))})',
+              ].join(','),
+            );
+      }
+      if (rows.isNotEmpty) await sb.rest.from('shared_totals').insert(rows);
+      if (from.isNotEmpty || limits.isNotEmpty) {
+        await sb.rest.from('budget_limits').delete().eq('user_id', uid);
+      }
       if (limits.isNotEmpty) {
         await sb.rest.from('budget_limits').insert([
           for (final MapEntry(key: name, value: limit) in limits.entries)
@@ -789,6 +831,17 @@ class GroupRepository {
       // ONLINE LOGS rule R1: the type only.
       debugPrint('Koban: shared totals sync failed (${e.runtimeType})');
     }
+  }
+
+  /// The Malaysian day of the oldest payment on this phone. Null when there is none.
+  Future<DateTime?> _firstPayment() async {
+    final row = await _db
+        .customSelect('SELECT MIN(notificationPostTime) AS t FROM expenses')
+        .getSingle();
+    final ms = row.read<int?>('t');
+    return ms == null
+        ? null
+        : GroupPeriodMath.malaysiaDay(DateTime.fromMillisecondsSinceEpoch(ms));
   }
 
   /// A category name as the server stores it: 40 characters at most.

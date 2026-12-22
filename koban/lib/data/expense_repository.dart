@@ -436,14 +436,14 @@ class ExpenseRepository {
     if (rows.isEmpty) return null;
     await _db.transaction(() async {
       for (final r in rows) {
-        await _setCategory(r.id, categoryId);
+        await setCategory(r.id, categoryId);
       }
     });
     return Undoable(
       changed: rows.length,
       undo: () => _db.transaction(() async {
         for (final r in rows) {
-          await _setCategory(r.id, r.categoryId);
+          await setCategory(r.id, r.categoryId);
         }
         if (before == null) {
           await (_db.delete(
@@ -458,7 +458,8 @@ class ExpenseRepository {
     );
   }
 
-  Future<void> _setCategory(String id, String? categoryId) => _db.customUpdate(
+  /// Changes only the category of the payment [id].
+  Future<void> setCategory(String id, String? categoryId) => _db.customUpdate(
     'UPDATE expenses SET categoryId = ? WHERE id = ?',
     variables: [Variable<String>(categoryId), Variable<String>(id)],
     updates: {_db.expenses},

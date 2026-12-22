@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/database.dart' show Trip;
+import '../data/shared_trip.dart';
 import '../screens/check/check_payments_screen.dart';
 import '../screens/groups/group_screen.dart';
 import '../screens/notification_log/notification_log_screen.dart';
@@ -9,14 +10,19 @@ import '../screens/payment/payment_screen.dart';
 import '../screens/payment/payment_view_model.dart';
 import '../screens/payment_apps/payment_apps_screen.dart';
 import '../screens/person/person_screen.dart';
+import '../screens/settings/backup_screen.dart';
 import '../screens/settings/settings_screen.dart';
 import '../screens/split/split_editor_screen.dart';
 import '../screens/subscriptions/subscription_screen.dart';
 import '../screens/subscriptions/subscriptions_screen.dart';
 import '../screens/subscriptions/trial_screen.dart';
+import '../screens/trips/shared_cost_screen.dart';
 import '../screens/trips/trip_form_screen.dart';
+import '../screens/trips/trip_people_screen.dart';
 import '../screens/trips/trip_screen.dart';
 import '../screens/trips/trips_screen.dart';
+import '../ui/undo_snack_bar.dart';
+import 'app_services.dart';
 
 // Screen motion of 0.1.1 (`ExpenseTrackerNavHost.kt`): an opened page slides in
 // across the full width while the page below moves 30% left and darkens. Back
@@ -227,6 +233,10 @@ Future<void> openNotificationLog(BuildContext context) =>
 Future<void> openSettings(BuildContext context) =>
     pushPage<void>(context, const SettingsScreen());
 
+/// Opens Backup. With [restoreOnly], it shows only the ways to restore and gives true after a restore.
+Future<bool?> openBackup(BuildContext context, {bool restoreOnly = false}) =>
+    pushPage<bool>(context, BackupScreen(restoreOnly: restoreOnly));
+
 /// Opens the sheet that adds a payment.
 /// With "Split with friends" on, the sheet closes, then the split editor opens for the payment.
 Future<PaymentResult?> openPaymentNew(BuildContext context) =>
@@ -237,7 +247,18 @@ Future<PaymentResult?> openPaymentNew(BuildContext context) =>
 Future<PaymentResult?> openPaymentEdit(
   BuildContext context,
   String expenseId,
-) => _openPayment(context, PaymentScreen(expenseId: expenseId));
+) async {
+  // A payment that a trip shares opens as the shared cost, so a change reaches everyone.
+  final shared = await AppScope.of(context).sharedTrips.findCost(expenseId);
+  if (!context.mounted) return null;
+  if (shared case (final trip, final cost)) {
+    return pushSheet<PaymentResult>(
+      context,
+      SharedCostScreen(trip: trip, cost: cost),
+    );
+  }
+  return _openPayment(context, PaymentScreen(expenseId: expenseId));
+}
 
 Future<PaymentResult?> _openPayment(
   BuildContext context,
@@ -303,6 +324,28 @@ Future<bool?> openTripForm(
   context,
   TripFormScreen(trip: trip, firstDay: firstDay, currency: currency),
 );
+
+/// Opens the people of the shared trip [id].
+Future<void> openTripPeople(BuildContext context, String id) =>
+    pushPage<void>(context, TripPeopleScreen(id));
+
+/// Opens the sheet that adds a cost to the shared trip [tripId], or changes [cost].
+Future<void> openSharedCost(
+  BuildContext context,
+  String tripId, {
+  SharedCost? cost,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final trip = await AppScope.of(context).sharedTrips.byId(tripId);
+  if (trip == null || !context.mounted) return;
+  final result = await pushSheet<PaymentResult>(
+    context,
+    SharedCostScreen(trip: trip, cost: cost),
+  );
+  if (result is PaymentClosed && result.message != null) {
+    showUndoSnackBar(messenger, result.message!, undo: result.undo);
+  }
+}
 
 /// Opens the sheet that adds a free trial. It gives true after a save.
 Future<bool?> openTrialNew(BuildContext context) =>

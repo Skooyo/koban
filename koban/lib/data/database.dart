@@ -34,17 +34,19 @@ const legacyTableOrder = <String>[
     'budget_queries.drift',
     'subscription_queries.drift',
     'trip_queries.drift',
+    'shared_trip_queries.drift',
   },
 )
 class KobanDatabase extends _$KobanDatabase {
   KobanDatabase(super.executor);
 
   @override
-  int get schemaVersion => 5;
+  int get schemaVersion => 6;
 
   /// Version 2 adds `budget_limits`. Version 3 adds `subscriptions`.
   /// Version 4 adds `trips` and `expenses.tripId`. Version 5 gives a trip a rate for each currency,
-  /// where version 4 had only one for rupiah. Every other table and row stays.
+  /// where version 4 had only one for rupiah.
+  /// Version 6 adds `trip_copies` and `trip_outbox`. Every other table and row stays.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     // One transaction with the version number in it. Without it, a stop of the app between two steps
@@ -63,6 +65,10 @@ class KobanDatabase extends _$KobanDatabase {
           'WHERE rupiahRate IS NOT NULL',
         );
         await customStatement('ALTER TABLE trips DROP COLUMN rupiahRate');
+      }
+      if (from < 6) {
+        await m.createTable(tripCopies);
+        await m.createTable(tripOutbox);
       }
       await customStatement('PRAGMA user_version = $to');
     }),

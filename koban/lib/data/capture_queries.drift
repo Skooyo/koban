@@ -17,6 +17,8 @@ SELECT * FROM expenses WHERE dedupKey = :dedupKey AND notificationPostTime >= :s
 findExpenseByAmountInWindow:
 SELECT * FROM expenses
 WHERE status != 'DISMISSED'
+-- A cost that a friend paid is not a payment of this phone.
+AND sourcePackage != 'shared-trip'
 AND amount = :amount
 AND currency = :currency
 AND transactionType = :transactionType

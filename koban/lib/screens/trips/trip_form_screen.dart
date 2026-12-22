@@ -175,13 +175,25 @@ class _TripFormScreenState extends State<TripFormScreen> {
       _error = null;
     });
     try {
-      await _repo.save(
-        id: widget.trip?.id,
-        name: _name.text,
-        startDay: dayKey(_start),
-        endDay: dayKey(_end),
-        rates: {for (final code in _rates.keys) code: _rateOf(code)!},
-      );
+      final id = widget.trip?.id;
+      final rates = {for (final code in _rates.keys) code: _rateOf(code)!};
+      if (id == null) {
+        await _repo.save(
+          name: _name.text,
+          startDay: dayKey(_start),
+          endDay: dayKey(_end),
+          rates: rates,
+        );
+      } else {
+        // A shared trip changes for everyone.
+        await AppScope.of(context).sharedTrips.saveTrip(
+          id: id,
+          name: _name.text,
+          startDay: dayKey(_start),
+          endDay: dayKey(_end),
+          rates: rates,
+        );
+      }
       if (mounted) Navigator.of(context).pop(false);
     } on KobanUserError catch (e) {
       if (!mounted) return;
@@ -194,6 +206,13 @@ class _TripFormScreenState extends State<TripFormScreen> {
 
   Future<void> _delete() async {
     final trip = widget.trip!;
+    if (await AppScope.of(context).sharedTrips.byId(trip.id) != null) {
+      setState(
+        () => _error = 'This trip is shared. Open People on this trip and leave it or stop sharing first.',
+      );
+      return;
+    }
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (context) {

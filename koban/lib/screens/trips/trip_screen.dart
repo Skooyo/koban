@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
 import '../../app/routes.dart';
 import '../../data/category_repository.dart';
 import '../../data/database.dart';
+import '../../data/shared_trip.dart';
 import '../../data/trip_repository.dart';
 import '../../data/user_error.dart';
 import '../../ui/category_donut.dart';
@@ -12,6 +15,7 @@ import '../../ui/payment_row.dart';
 import '../../ui/scene_band.dart';
 import '../../ui/undo_snack_bar.dart';
 import '../payment/payment_view_model.dart';
+import 'shared_section.dart';
 import 'trip_card.dart';
 import 'trip_text.dart';
 
@@ -27,12 +31,18 @@ class TripScreen extends StatefulWidget {
 
 class _TripScreenState extends State<TripScreen> {
   Stream<List<TripSummary>>? _trips;
+  Stream<List<SharedTrip>>? _shared;
   String? _filter;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _trips ??= AppScope.of(context).trips.watchSummaries();
+    final s = AppScope.of(context);
+    _trips ??= s.trips.watchSummaries();
+    if (_shared == null) {
+      _shared = s.sharedTrips.watchAll();
+      unawaited(s.sharedTrips.sync());
+    }
   }
 
   Future<void> _editPayment(String id) async {
@@ -51,8 +61,19 @@ class _TripScreenState extends State<TripScreen> {
 
   @override
   Widget build(BuildContext context) => StreamBuilder(
+    stream: _shared,
+    builder: (context, shared) => _page(
+      shared.hasData,
+      shared.data?.where((t) => t.id == widget.id).firstOrNull,
+    ),
+  );
+
+  /// [ready] is false until Koban knows if the trip is shared.
+  Widget _page(bool ready, SharedTrip? shared) => StreamBuilder(
     stream: _trips,
     builder: (context, snapshot) {
+      // Only the owner of a shared trip changes its days and rates.
+      final canEdit = ready && (shared == null || shared.isOwner);
       final summary = snapshot.data
           ?.where((s) => s.trip.id == widget.id)
           .firstOrNull;
@@ -61,7 +82,7 @@ class _TripScreenState extends State<TripScreen> {
           children: [
             TaskHeader(
               title: summary?.trip.title ?? 'Trip',
-              action: summary == null
+              action: summary == null || !canEdit
                   ? null
                   : SceneIconButton(
                       icon: Icons.edit,
@@ -77,14 +98,28 @@ class _TripScreenState extends State<TripScreen> {
             else if (summary == null)
               const LoadingLine()
             else
-              Expanded(child: _body(context, summary)),
+              Expanded(
+                child: _body(
+                  context,
+                  summary,
+                  shared,
+                  ready: ready,
+                  canEdit: canEdit,
+                ),
+              ),
           ],
         ),
       );
     },
   );
 
-  Widget _body(BuildContext context, TripSummary s) {
+  Widget _body(
+    BuildContext context,
+    TripSummary s,
+    SharedTrip? shared, {
+    required bool ready,
+    required bool canEdit,
+  }) {
     final now = AppScope.of(context).now();
     final trip = s.trip;
     final names = s.categoryNames;
@@ -111,15 +146,19 @@ class _TripScreenState extends State<TripScreen> {
               for (final MapEntry(:key, :value) in trip.rates.entries)
                 KobanRow(
                   title: rateText(value, key),
-                  subtitle: 'Your rate for the whole trip',
+                  subtitle: shared == null
+                      ? 'Your rate for the whole trip'
+                      : 'The rate for everyone on the trip',
                   leading: const Icon(Icons.currency_exchange),
-                  showChevron: true,
-                  onTap: () => _edit(trip),
+                  showChevron: canEdit,
+                  onTap: canEdit ? () => _edit(trip) : null,
                   onTapLabel: 'Change the rate',
                 ),
             ],
           ),
         ],
+        const SizedBox(height: 12),
+        if (ready) SharedSection(summary: s, shared: shared),
         if (s.expenses.isEmpty)
           Padding(
             padding: const EdgeInsets.only(top: 24),

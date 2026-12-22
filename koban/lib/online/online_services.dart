@@ -23,8 +23,15 @@ class OnlineServices {
     required this.settings,
     required this._db,
     this._now = DateTime.now,
-    GoogleAccounts? google,
-  }) : google = google ?? PhoneGoogleAccounts(config.googleWebClientId);
+    this._google,
+    this._drive,
+  });
+
+  final GoogleAccounts? _google;
+  final DriveAccess? _drive;
+
+  /// One object for both, because the plugin starts one time in each process.
+  late final _phone = PhoneGoogleAccounts(config.googleWebClientId);
 
   final KobanDatabase _db;
   final DateTime Function() _now;
@@ -58,7 +65,10 @@ class OnlineServices {
   late final GroupSession session = GroupSession(this);
 
   /// Google sign-in. Tests give a fake.
-  final GoogleAccounts google;
+  late final GoogleAccounts google = _google ?? _phone;
+
+  /// Access to Koban's files in Google Drive. Tests give a fake.
+  late final DriveAccess drive = _drive ?? _phone;
 
   /// The groups: reads, actions and the shared totals sync. Made at the first use.
   late final GroupRepository groups = GroupRepository(

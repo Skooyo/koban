@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:crypto/crypto.dart';
 import 'package:google_sign_in/google_sign_in.dart' hide GoogleIdentity;
+import 'package:google_sign_in_platform_interface/google_sign_in_platform_interface.dart';
 
 import '../data/ids.dart';
 
@@ -27,9 +28,22 @@ abstract interface class GoogleAccounts {
   Future<GoogleIdentity?> signIn();
 }
 
+/// Access to the files that Koban makes in the person's Google Drive. Tests give a fake.
+abstract interface class DriveAccess {
+  /// Asks for a Google account and the access. Gives the email of the account,
+  /// or null when the person cancels.
+  Future<String?> connectDrive();
+
+  /// An access token for [email] with no screen, or null when Google wants to ask again.
+  Future<String?> driveToken(String email);
+
+  /// Tells the phone that Google refused [token].
+  Future<void> forgetDriveToken(String token);
+}
+
 /// Google sign-in on the phone: on Android the "Sign in with Google" button flow
 /// of Credential Manager, as 0.1.1.
-class PhoneGoogleAccounts implements GoogleAccounts {
+class PhoneGoogleAccounts implements GoogleAccounts, DriveAccess {
   PhoneGoogleAccounts(this._serverClientId);
 
   final String _serverClientId;
@@ -75,6 +89,46 @@ class PhoneGoogleAccounts implements GoogleAccounts {
       throw const GoogleSignInError(_failed);
     }
   }
+
+  /// Only the files that Koban makes. Koban cannot see any other file.
+  static const _driveScopes = ['https://www.googleapis.com/auth/drive.file'];
+
+  @override
+  Future<String?> connectDrive() async {
+    try {
+      await (_nonce ??= _start());
+      final account = await GoogleSignIn.instance.authenticate();
+      await account.authorizationClient.authorizeScopes(_driveScopes);
+      return account.email;
+    } on GoogleSignInException catch (e) {
+      if (e.code == GoogleSignInExceptionCode.canceled) return null;
+      throw const GoogleSignInError(_failed);
+    } catch (_) {
+      _nonce = null;
+      throw const GoogleSignInError(_failed);
+    }
+  }
+
+  // The plugin gives an account only after a sign-in screen, so this goes one level lower,
+  // where the email is enough.
+  @override
+  Future<String?> driveToken(String email) async =>
+      (await GoogleSignInPlatform.instance.clientAuthorizationTokensForScopes(
+        ClientAuthorizationTokensForScopesParameters(
+          request: AuthorizationRequestDetails(
+            scopes: _driveScopes,
+            userId: null,
+            email: email,
+            promptIfUnauthorized: false,
+          ),
+        ),
+      ))?.accessToken;
+
+  @override
+  Future<void> forgetDriveToken(String token) =>
+      GoogleSignInPlatform.instance.clearAuthorizationToken(
+        ClearAuthorizationTokenParams(accessToken: token),
+      );
 
   static const _failed =
       'Google sign-in failed. Add a Google account to this phone and try again.';

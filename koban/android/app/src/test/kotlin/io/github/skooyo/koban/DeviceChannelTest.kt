@@ -298,6 +298,7 @@ class DeviceChannelTest {
             listOf(
                 "full-backup-content:sharedpref:koban_secrets.xml",
                 "full-backup-content:file:datastore/secrets.preferences_pb",
+                "full-backup-content:file:backup/",
             ),
             excludes(R.xml.backup_rules),
         )
@@ -306,8 +307,10 @@ class DeviceChannelTest {
             listOf(
                 "cloud-backup:sharedpref:koban_secrets.xml",
                 "cloud-backup:file:datastore/secrets.preferences_pb",
+                "cloud-backup:file:backup/",
                 "device-transfer:sharedpref:koban_secrets.xml",
                 "device-transfer:file:datastore/secrets.preferences_pb",
+                "device-transfer:file:backup/",
             ),
             excludes(R.xml.data_extraction_rules),
         )

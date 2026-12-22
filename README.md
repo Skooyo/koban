@@ -69,7 +69,8 @@ The 37-second video has sound. It shows a payment notification that Koban reads,
 - **Home** greets you by the time of day. It shows what you spent this week with a bar for each day, the payments that wait in Check payments, and the latest payments of this week.
 - **Activity** shows one month at a time, or all payments. Pick one week of the month with the week chips. It has a bar of spending by category, a search by shop or note, and a category filter.
 - **Add payment** adds a cash payment by hand.
-- **Trips** keep the spending of a trip out of your month total, your budgets and the group totals. Start one in **Settings → Trips** with its dates, and add each currency you pay with and your own rate. New payments on those days go into the trip, and foreign payments show in their currency and in ringgit. Money received in ringgit and subscription charges stay in the month. **Counts in** on a payment moves it. Home shows the trip on its days, and Activity keeps it afterwards. Trips stay on your phone.
+- **Trips** keep the spending of a trip out of your month total, your budgets and the group totals. Start one in **Settings → Trips** with its dates, and add each currency you pay with and your own rate. New payments on those days go into the trip, and foreign payments show in their currency and in ringgit. Money received in ringgit and subscription charges stay in the month. **Counts in** on a payment moves it. Home shows the trip on its days, and Activity keeps it afterwards. A trip stays on your phone until you share it.
+- **Shared trips.** Share a trip with a code, and let each friend in. Everyone on the trip sees the costs that you share, who paid, and who owes whom with few payments. Your other payments stay private. Costs split evenly between the people you pick, also people without Koban, and only your share counts as your spending. Anyone on the trip can change a cost, and Koban shows who changed it. Costs also work offline and go out later. The rates of the trip owner count for everyone, and you settle in ringgit. Shared trips use the Google sign-in and the invite code of Groups.
 - **Categories.** The built-in categories take the colors of ringgit notes: Food is red (RM10), Transport is blue (RM1), Shopping is purple (RM100), Bills is orange (RM20), Health is teal (RM50) and Entertainment is green (RM5). You can add your own categories in **Settings**.
 
 ### Splits and people
@@ -88,6 +89,7 @@ The 37-second video has sound. It shows a payment notification that Koban reads,
 
 ### App
 
+- **Backup.** **Settings → Backup** saves a copy to your own Google Drive every week, in the folder `Koban backups`, and keeps the last 4 of each phone. You can also save a backup file, restore from Drive or from a file, undo the last restore, and export your payments as a CSV file. A new phone offers the restore at the first start. A backup has no password and no sign-in.
 - **Onboarding** on first start: notification access, payment apps, and the battery settings that your phone needs.
 - **Self-updater.** Once a day, Koban checks the latest GitHub release and shows **Update available**. The update is optional. Koban installs only an APK with the Koban app ID and the expected version code. **Settings → Check for updates** checks at once.
 - **Online features** switch in **Settings**. It is on by default. When it is off, Koban makes no network calls: groups, Claude reads and update checks stop.
@@ -171,6 +173,7 @@ Key folders:
 - `koban/lib/data/` has the drift database, the repositories, and the one-time import of 0.1.1 data.
 - `koban/lib/screens/` has one folder per screen, each with a screen and a view model.
 - `koban/lib/online/` has groups, Google sign-in, the Supabase client and the Claude receipt client.
+- `koban/lib/backup/` has the backup file format, the Google Drive backup and the CSV export.
 - `koban/lib/update/` has the self-updater.
 - `koban/android/app/src/main/kotlin/` has the native listener, the capture queue, the keep-alive service and the APK installer.
 - `supabase/` has the database migrations and the Edge Functions `register`, `read-receipt` and `delete-account`.
@@ -181,10 +184,10 @@ Key folders:
 
 Koban keeps your data on the phone. Some features use the internet, and only when **Online features** is on. The switch is on by default.
 
-These stay on the phone at all times:
+These stay on the phone:
 
 - The notification text, and the regex rules that read it.
-- Your payments, shops, notes, categories, people, debts, splits and payment QRs, in the local drift database.
+- Your payments, shops, notes, categories, people, debts, splits and payment QRs, in the local drift database. Two choices of yours send some of them out: the weekly backup and shared trips.
 - Receipt photos that ML Kit reads.
 
 These go online, and only when **Online features** is on:
@@ -192,7 +195,10 @@ These go online, and only when **Online features** is on:
 - **Update check.** Once a day, Koban asks the GitHub API for the latest release. The request has no token, no app version and no account ID. A new APK downloads only when you tap **Update**.
 - **Invite code.** Koban sends the code to Koban's Supabase server and gets a device token back. The server keeps a hash of the token.
 - **Claude reads.** With an invite code, Koban makes the receipt photo smaller and sends it to the `read-receipt` Edge Function. The function sends the photo to the receipt service on the owner's server. The service runs Claude and deletes the photo after the read. The server counts the reads per phone for the daily limit.
-- **Groups.** When you sign in with Google, the server keeps your Google account and a name for groups (your Google first name, which you can change). It also keeps your groups and your Spent totals per category, for each week and month since you joined your first group. Single payments, shops, times, notes and money in never leave the phone. Payments with **Count in group totals** off are not in the totals.
+- **Groups.** When you sign in with Google, the server keeps your Google account and a name for groups (your Google first name, which you can change). It also keeps your groups and your Spent totals per category, for each week and month since you joined your first group. For groups, single payments, shops, times, notes and money in never leave the phone. Payments with **Count in group totals** off are not in the totals.
+
+- **Weekly backup.** Only after you turn it on, Koban sends a backup of everything to your own Google Drive. It can see only the files that it made there. Koban's server gets nothing.
+- **Shared trips.** For a trip that you share, the server keeps its name, days and rates, the names of the people, and each cost that you share: what it was for, the amount, the time, who paid and who shares it. Everyone on the trip can read these. Payments that you do not share never leave the phone. The trip owner deletes it all with **Stop sharing for everyone**.
 
 When you turn off **Online features**, Koban makes no network calls.
 

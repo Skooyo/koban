@@ -148,6 +148,16 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onTap: () =>
                               pushPage<void>(context, OnlineScreen(vm: vm)),
                         ),
+                        KobanRow(
+                          title: 'Backup',
+                          subtitle: vm.backupLine,
+                          subtitleColor: vm.backupLate
+                              ? Theme.of(context).colorScheme.error
+                              : null,
+                          leading: const RowIcon(Icons.backup),
+                          showChevron: true,
+                          onTap: () => openBackup(context),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 16),

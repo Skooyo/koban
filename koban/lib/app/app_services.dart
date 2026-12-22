@@ -9,6 +9,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../backup/backup_file.dart';
+import '../backup/backups.dart';
+import '../backup/csv_export.dart';
 import '../capture/capture_host.dart';
 import '../capture/listener_control.dart';
 import '../capture/payment_apps.dart';
@@ -32,6 +35,7 @@ import '../data/trip_repository.dart';
 import '../device/device_control.dart';
 import '../online/online_services.dart';
 import '../online/secret_store.dart';
+import '../online/shared_trips.dart';
 import '../receipts/receipt_photos.dart';
 import '../receipts/receipt_reader.dart';
 import '../rules/periods.dart';
@@ -103,6 +107,30 @@ class AppServices {
       cacheDir: cacheDir,
       now: now,
     );
+    sharedTrips = SharedTrips(
+      db: db,
+      online: online,
+      trips: trips,
+      merchants: merchants,
+      now: now,
+    );
+    backups = Backups(
+      online: online,
+      files: BackupFiles(
+        db: db,
+        settings: settings,
+        qr: qr,
+        cacheDir: cacheDir,
+        now: now,
+      ),
+      paymentApps: paymentApps,
+      device: device,
+      prefs: SharedPreferencesAsync(),
+      filesDir: filesDir,
+      cacheDir: cacheDir,
+      csv: () => exportCsv(db),
+      now: now,
+    );
     final today = now();
     activitySelection = ActivitySelection(YearMonth(today.year, today.month));
   }
@@ -160,6 +188,12 @@ class AppServices {
   /// The check, download and install of app updates.
   late final UpdateRepository updates;
   late final ActivitySelection activitySelection;
+
+  /// The trips that friends see too.
+  late final SharedTrips sharedTrips;
+
+  /// The weekly backup, backup files and the restore.
+  late final Backups backups;
 
   /// True when the owner is in a group.
   ValueListenable<bool> get inGroups => online.groups.inGroups;
