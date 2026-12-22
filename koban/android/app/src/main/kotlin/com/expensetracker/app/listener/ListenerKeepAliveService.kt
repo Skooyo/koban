@@ -1,5 +1,6 @@
 package com.expensetracker.app.listener
 
+import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -15,6 +16,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.ServiceCompat
 import io.github.skooyo.koban.MainActivity
 import io.github.skooyo.koban.R
+import io.github.skooyo.koban.WaitingPayments
+import io.github.skooyo.koban.openIntent
 
 /**
  * Keeps the app process alive so the system does not drop the notification listener
@@ -72,6 +75,7 @@ class ListenerKeepAliveService : Service() {
     }
 
     override fun onDestroy() {
+        running = false
         healthHandler.removeCallbacks(healthCheckRunnable)
         if (NotificationAccessHelper.isNotificationAccessGranted(this)) {
             NotificationAccessHelper.logDebug("Keep-alive destroyed — scheduling restart")
@@ -81,23 +85,8 @@ class ListenerKeepAliveService : Service() {
     }
 
     private fun promoteToForeground() {
-        val notification = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_stat_koban)
-            .setContentTitle(getString(R.string.keepalive_notification_title))
-            .setContentText(getString(R.string.keepalive_notification_text))
-            .setOngoing(true)
-            .setOnlyAlertOnce(true)
-            .setPriority(NotificationCompat.PRIORITY_LOW)
-            .setCategory(NotificationCompat.CATEGORY_SERVICE)
-            .setContentIntent(
-                PendingIntent.getActivity(
-                    this,
-                    0,
-                    Intent(this, MainActivity::class.java),
-                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-                )
-            )
-            .build()
+        running = true
+        val notification = notification(this)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             ServiceCompat.startForeground(
@@ -128,7 +117,50 @@ class ListenerKeepAliveService : Service() {
 
     companion object {
         private const val CHANNEL_ID = "listener_keepalive"
-        private const val NOTIFICATION_ID = 1001
+        internal const val NOTIFICATION_ID = 1001
+
+        /** True while the service shows its notification. */
+        private var running = false
+
+        /** The tracking notification. It says how many payments wait, and then a tap opens Check payments. */
+        private fun notification(context: Context): Notification {
+            val waiting = WaitingPayments.count(context)
+            val builder = NotificationCompat.Builder(context, CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_stat_koban)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_SERVICE)
+            return if (waiting > 0) {
+                builder
+                    .setContentTitle(context.resources.getQuantityString(R.plurals.payments_to_check, waiting, waiting))
+                    .setContentText(context.getString(R.string.keepalive_waiting_text))
+                    .setContentIntent(openIntent(context, NOTIFICATION_ID, "check:"))
+            } else {
+                builder
+                    .setContentTitle(context.getString(R.string.keepalive_notification_title))
+                    .setContentText(context.getString(R.string.keepalive_notification_text))
+                    .setContentIntent(
+                        PendingIntent.getActivity(
+                            context,
+                            0,
+                            Intent(context, MainActivity::class.java),
+                            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                        )
+                    )
+            }.build()
+        }
+
+        /**
+         * Shows the new number of waiting payments. Android 14 lets the owner swipe the notification away:
+         * then it comes back for a payment that waits, but not to say that none does.
+         */
+        fun refreshText(context: Context) {
+            if (!running) return
+            val manager = context.getSystemService(NotificationManager::class.java) ?: return
+            if (WaitingPayments.count(context) == 0 && manager.activeNotifications.none { it.id == NOTIFICATION_ID }) return
+            manager.notify(NOTIFICATION_ID, notification(context))
+        }
 
         fun start(context: Context) {
             if (!NotificationAccessHelper.isNotificationAccessGranted(context)) return

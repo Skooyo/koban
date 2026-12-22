@@ -229,6 +229,10 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   PaymentForm? _initial;
   String? _loadedCategoryId;
   List<Category> _categories = const [];
+
+  /// The amount as the owner typed it or as it was saved. A change of the currency can round or
+  /// convert the field, so the way back starts from this.
+  (Decimal, String)? _typed;
   bool _saving = false;
   bool _disposed = false;
   bool _splitWithFriends = false;
@@ -405,6 +409,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     } else {
       _loadedCategoryId = e.categoryId;
       _inSplit = e.countedAmount != null;
+      _typed = (e.amount, e.currency);
       _setLoaded(
         PaymentForm(
           amountText: AmountInput.fromAmount(e.amount, currency: e.currency),
@@ -464,19 +469,29 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     notifyListeners();
   }
 
-  void setAmount(String text) =>
-      _edit((f) => f.copyWith(amountText: text, currency: _currencyOf(f)));
+  void setAmount(String text) {
+    _edit((f) => f.copyWith(amountText: text, currency: _currencyOf(f)));
+    final typed = amount;
+    _typed = typed == null ? null : (typed, currency);
+  }
 
-  /// Keeps the typed number, now in [currency].
-  void setCurrency(String currency) => _edit(
-    (f) => f.copyWith(
-      amountText: AmountInput.fromAmount(
-        amount ?? Decimal.zero,
+  /// Keeps the typed number, now in [currency]. A saved foreign payment becomes ringgit at the
+  /// rate of its trip, as on a card of Check payments.
+  void setCurrency(String currency) {
+    final was = this.currency;
+    if (currency == was) return;
+    final (typed, typedIn) = _typed ?? (Decimal.zero, 'MYR');
+    final convert = isEditing && currency == 'MYR' && typedIn != 'MYR';
+    _edit(
+      (f) => f.copyWith(
+        amountText: AmountInput.fromAmount(
+          convert ? trip!.toRinggit(typed, was) : typed,
+          currency: currency,
+        ),
         currency: currency,
       ),
-      currency: currency,
-    ),
-  );
+    );
+  }
 
   void setTripChoice(String choice) =>
       _edit((f) => f.copyWith(tripChoice: choice));

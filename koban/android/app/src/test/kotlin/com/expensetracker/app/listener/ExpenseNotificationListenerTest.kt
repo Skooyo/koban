@@ -15,6 +15,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
@@ -64,6 +65,38 @@ class ExpenseNotificationListenerTest {
             UserHandle::class.java, String::class.java, Long::class.javaPrimitiveType,
         )
         return ctor.newInstance(pkg, pkg, 1, key, 1000, 1, notification, Process.myUserHandle(), null, postTime)
+    }
+
+    @Test fun aReconnectQueuesOnlyThePaymentsThatCameWhileTrackingWasDown() {
+        PaymentAppsMirror.write(context, setOf(bank))
+        val start = System.currentTimeMillis()
+        val status = shadowOf(listener)
+        // The first connection: what is in the status bar is from before Koban.
+        status.addActiveNotification(sbn(bank, key = "old", postTime = start - 60_000, text = payment))
+        listener.onListenerConnected()
+        assertEquals(0, queue.size())
+
+        val seen = sbn(bank, key = "seen", postTime = start + 60_000, text = payment)
+        status.addActiveNotification(seen)
+        listener.onNotificationPosted(seen)
+        assertEquals(1, queue.size())
+
+        // Android stops Koban. The memory is gone, and a payment comes.
+        listener.onListenerDisconnected()
+        CaptureQueueTestSupport.reset()
+        queue = CaptureQueue.get(context)
+        queue.writableDatabase.delete("queue", null, null)
+        wakes = 0
+        status.addActiveNotification(sbn(bank, key = "missed", postTime = start + 120_000, text = payment))
+        status.addActiveNotification(sbn("com.example.chat", key = "chat", postTime = start + 120_000, text = payment))
+        listener.onListenerConnected()
+        assertEquals(1, queue.size())
+        assertEquals(start + 120_000, queue.take(0).single().postTime)
+        assertEquals(true, wakes > 0)
+        assertEquals(
+            NotificationDisposition.PENDING,
+            RecentNotificationsStore.snapshot().single { it.postTime == start + 120_000 }.disposition,
+        )
     }
 
     @Test fun paymentFromAChosenAppIsQueuedLoggedAndWakesDart() {

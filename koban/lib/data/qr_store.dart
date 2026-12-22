@@ -33,6 +33,13 @@ class QrStore {
   final Future<Directory> Function() _filesDir;
   final DeviceControl _device;
 
+  /// The name that the owner's own QR has in place of a person id. A person id is a UUID.
+  static const mine = 'me';
+
+  /// Where the owner's own QR is. The file is there only after the owner added one.
+  Future<String> minePath() async =>
+      File(p.join((await _filesDir()).path, 'qr', '$mine.img')).absolute.path;
+
   /// Copies the picture at [sourcePath] to `qr/<personId>.img` and returns the absolute path.
   /// A file that is not a picture gives a [KobanUserError] and the old QR stays.
   Future<String> importQr(String personId, String sourcePath) async {

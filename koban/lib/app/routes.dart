@@ -207,9 +207,9 @@ Future<T?> pushSheet<T>(BuildContext context, Widget page) =>
       ),
     );
 
-/// Opens Check payments.
-Future<void> openCheckPayments(BuildContext context) =>
-    pushPage<void>(context, const CheckPaymentsScreen());
+/// Opens Check payments. [first] is the id of the payment that shows first.
+Future<void> openCheckPayments(BuildContext context, {String? first}) =>
+    pushPage<void>(context, CheckPaymentsScreen(first: first));
 
 /// Opens the payment apps picker.
 Future<void> openPaymentApps(BuildContext context) =>
@@ -262,9 +262,12 @@ Future<void> openSplitNew(BuildContext context, {String? expenseId}) =>
 Future<void> openSplitEdit(BuildContext context, String billId) =>
     pushPage<void>(context, SplitEditorScreen(billId: billId));
 
-/// Opens the page of the person [personId].
-Future<void> openPerson(BuildContext context, String personId) =>
-    pushPage<void>(context, PersonScreen(personId));
+/// Opens the page of the person [personId]. With [remind], it goes on to Send reminder.
+Future<void> openPerson(
+  BuildContext context,
+  String personId, {
+  bool remind = false,
+}) => pushPage<void>(context, PersonScreen(personId, remind: remind));
 
 /// Opens the page of the group [groupId]. [madeName] is set for a group that the
 /// person just made: the page then shows its code first.

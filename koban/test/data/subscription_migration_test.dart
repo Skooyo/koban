@@ -95,7 +95,7 @@ void main() {
     },
   );
 
-  test('upgrade from version 4 keeps the rupiah rate of each trip', () async {
+  test('upgrade from version 4 keeps the rupiah rate, also after a try that stopped halfway', () async {
     final dir = Directory.systemTemp.createTempSync('koban_v4_');
     addTearDown(() => dir.deleteSync(recursive: true));
     final file = File('${dir.path}/koban.sqlite');
@@ -116,6 +116,15 @@ void main() {
       "('b', 'Penang', '2026-09-04', '2026-09-06', NULL)",
     );
     v4.execute('PRAGMA user_version = 4');
+    // The index makes the last step of the upgrade fail, after the new column is there.
+    v4.execute('CREATE INDEX stop ON trips (rupiahRate)');
+    final stopped = KobanDatabase(NativeDatabase(file));
+    await expectLater(
+      stopped.customSelect('SELECT 1').get(),
+      throwsA(isA<SqliteException>()),
+    );
+    await stopped.close();
+    v4.execute('DROP INDEX stop');
     v4.close();
 
     final db = KobanDatabase(NativeDatabase(file));

@@ -1,14 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:developer' as developer;
 
 import 'package:material_ui/material_ui.dart';
 
+import '../rules/periods.dart';
 import '../screens/activity/activity_screen.dart';
 import '../screens/groups/groups_screen.dart';
 import '../screens/home/home_screen.dart';
+import '../screens/payment/payment_view_model.dart';
 import '../screens/people/people_screen.dart';
 import '../theme/koban_theme.dart';
 import '../theme/tokens.dart';
+import '../ui/undo_snack_bar.dart';
 import '../update/update_dialog.dart';
 import 'app_services.dart';
 import 'auto_open.dart';
@@ -71,7 +75,15 @@ class HomeShellState extends State<HomeShell> {
     });
     if (!widget.autoOpen) return;
     // As 0.1.1 on each activity start. A rotation does not restart the activity in Flutter.
-    _lifecycle = AppLifecycleListener(onShow: _autoOpen);
+    _lifecycle = AppLifecycleListener(
+      onShow: () {
+        // The listener keeps the process alive for days, so a check at the start only is not enough.
+        // It runs at most once a day.
+        services.updates.check(manual: false);
+        _refreshGroups();
+        _autoOpen();
+      },
+    );
     // A tap on a Koban notification while the app runs.
     _openTargets = OpenTargets(onTarget: _openRequested);
     WidgetsBinding.instance.addPostFrameCallback((_) => _autoOpen());
@@ -139,22 +151,82 @@ class HomeShellState extends State<HomeShell> {
       case ('budget', final id):
         final s = AppScope.of(context);
         s.activitySelection.show(s.budgets.currentMonth, categoryFilter: id);
-        // Back to the tabs. A page that asks "Discard changes?" stays open over them.
-        Navigator.of(context).popUntil(
-          (r) => r.isFirst || r.popDisposition == RoutePopDisposition.doNotPop,
-        );
+        _backToTabs();
         select(KobanTab.activity);
+      case ('spending', final period):
+        // "2026-12", or "2026-12/<start of the week in ms>".
+        final [month, ...week] = period.split('/');
+        final [y, m] = month.split('-');
+        AppScope.of(context).activitySelection.show(
+          YearMonth(int.parse(y), int.parse(m)),
+          weekStart: week.isEmpty ? null : int.parse(week.single),
+        );
+        _backToTabs();
+        select(KobanTab.activity);
+      case ('check', final id):
+        _checkPayments(id);
+      case ('restore', final json):
+        final [app, time, text] = jsonDecode(json) as List<Object?>;
+        await AppScope.of(context).pending.forceCapture(
+          sourcePackage: app! as String,
+          rawText: text! as String,
+          notificationPostTime: time! as int,
+        );
+        if (mounted) _checkPayments('');
+      case ('payment', final id):
+        unawaited(_editPayment(id));
+      case ('person', final id):
+        unawaited(openPerson(context, id));
+      case ('remind', final id):
+        unawaited(openPerson(context, id, remind: true));
+      case ('people', _):
+        _backToTabs();
+        select(KobanTab.people);
       default:
         return false;
     }
     return true;
   }
 
+  /// Closes the pages over the tabs. A page that asks "Discard changes?" stays open.
+  void _backToTabs() => Navigator.of(context).popUntil(
+    (r) => r.isFirst || r.popDisposition == RoutePopDisposition.doNotPop,
+  );
+
+  /// Opens Check payments with the payment [id] first. An open Check payments page closes before,
+  /// so there is only one.
+  void _checkPayments(String id) {
+    _backToTabs();
+    unawaited(openCheckPayments(context, first: id.isEmpty ? null : id));
+  }
+
+  Future<void> _editPayment(String id) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await openPaymentEdit(context, id);
+    if (result is PaymentClosed && result.message != null) {
+      showUndoSnackBar(messenger, result.message!, undo: result.undo);
+    }
+  }
+
   /// The tab that shows.
   KobanTab get tab => _tab;
 
   /// Shows [tab], as a tap on the tab bar does.
-  void select(KobanTab tab) => setState(() => _tab = tab);
+  void select(KobanTab tab) {
+    if (tab == KobanTab.groups && _tab != tab) _refreshGroups();
+    setState(() => _tab = tab);
+  }
+
+  /// Nothing tells the phone about a new join request or an answer to one, so it reads them again.
+  void _refreshGroups() {
+    final groups = context
+        .getInheritedWidgetOfExactType<AppScope>()!
+        .services
+        .online
+        .groups;
+    if (groups.state.value.userId == null) return;
+    unawaited(groups.refresh(quiet: true));
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -183,10 +255,14 @@ class HomeShellState extends State<HomeShell> {
         bottomNavigationBar: StreamBuilder<int>(
           stream: _openPeople,
           initialData: 0,
-          builder: (context, snapshot) => KobanTabBar(
-            selected: _tab,
-            onSelect: select,
-            openPeople: snapshot.data ?? 0,
+          builder: (context, snapshot) => ValueListenableBuilder(
+            valueListenable: AppScope.of(context).online.groups.state,
+            builder: (context, groups, _) => KobanTabBar(
+              selected: _tab,
+              onSelect: select,
+              openPeople: snapshot.data ?? 0,
+              joinRequests: groups.requests.length,
+            ),
           ),
         ),
       ),
@@ -202,6 +278,7 @@ class KobanTabBar extends StatelessWidget {
     required this.selected,
     required this.onSelect,
     required this.openPeople,
+    required this.joinRequests,
   });
 
   final KobanTab selected;
@@ -209,6 +286,9 @@ class KobanTabBar extends StatelessWidget {
 
   /// The badge count of the People tab. Zero hides the badge.
   final int openPeople;
+
+  /// The badge count of the Groups tab: the people who wait for this owner's answer.
+  final int joinRequests;
 
   @override
   Widget build(BuildContext context) {
@@ -231,7 +311,11 @@ class KobanTabBar extends StatelessWidget {
                 child: _TabItem(
                   tab: tab,
                   selected: tab == selected,
-                  badge: tab == KobanTab.people ? openPeople : 0,
+                  badge: switch (tab) {
+                    KobanTab.people => openPeople,
+                    KobanTab.groups => joinRequests,
+                    _ => 0,
+                  },
                   onTap: () => onSelect(tab),
                 ),
               ),
@@ -301,7 +385,12 @@ class _TabItem extends StatelessWidget {
       selected: selected,
       onTap: onTap,
       label: [
-        if (badge > 0) '$badge open',
+        if (badge > 0)
+          tab != KobanTab.groups
+              ? '$badge open'
+              : badge == 1
+              ? '1 join request'
+              : '$badge join requests',
         tab.label,
         MaterialLocalizations.of(
           context,

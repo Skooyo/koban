@@ -12,8 +12,6 @@ import '../../data/trip_repository.dart';
 import '../../data/user_error.dart';
 import '../../rules/amount_formatter.dart';
 import '../../rules/subscription_rules.dart';
-import '../../rules/top_up.dart';
-import '../../rules/types.dart';
 import '../../ui/alerts_off_row.dart';
 import '../../ui/category_chips.dart';
 import '../../ui/date_labels.dart';
@@ -66,7 +64,8 @@ class SuggestionItem {
 
 /// The state of Check payments. A port of `CheckPaymentsViewModel.kt`.
 class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
-  CheckPaymentsViewModel(this._s) {
+  /// [first] is the id of the payment that shows first. The rest are oldest first.
+  CheckPaymentsViewModel(this._s, {this._first}) {
     _subs
       ..add(
         _s.categories.watchAll().listen((list) {
@@ -111,6 +110,7 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
   static const _undoReturn = Duration(milliseconds: 1000);
 
   final AppServices _s;
+  final String? _first;
   final List<StreamSubscription<Object?>> _subs = [];
   final Map<String, String> _appNames = {};
   List<Category>? _categories;
@@ -205,7 +205,10 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
       }
     }
     final cards = <CheckCard>[];
-    for (final p in rows) {
+    for (final p in [
+      ...rows.where((p) => p.id == _first),
+      ...rows.where((p) => p.id != _first),
+    ]) {
       final shopDefault = await _s.merchants.categoryIdForMerchant(p.merchant);
       final id = p.categoryId ?? shopDefault;
       final known = names.containsKey(id) ? id : null;
@@ -340,17 +343,9 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
     _build();
   }
 
-  /// True when Koban is sure of every field of the card: the direction, the shop,
-  /// a known message format, a category, and not a wallet top-up.
-  static bool isSure(CheckCard c) {
-    final p = c.payment;
-    return !p.directionUnclear &&
-        !c.needsRate &&
-        p.format != CaptureFormat.unknown &&
-        !looksLikeTopUp(p.rawNotificationText) &&
-        (p.merchant ?? '').trim().isNotEmpty &&
-        c.categoryId != null;
-  }
+  /// See [PaymentChecks.isSure].
+  static bool isSure(CheckCard c) =>
+      PaymentChecks.isSure(c.payment, categoryId: c.categoryId, place: c.place);
 
   /// "Save all" shows when two or more cards wait and Koban is sure of each one.
   bool get canSaveAll {

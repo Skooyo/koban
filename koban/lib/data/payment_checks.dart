@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart' show listEquals;
 
 import '../rules/amount_formatter.dart';
 import '../rules/dedup_key_generator.dart';
+import '../rules/top_up.dart';
+import '../rules/types.dart';
 import 'database.dart';
 import 'expense_dedup.dart';
 import 'expense_repository.dart';
@@ -25,8 +27,8 @@ class _Held {
 /// The swipes of "Check payments": the hold for the Undo window, Undo and the commit.
 /// A port of the hold part of `PendingPaymentRepository.kt`.
 ///
-/// Only the UI isolate has this class. The capture isolate uses only
-/// [PendingPaymentRepository], so it has no timers and no hidden cards.
+/// The capture isolate uses only [commitNow], for a button of a notification,
+/// so it has no timers and no hidden cards.
 /// Each commit is one transaction, so it is atomic across the two isolates.
 class PaymentChecks {
   PaymentChecks({
@@ -47,6 +49,20 @@ class PaymentChecks {
   // ponytail: kept in memory, so an app restart before the save ticks the box again.
   // The box shows again then, so the owner sees it. Upgrade: a column on pending_payments.
   final _oneOff = <String>{};
+
+  /// True when Koban is sure of every field of [p]: the direction, the shop,
+  /// a known message format, a category, and not a wallet top-up.
+  static bool isSure(
+    PendingPayment p, {
+    required String? categoryId,
+    required TripPlace place,
+  }) =>
+      !p.directionUnclear &&
+      !place.blocks(p.currency) &&
+      p.format != CaptureFormat.unknown &&
+      !looksLikeTopUp(p.rawNotificationText) &&
+      (p.merchant ?? '').trim().isNotEmpty &&
+      categoryId != null;
 
   /// True when the owner unticked "Use this category for new payments from the shop" on the card.
   bool isOneOff(String id) => _oneOff.contains(id);
@@ -143,7 +159,9 @@ class PaymentChecks {
                     amount: amount,
                     merchant: p.merchant,
                     postTime: p.notificationPostTime,
+                    type: p.transactionType,
                     currency: p.currency,
+                    sameShop: p.needsSameShop,
                   ),
             edited: true,
           ),
@@ -215,45 +233,8 @@ class PaymentChecks {
       final results = await _db.transaction(() async {
         final done = <(String, ConfirmResult)>[];
         for (final id in entry.ids) {
-          final payment = await (_db.select(
-            _db.pendingPayments,
-          )..where((t) => t.id.equals(id))).getSingleOrNull();
-          if (payment == null) continue;
-          final place = await _trips.placeOfPending(payment, _tripChoice[id]);
-          // The screen does not save such a card. If its trip went away since, the card stays.
-          if (entry.save && place.blocks(payment.currency)) continue;
-          _tripChoice.remove(id);
-          final oneOff = _oneOff.remove(id);
-          if (entry.save) {
-            final inserted = await _expenses.saveConfirmed(
-              payment,
-              oneOff: oneOff,
-              place: place,
-            );
-            // A payment covers the card in both outcomes, so the card goes.
-            await _deleteCard(payment.id);
-            done.add((
-              id,
-              inserted ? ConfirmResult.saved : ConfirmResult.alreadySaved,
-            ));
-            continue;
-          }
-          final notificationKey = payment.notificationKey;
-          await _db
-              .into(_db.droppedNotifications)
-              .insert(
-                DroppedNotification(
-                  dedupKey: payment.dedupKey,
-                  // Some apps use one notification key for every payment, so the key has the post time too.
-                  notificationKey: notificationKey == null
-                      ? null
-                      : '$notificationKey@${payment.notificationPostTime}',
-                  droppedAt: _now(),
-                ),
-                mode: InsertMode.insertOrReplace,
-              );
-          await _deleteCard(payment.id);
-          done.add((id, ConfirmResult.dropped));
+          final result = await _commitOne(id, save: entry.save);
+          if (result != null) done.add((id, result));
         }
         return done;
       });
@@ -272,6 +253,49 @@ class PaymentChecks {
     } finally {
       entry.ids.forEach(_show);
     }
+  }
+
+  /// Saves or drops the card [id] at once, with no hold and no Undo.
+  /// Null when the card is gone, or when it cannot be saved: then it stays.
+  Future<ConfirmResult?> commitNow(String id, {required bool save}) =>
+      _db.transaction(() => _commitOne(id, save: save));
+
+  Future<ConfirmResult?> _commitOne(String id, {required bool save}) async {
+    final payment = await (_db.select(
+      _db.pendingPayments,
+    )..where((t) => t.id.equals(id))).getSingleOrNull();
+    if (payment == null) return null;
+    final place = await _trips.placeOfPending(payment, _tripChoice[id]);
+    // The screen does not save such a card. If its trip went away since, the card stays.
+    if (save && place.blocks(payment.currency)) return null;
+    _tripChoice.remove(id);
+    final oneOff = _oneOff.remove(id);
+    if (save) {
+      final inserted = await _expenses.saveConfirmed(
+        payment,
+        oneOff: oneOff,
+        place: place,
+      );
+      // A payment covers the card in both outcomes, so the card goes.
+      await _deleteCard(payment.id);
+      return inserted ? ConfirmResult.saved : ConfirmResult.alreadySaved;
+    }
+    final notificationKey = payment.notificationKey;
+    await _db
+        .into(_db.droppedNotifications)
+        .insert(
+          DroppedNotification(
+            dedupKey: payment.dedupKey,
+            // Some apps use one notification key for every payment, so the key has the post time too.
+            notificationKey: notificationKey == null
+                ? null
+                : '$notificationKey@${payment.notificationPostTime}',
+            droppedAt: _now(),
+          ),
+          mode: InsertMode.insertOrReplace,
+        );
+    await _deleteCard(payment.id);
+    return ConfirmResult.dropped;
   }
 
   Future<int> _deleteCard(String id) =>

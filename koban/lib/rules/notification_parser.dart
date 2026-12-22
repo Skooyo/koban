@@ -72,8 +72,10 @@ abstract final class NotificationParser {
     'S\$': 'SGD',
     'A\$': 'AUD',
     'R\$': 'BRL',
+    'MX\$': 'MXN',
     '\$': 'USD',
     'CN¥': 'CNY',
+    'JP¥': 'JPY',
     'RMB': 'CNY',
     '¥': 'JPY',
     '￥': 'JPY',
@@ -107,6 +109,12 @@ abstract final class NotificationParser {
     'RP': 'IDR',
     'rp': 'IDR',
   };
+
+  /// The currency of a mark. Yen has no cents, so "¥25.50" is yuan.
+  static String _currencyOf(String mark, String number) =>
+      (mark == '¥' || mark == '￥') && RegExp(r'\.\d{2}$').hasMatch(number)
+      ? 'CNY'
+      : _symbols[mark] ?? mark;
 
   /// Codes that are English words too. They count only with decimals: "TRY 120.00", not "TRY 2".
   static const _wordCodes = {
@@ -166,7 +174,7 @@ abstract final class NotificationParser {
       for (final m in p.allMatches(body))
         if (!_wordCodes.contains(m.group(mark)) ||
             RegExp(r'[.,]\d{2}[.,]*$').hasMatch(m.group(number)!))
-          (_symbols[m.group(mark)] ?? m.group(mark)!, m.group(number)!),
+          (_currencyOf(m.group(mark)!, m.group(number)!), m.group(number)!),
     ];
     final first = found(_markFirst, 1, 2);
     return first.isNotEmpty ? first : found(_numberFirst, 2, 1);

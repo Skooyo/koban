@@ -6,6 +6,7 @@ import '../../theme/koban_theme.dart';
 import '../../ui/kit.dart';
 import '../../ui/scene_band.dart';
 import '../subscriptions/subscription_text.dart';
+import 'alerts_screen.dart';
 import 'categories_screen.dart';
 import 'online_screen.dart';
 import 'settings_view_model.dart';
@@ -99,6 +100,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           showChevron: true,
                           onTap: () =>
                               pushPage<void>(context, TrackingScreen(vm: vm)),
+                        ),
+                        KobanRow(
+                          title: 'Reminders and alerts',
+                          subtitle: switch (vm.eveningAlarmHour) {
+                            null => 'No evening message',
+                            final hour => 'Evenings at ${hourLabel(hour)}',
+                          },
+                          leading: const RowIcon(Icons.schedule),
+                          showChevron: true,
+                          onTap: () =>
+                              pushPage<void>(context, AlertsScreen(vm: vm)),
                         ),
                         KobanRow(
                           title: 'Categories and budgets',

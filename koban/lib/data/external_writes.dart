@@ -31,15 +31,15 @@ class ExternalWrites {
     _timer = null;
   }
 
-  /// Returns true when another connection wrote since the last check, and
-  /// then marks the tables of the cards and the payments as changed.
+  /// Returns true when another connection wrote since the last check, and then marks every
+  /// table as changed: a payment saved from a notification also changes its shop, a split or a person.
   /// The first check has nothing to compare, so it counts as a change.
   Future<bool> checkNow() async {
     final row = await _db.customSelect('PRAGMA data_version').getSingle();
     final version = row.read<int>('data_version');
     final changed = version != _last;
     _last = version;
-    if (changed) _db.markTablesUpdated({_db.pendingPayments, _db.expenses});
+    if (changed) _db.markTablesUpdated(_db.allTables);
     return changed;
   }
 

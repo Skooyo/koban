@@ -4,6 +4,11 @@
     <string name="keepalive_channel_description">Keeps payment notification tracking active in the background</string>
     <string name="keepalive_notification_title">Tracking payment notifications</string>
     <string name="keepalive_notification_text">Koban is listening for bank and wallet alerts</string>
+    <string name="keepalive_waiting_text">Tracking is on.</string>
+    <plurals name="payments_to_check">
+        <item quantity="one">%d payment to check</item>
+        <item quantity="other">%d payments to check</item>
+    </plurals>
     <string name="disconnect_alert_channel">Listener alerts</string>
     <string name="disconnect_alert_channel_description">Alerts when payment notification tracking stops</string>
     <string name="disconnect_alert_title">Payment tracking disconnected</string>
@@ -14,4 +19,15 @@
     <string name="subscription_channel_description">Reminders before a subscription renews or a free trial ends</string>
     <string name="budget_channel">Budget alerts</string>
     <string name="budget_channel_description">Alerts when a category reaches 80% and 100% of its monthly limit</string>
+    <string name="check_channel">Payments to check</string>
+    <string name="check_channel_description">In the evening, when payments wait in Check payments</string>
+    <string name="payment_channel">Each new payment</string>
+    <string name="payment_channel_description">Asks about a payment right after you pay, with no sound</string>
+    <string name="owed_channel">Money people owe you</string>
+    <string name="owed_channel_description">On Saturday evening, for money that is open for more than 7 days</string>
+    <string name="week_channel">Week summary</string>
+    <string name="week_channel_description">What you spent this week, on Sunday evening</string>
+    <string name="month_channel">Month summary</string>
+    <string name="month_channel_description">What you spent last month, on the evening of the 1st</string>
+    <string name="notice_working">One moment…</string>
 </resources>

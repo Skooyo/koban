@@ -76,11 +76,7 @@ object ListenerWatchdog {
 
 class ListenerWatchdogReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
-        if (!NotificationAccessHelper.isNotificationAccessGranted(context)) {
-            ListenerWatchdog.cancel(context)
-            return
-        }
+        // It also sets the next alarm, or stops them all when the access is gone.
         NotificationAccessHelper.softReconnectListener(context.applicationContext, bypassThrottle = true)
-        ListenerWatchdog.schedule(context.applicationContext)
     }
 }

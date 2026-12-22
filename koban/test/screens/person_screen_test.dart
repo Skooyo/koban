@@ -207,7 +207,13 @@ void main() {
 
     expect(device.calls.single.method, 'shareText');
     expect(device.calls.single.arguments, {
-      'text': 'Hi Ali, you owe me RM 30.00 for 2 splits (Koban).',
+      'text':
+          'Hi Ali, you owe me RM 30.00:\n'
+          '• Kedai Contoh, 13 Nov: RM 14.00\n'
+          '• Cash, 13 Nov: RM 20.00\n'
+          'Minus what I owe you:\n'
+          '• Parking, 13 Nov: RM 4.00\n'
+          '(from Koban)',
       'chooserTitle': 'Send reminder',
     });
   });
@@ -347,6 +353,61 @@ void main() {
     await seek(tester, find.text('+ RM 16.00'), up: true);
     expect(find.text('+ RM 16.00'), findsOneWidget);
   });
+
+  testWidgets(
+    'Undo opens a paid debt and a settle up again, with the payment',
+    (tester) async {
+      final s = await testServices();
+      final ali = await seedAli(s);
+      for (final amount in ['14.00', '30.00']) {
+        await s.expenses.addManualExpense(
+          amount: d(amount),
+          merchant: 'Ali',
+          postTime: DateTime(2026, 11, 13, 9).millisecondsSinceEpoch,
+          type: TransactionType.receive,
+        );
+      }
+      Future<List<Object>> rows() async => [
+        ...await s.db.select(s.db.splitDebts).get(),
+        ...await s.db.select(s.db.owedItems).get(),
+        ...await s.db.allPeopleIncludingArchived().get(),
+        ...await s.db.select(s.db.expenses).get(),
+      ];
+      final before = await rows();
+      final splitDebt = await debtIdOf(s, manual: false);
+      await openPage(tester, s, ali);
+
+      await tapIn(
+        tester,
+        find.descendant(
+          of: find.byKey(ValueKey(splitDebt)),
+          matching: find.widgetWithText(TextButton, 'Mark paid'),
+        ),
+      );
+      await tapIn(tester, inDialog(find.text('RM 14.00 received')));
+      await tapIn(
+        tester,
+        inDialog(find.widgetWithText(TextButton, 'Mark paid')),
+      );
+      expect((await s.db.debt(splitDebt).getSingle()).status, DebtStatus.paid);
+      expect(find.text('Marked paid: Kedai Contoh'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(await rows(), unorderedEquals(before));
+      await tester.pump(const Duration(seconds: 7));
+      await tester.pumpAndSettle();
+
+      await seek(tester, find.text('+ RM 30.00'), up: true);
+      await tapIn(tester, find.widgetWithText(OutlinedButton, 'Settle up'));
+      await tapIn(tester, inDialog(find.text('Settle up')));
+      expect(find.text('Settled up with Ali'), findsOneWidget);
+      expect(find.text('All paid'), findsOneWidget);
+      await tester.tap(find.text('Undo'));
+      await settle(tester);
+      expect(await rows(), unorderedEquals(before));
+      await tester.pump(const Duration(seconds: 7));
+    },
+  );
 
   testWidgets(
     'a pick in Mark paid during another action keeps the dialog open and says Try again once',
@@ -505,6 +566,44 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
     },
   );
+
+  testWidgets('your own QR goes with a reminder, and Remove has Undo', (
+    tester,
+  ) async {
+    final device = FakeChannel(deviceChannelName, {'shareText': null});
+    final (s, ali, qr, _) = await seedQr(device: device);
+    final mine = File(p.join(qr.parent.path, 'me.img'));
+    await openPage(tester, s, ali);
+
+    await tapIn(tester, find.text('Add your QR'));
+    await waitForPreview(tester);
+    await tester.tap(find.text('Use as your QR'));
+    await settleReal(tester, () => vmOf(tester).myQrPath != null);
+    expect(mine.readAsBytesSync(), wideBytes);
+    // The QR of the friend stays.
+    expect(qr.readAsBytesSync(), pngBytes);
+    await tester.pump(const Duration(seconds: 7));
+    await tester.pumpAndSettle();
+
+    await seek(tester, find.text('Send reminder'), up: true);
+    await tapIn(tester, find.text('Send reminder'));
+    final sent = device.calls.singleWhere((c) => c.method == 'shareText');
+    final args = sent.arguments as Map<Object?, Object?>;
+    expect(args['imagePath'], mine.absolute.path);
+    expect((args['text']! as String).split('\n').skip(5), [
+      'You can pay me with this QR.',
+      '(from Koban)',
+    ]);
+
+    await tapIn(tester, find.text('Remove your QR'));
+    await settleReal(tester, () => vmOf(tester).myQrPath == null);
+    expect(mine.existsSync(), isFalse);
+    await settleReal(tester, () => find.text('Undo').evaluate().isNotEmpty);
+    await tester.tap(find.text('Undo'));
+    await settleReal(tester, () => vmOf(tester).myQrPath != null);
+    expect(mine.readAsBytesSync(), wideBytes);
+    await tester.pump(const Duration(seconds: 7));
+  });
 
   testWidgets('Pick another opens the picker again before anything is saved', (
     tester,

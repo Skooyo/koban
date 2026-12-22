@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 
 import '../rules/amount_formatter.dart';
 import '../rules/dedup_key_generator.dart';
+import '../rules/notification_parser.dart';
 import '../rules/types.dart';
 import 'database.dart';
 
@@ -11,6 +12,15 @@ const amountDedupWindowMs = 300000;
 /// A forced card has a key with this prefix, so the duplicate check skips it.
 const forcedDedupPrefix = 'forced:';
 
+extension PendingPaymentDedup on PendingPayment {
+  /// [DedupKeyGenerator.needsSameShop] for this card. A foreign payment that the owner changed
+  /// to ringgit keeps the rule: two equal prices give two equal ringgit amounts.
+  bool get needsSameShop =>
+      DedupKeyGenerator.needsSameShop(transactionType, currency) ||
+      (NotificationParser.parse(rawNotificationText)?.currency ?? 'MYR') !=
+          'MYR';
+}
+
 extension KobanDatabaseDedup on KobanDatabase {
   /// True when an expense already covers this payment: the same notification,
   /// the same dedup key near [postTime], or the same amount and direction in the amount window.
@@ -19,9 +29,11 @@ extension KobanDatabaseDedup on KobanDatabase {
     required TransactionType transactionType,
     required String? merchant,
     required int postTime,
+    required String sourcePackage,
     required String dedupKey,
     required String? notificationKey,
-    String currency = 'MYR',
+    required String currency,
+    required bool sameShop,
   }) async {
     if (notificationKey != null &&
         await findExpenseByNotificationKey(
@@ -41,13 +53,11 @@ extension KobanDatabaseDedup on KobanDatabase {
     }
     return await findExpenseByAmountInWindow(
           AmountFormatter.toMoney(amount),
+          currency,
           transactionType,
-          // Two transfers of one amount from different senders are not duplicates.
-          // Neither are two foreign payments to different shops: the amounts are often round.
-          transactionType == TransactionType.receive || currency != 'MYR'
-              ? 1
-              : 0,
+          sameShop ? 1 : 0,
           merchant,
+          sourcePackage,
           postTime - amountDedupWindowMs,
           postTime + amountDedupWindowMs,
         ).getSingleOrNull() !=

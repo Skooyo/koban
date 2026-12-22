@@ -10,8 +10,7 @@ import '../ui/money.dart';
 /// Shows a notification when a category reaches 80% and 100% of its monthly limit,
 /// once each per category per month.
 ///
-/// The app process has it, not the capture engine: a payment counts in a budget only
-/// after the owner saves it in the app.
+/// The app listens to its own writes. The capture engine calls [check] after a save from a notification.
 class BudgetAlerts {
   BudgetAlerts({
     required this._months,
@@ -27,11 +26,12 @@ class BudgetAlerts {
   StreamSubscription<void>? _sub;
 
   /// Starts to listen. One change is handled at a time, so no alert shows twice.
-  void start() => _sub = _months.asyncMap(_check).listen((_) {}, onError: _log);
+  void start() => _sub = _months.asyncMap(check).listen((_) {}, onError: _log);
 
   void dispose() => unawaited(_sub?.cancel());
 
-  Future<void> _check(BudgetMonth month) async {
+  /// Shows the alerts that [month] is due, and remembers them.
+  Future<void> check(BudgetMonth month) async {
     try {
       final stored = await _settings.budgetAlertsSent();
       // Only the marks of this month matter, so the list stays short.
@@ -55,11 +55,14 @@ class BudgetAlerts {
       // alert about budgets that were reached before it.
       if (stored != null) {
         if (due.isEmpty) return;
-        // Not stored as sent, so the alert still shows at the next change
-        // after the owner allows notifications.
-        if (!await _device.notificationsAllowed()) return;
-        for (final b in due) {
-          await _show(b);
+        // Turned off in Koban: stored as sent, so a later turn on brings no old alerts.
+        if (_settings.alerts.value.contains(KobanAlert.budgets)) {
+          // Not stored as sent, so the alert still shows at the next change
+          // after the owner allows notifications.
+          if (!await _device.notificationsAllowed()) return;
+          for (final b in due) {
+            await _show(b);
+          }
         }
       }
       await _settings.setBudgetAlertsSent(sent);

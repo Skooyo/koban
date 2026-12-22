@@ -3,6 +3,7 @@ package io.github.skooyo.koban
 import android.Manifest
 import android.app.Activity
 import android.content.ActivityNotFoundException
+import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -19,6 +20,7 @@ import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
 import android.text.format.DateUtils
+import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
@@ -119,6 +121,13 @@ internal class DeviceChannel(
                     call.argument<String>("categoryId")!!,
                 )
             }
+            "showNotice" -> work(result, "NATIVE_ERROR") { showNotice(app, notice(call)) }
+            "setWaiting" -> work(result, "NATIVE_ERROR") {
+                WaitingPayments.set(app, call.argument<List<String>>("ids")!!.toSet())
+            }
+            "scheduleEvening" -> work(result, "NATIVE_ERROR") {
+                EveningAlarm.schedule(app, call.argument<Number>("hour")?.toInt())
+            }
             "shrinkReceipt" -> work(result, "NATIVE_ERROR") { shrinkReceipt(call.argument<String>("path")!!) }
             "storageAllowed" -> result.success(storageAllowed())
             "requestStoragePermission" -> {
@@ -133,18 +142,41 @@ internal class DeviceChannel(
             "saveImageToGallery" -> work(result, "GALLERY") {
                 saveToGallery(call.argument<String>("path")!!, call.argument<String>("displayName")!!).toString()
             }
-            // On the main thread: an activity start does no disk work.
-            "shareText" -> try {
+            "shareText" -> {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text")!!)
-                app.startActivity(Intent.createChooser(send, call.argument<String>("chooserTitle")!!).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                result.success(null)
-            } catch (e: RuntimeException) {
-                result.error("NATIVE_ERROR", e.message, null)
+                val title = call.argument<String>("chooserTitle")!!
+                val image = call.argument<String>("imagePath")
+                if (image != null) {
+                    work(result, "NATIVE_ERROR") {
+                        attach(send, image)
+                        openChooser(send, title)
+                    }
+                } else {
+                    // On the main thread: an activity start does no disk work.
+                    try {
+                        openChooser(send, title)
+                        result.success(null)
+                    } catch (e: RuntimeException) {
+                        result.error("NATIVE_ERROR", e.message, null)
+                    }
+                }
             }
             else -> result.notImplemented()
         }
     }
+
+    private fun notice(call: MethodCall) = Notice(
+        channel = NoticeChannel.valueOf(call.argument<String>("channel")!!),
+        tag = call.argument<String>("tag")!!,
+        title = call.argument<String>("title")!!,
+        lines = call.argument<List<String>>("lines")!!,
+        target = call.argument<String>("target")!!,
+        lockTitle = call.argument<String>("lockTitle")!!,
+        buttons = call.argument<List<Map<String, String?>>>("buttons")!!.map { NoticeButton(it["label"]!!, it["target"], it["task"]) },
+        silent = call.argument<Boolean>("silent")!!,
+        goneAfterMs = call.argument<Number>("goneAfterMs")!!.toLong(),
+    )
 
     /** Takes the answer of a permission dialog. Returns true when the request code is ours. */
     fun onPermissionResult(requestCode: Int, grantResults: IntArray): Boolean {
@@ -180,6 +212,27 @@ internal class DeviceChannel(
         } catch (_: ActivityNotFoundException) {
             // No such settings page on this phone.
         }
+    }
+
+    private fun openChooser(send: Intent, title: String) =
+        app.startActivity(Intent.createChooser(send, title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+
+    /**
+     * Adds the picture at [path] to [send] as a JPEG that the picked app can read. The app that gets it shows
+     * the text as the caption. A picture that does not decode is left out: the text still goes.
+     */
+    private fun attach(send: Intent, path: String) {
+        val bitmap = BitmapFactory.decodeFile(path) ?: return
+        val file = File(File(app.cacheDir, "share").apply { mkdirs() }, "payment-qr.jpg")
+        try {
+            file.outputStream().use { writeJpeg(bitmap, it) }
+        } finally {
+            bitmap.recycle()
+        }
+        val uri = FileProvider.getUriForFile(app, "${app.packageName}.share", file)
+        send.setType("image/jpeg").putExtra(Intent.EXTRA_STREAM, uri).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        // The read permission goes with the clip data.
+        send.clipData = ClipData.newRawUri(null, uri)
     }
 
     private fun labels(packages: List<String>): Map<String, String> {

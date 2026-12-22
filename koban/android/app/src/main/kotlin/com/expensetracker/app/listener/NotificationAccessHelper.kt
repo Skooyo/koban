@@ -75,6 +75,7 @@ object NotificationAccessHelper {
         }
     }
 
+    /** Runs when tracking was on and stopped. With the access gone it cannot come back, so the owner gets the alert. */
     fun softReconnectListener(
         context: Context,
         bypassThrottle: Boolean = false
@@ -83,6 +84,7 @@ object NotificationAccessHelper {
         if (!isNotificationAccessGranted(appContext)) {
             ListenerKeepAliveService.stop(appContext)
             ListenerWatchdog.cancel(appContext)
+            ListenerDisconnectNotifier.show(appContext)
             return ReconnectResult.ACCESS_NOT_GRANTED
         }
         if (!bypassThrottle && !shouldRun(AUTO_RECONNECT_MIN_INTERVAL_MS)) {

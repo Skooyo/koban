@@ -3,6 +3,7 @@ package com.expensetracker.app.listener
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import io.flutter.embedding.engine.FlutterEngine
+import io.github.skooyo.koban.NoticeTasks
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -40,6 +41,19 @@ class CaptureSignalTest {
         queueOneRow()
         var calls = 0
         CaptureSignal.wake = { calls++; throw IllegalStateException("boom") }
+        CaptureSignal.wakeIfQueued(context)
+        assertEquals(1, calls)
+    }
+
+    @Test fun aNoticeTaskWakesDartWithAnEmptyQueue() {
+        var calls = 0
+        CaptureSignal.wake = { calls++ }
+        CaptureSignal.wakeIfQueued(context)
+        assertEquals(0, calls)
+        NoticeTasks.add(context, "save:p1")
+        CaptureSignal.wakeIfQueued(context)
+        assertEquals(1, calls)
+        NoticeTasks.remove(context, "save:p1")
         CaptureSignal.wakeIfQueued(context)
         assertEquals(1, calls)
     }

@@ -82,8 +82,27 @@
             android:exported="false" />
 
         <receiver
+            android:name="io.github.skooyo.koban.EveningAlarmReceiver"
+            android:exported="false" />
+
+        <receiver
+            android:name="io.github.skooyo.koban.NoticeTaskReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name="com.expensetracker.app.update.UpdateInstallReceiver"
             android:exported="false" />
+
+        <!-- Gives the picked app the one picture that goes with a reminder. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.share"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/share_paths" />
+        </provider>
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

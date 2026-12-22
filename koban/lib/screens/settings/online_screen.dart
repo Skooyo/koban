@@ -77,8 +77,8 @@ class _OnlineScreenState extends State<OnlineScreen> {
                         Text('Invite code', style: text.titleMedium),
                         const SizedBox(height: 8),
                         Text(
-                          "Enter an invite code from Koban's owner to read receipts with Claude. "
-                          'Everything else works without one.',
+                          "Enter an invite code from Koban's owner to use groups and to read "
+                          'receipts with Claude. Everything else works without one.',
                           style: text.bodyMedium!.copyWith(color: muted),
                         ),
                         const SizedBox(height: 8),

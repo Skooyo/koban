@@ -27,6 +27,7 @@ class ExpenseNotificationListener : NotificationListenerService() {
         ListenerReconnectScheduler.cancel()
         ListenerDisconnectNotifier.hide(this)
         ListenerKeepAliveService.start(this)
+        captureMissed()
         captureActiveNotifications()
         CaptureSignal.wakeIfQueued(this)
         NotificationAccessHelper.logDebug("Notification listener connected")
@@ -50,6 +51,27 @@ class ExpenseNotificationListener : NotificationListenerService() {
 
     fun isListenerConnected(): Boolean = listenerConnected
 
+    /**
+     * Queues the payments that came while tracking was down: their notifications are still in the status bar.
+     * An older one was handled when it came, so a payment that the owner dropped or deleted does not come back.
+     */
+    private fun captureMissed() {
+        val now = System.currentTimeMillis()
+        val handledUntil = PaymentAppsMirror.handledUntil(this)
+        if (handledUntil != null) {
+            try {
+                activeNotifications?.filter { it.postTime > handledUntil }
+                    ?.forEach { handleNotification(it, NotificationCaptureEvent.ACTIVE_SNAPSHOT) }
+            } catch (e: Exception) {
+                // The mark stays, so the next connection tries again.
+                NotificationAccessHelper.logDebug("Failed to read missed notifications: ${e.message}")
+                return
+            }
+        }
+        PaymentAppsMirror.setHandledUntil(this, now)
+    }
+
+    /** Logs the notifications in the status bar that the log does not have. It queues nothing. */
     fun captureActiveNotifications(): Boolean {
         if (!listenerConnected) return false
         return try {
@@ -149,6 +171,7 @@ class ExpenseNotificationListener : NotificationListenerService() {
                     notificationKey = sbn.key
                 )
             )
+            PaymentAppsMirror.setHandledUntil(this, sbn.postTime)
             if (!added) {
                 RecentNotificationsStore.update(
                     captureId,

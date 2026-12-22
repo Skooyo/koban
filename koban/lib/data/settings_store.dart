@@ -3,6 +3,40 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../online/secret_store.dart';
 
+/// The notifications that Koban sends itself and that the owner can turn off.
+enum KobanAlert {
+  /// The question right after each new payment.
+  eachPayment('alert_each_payment'),
+
+  /// Payments that wait, in the evening.
+  check('alert_check'),
+
+  /// Money that people owe, on Saturday evening.
+  owed('alert_owed'),
+
+  /// What the week cost, on Sunday evening.
+  week('alert_week', on: false),
+
+  /// What last month cost, on the evening of the 1st.
+  month('alert_month'),
+  budgets('alert_budgets'),
+  subscriptions('alert_subscriptions');
+
+  const KobanAlert(this.key, {this.on = true});
+
+  /// The key of the stored choice.
+  final String key;
+
+  /// True when it is on before the owner chooses.
+  final bool on;
+
+  /// True for the messages of the evening.
+  bool get isEvening => switch (this) {
+    check || owed || week || month => true,
+    _ => false,
+  };
+}
+
 /// The app settings. The keys and defaults equal `SettingsRepository.kt` of 0.1.1,
 /// except dark mode, which is off by default since the Mon's desk redesign.
 /// The 0.1.1 import copied the values into the same keys.
@@ -17,6 +51,7 @@ class KobanSettings {
   static const _onlineFeaturesKey = 'online_features';
   static const _lastUpdateCheckKey = 'last_update_check';
   static const _budgetAlertsKey = 'budget_alerts_sent';
+  static const _eveningHourKey = 'evening_hour';
 
   // Flutter only: 0.1.1 kept these two values in a SavedStateHandle.
   static const _onboardingStepKey = 'flutter_onboarding_step';
@@ -32,6 +67,8 @@ class KobanSettings {
   final _paymentApps = ValueNotifier<Set<String>>(const {});
   final _onlineFeatures = ValueNotifier<bool>(true);
   final _hasDeviceToken = ValueNotifier<bool>(false);
+  final _alerts = ValueNotifier<Set<KobanAlert>>(const {});
+  final _eveningHour = ValueNotifier<int>(21);
   String? _onboardingStep;
   var _onboardingOpenedSettings = false;
   var _onboardingAutostartChecked = false;
@@ -63,6 +100,16 @@ class KobanSettings {
   ValueListenable<bool> get onlineFeatures => _onlineFeatures;
   ValueListenable<bool> get hasDeviceToken => _hasDeviceToken;
 
+  /// The notifications that are on.
+  ValueListenable<Set<KobanAlert>> get alerts => _alerts;
+
+  /// The hour of the evening message, on the phone clock. 21 until the owner picks another.
+  ValueListenable<int> get eveningHour => _eveningHour;
+
+  /// The hour to wake at in the evening, or null when every evening message is off.
+  int? get eveningAlarmHour =>
+      _alerts.value.any((a) => a.isEvening) ? _eveningHour.value : null;
+
   /// The name of the onboarding step that showed last. Null before the first step change
   /// and after onboarding is done. It brings onboarding back after Android stops the app.
   String? get onboardingStep => _onboardingStep;
@@ -82,6 +129,19 @@ class KobanSettings {
   Future<void> setDarkMode(bool on) async {
     await _prefs.setBool(_darkModeKey, on);
     _darkMode.value = on;
+  }
+
+  Future<void> setAlert(KobanAlert alert, bool on) async {
+    await _prefs.setBool(alert.key, on);
+    _alerts.value = {
+      for (final a in KobanAlert.values)
+        if (a == alert ? on : _alerts.value.contains(a)) a,
+    };
+  }
+
+  Future<void> setEveningHour(int hour) async {
+    await _prefs.setInt(_eveningHourKey, hour);
+    _eveningHour.value = hour;
   }
 
   /// Stores the onboarding step and the access settings flag.
@@ -144,6 +204,11 @@ class KobanSettings {
     _onboardingAutostartChecked =
         await _prefs.getBool(_onboardingAutostartKey) ?? false;
     _onlineFeatures.value = await _prefs.getBool(_onlineFeaturesKey) ?? true;
+    _alerts.value = {
+      for (final a in KobanAlert.values)
+        if (await _prefs.getBool(a.key) ?? a.on) a,
+    };
+    _eveningHour.value = await _prefs.getInt(_eveningHourKey) ?? 21;
     await _secrets.load();
     _readDeviceToken();
   }

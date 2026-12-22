@@ -17,7 +17,7 @@ class OpenTargets {
 
   final MethodChannel _channel;
 
-  /// The kind ("subscription" or "budget") and the id of the notification that was tapped,
+  /// The kind (for example "subscription", "budget" or "check") and the id of the notification that was tapped,
   /// or null when there is none. Taking it clears it, so a target opens one page.
   Future<(String kind, String id)?> take() async {
     try {

@@ -106,11 +106,13 @@ class QrThumb extends StatelessWidget {
 }
 
 /// Shows the picked picture: "Use this picture?" with "Use as X's QR" and "Pick another".
+/// With [mine], the picture is the owner's own QR.
 /// It returns true for use, false for pick another, null when the owner closes it.
 Future<bool?> showQrPreviewSheet(
   BuildContext context, {
   required String name,
   required String path,
+  bool mine = false,
 }) => showKobanSheet<bool>(
   context: context,
   builder: (context) {
@@ -146,7 +148,11 @@ Future<bool?> showQrPreviewSheet(
               onPressed: () => Navigator.pop(context, true),
               style: FilledButton.styleFrom(minimumSize: const Size(0, 56)),
               child: Text(
-                name.isEmpty ? 'Use as their QR' : "Use as $name's QR",
+                mine
+                    ? 'Use as your QR'
+                    : name.isEmpty
+                    ? 'Use as their QR'
+                    : "Use as $name's QR",
               ),
             ),
             TextButton(
@@ -172,6 +178,7 @@ Future<String?> chooseQrPicture(
   required String name,
   required Future<String?> Function() pick,
   required Future<void> Function(String path) discard,
+  bool mine = false,
 }) async {
   while (true) {
     final path = await pick();
@@ -180,29 +187,36 @@ Future<String?> chooseQrPicture(
       await discard(path);
       return null;
     }
-    final use = await showQrPreviewSheet(context, name: name, path: path);
+    final use = await showQrPreviewSheet(
+      context,
+      name: name,
+      path: path,
+      mine: mine,
+    );
     if (use == true) return path;
     await discard(path);
     if (use == null) return null;
   }
 }
 
-/// Picks and checks a picture, then saves it as the QR of [vm]. The result shows on
-/// [messenger] with Undo for a replace. Use it where no sheet covers the page.
+/// Picks and checks a picture, then saves it as the QR of [vm], or with [mine] as the owner's own.
+/// The result shows on [messenger] with Undo for a replace. Use it where no sheet covers the page.
 Future<void> replaceQrOnPage(
   BuildContext context,
   ScaffoldMessengerState messenger,
   PersonViewModel vm,
-  String name,
-) async {
+  String name, {
+  bool mine = false,
+}) async {
   final path = await chooseQrPicture(
     context,
     name: name,
     pick: vm.pickQr,
     discard: vm.discardPick,
+    mine: mine,
   );
   if (path == null) return;
-  final (:saved, :undo) = await vm.replaceQr(path);
+  final (:saved, :undo) = await vm.replaceQr(path, mine: mine);
   if (!saved) return;
   showUndoSnackBar(
     messenger,

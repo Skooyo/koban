@@ -32,6 +32,15 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
+
+/** FileProvider compares paths with "/" only, so without this it finds no file when the tests run on Windows. */
+@Implements(className = "androidx.core.content.FileProvider\$SimplePathStrategy", isInAndroidSdk = false)
+class WindowsPaths {
+    @Implementation
+    fun belongsToRoot(filePath: String, rootPath: String): Boolean = File(filePath).startsWith(File(rootPath))
+}
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [35])
@@ -227,6 +236,24 @@ class DeviceChannelTest {
         assertEquals(Intent.ACTION_SEND, inner.action)
         assertEquals("text/plain", inner.type)
         assertEquals("Kedai Contoh, 13 Nov 2026", inner.getStringExtra(Intent.EXTRA_TEXT))
+    }
+
+    @Config(shadows = [WindowsPaths::class], instrumentedPackages = ["androidx.core.content"])
+    @Test fun shareTextWithAPictureGivesTheAppAJpegItCanRead() {
+        val qr = File(context.filesDir, "me.img")
+        val bitmap = android.graphics.Bitmap.createBitmap(8, 8, android.graphics.Bitmap.Config.ARGB_8888)
+        qr.outputStream().use { bitmap.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, it) }
+        messenger.call(device, "shareText", mapOf("text" to "Hi Ali", "chooserTitle" to "Send reminder", "imagePath" to qr.path))
+        shadowOf(Looper.getMainLooper()).idle()
+        @Suppress("DEPRECATION")
+        val inner = shadowOf(context as Application).nextStartedActivity.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)!!
+        assertEquals("image/jpeg", inner.type)
+        assertEquals("Hi Ali", inner.getStringExtra(Intent.EXTRA_TEXT))
+        assertTrue(inner.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION != 0)
+        val uri = inner.clipData!!.getItemAt(0).uri
+        assertEquals("content://${context.packageName}.share/share/payment-qr.jpg", uri.toString())
+        val bytes = context.contentResolver.openInputStream(uri)!!.use { it.readBytes() }
+        assertEquals(listOf(0xFF.toByte(), 0xD8.toByte()), bytes.take(2))
     }
 
     @Test fun onlineConfigGivesTheThreeBuildValues() {

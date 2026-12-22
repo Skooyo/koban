@@ -508,6 +508,31 @@ void main() {
     },
   );
 
+  testWidgets('a new join request shows on the tab after a look at Groups', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final s = await open();
+    groupRoutes();
+    backend.on('GET', '/rest/v1/join_requests', (r) => jsonReply([]));
+    await showGroups(tester, s);
+    expect(find.text('1 join request'), findsNothing);
+    final shell = HomeShell.of(tester.element(find.byType(IndexedStack)));
+    shell.select(KobanTab.home);
+    await tester.pumpAndSettle();
+
+    // Mei asks to join while the app is open.
+    groupRoutes();
+    shell.select(KobanTab.groups);
+    await tester.pumpAndSettle();
+    expect(find.text('1 join request'), findsOneWidget);
+    expect(
+      find.bySemanticsLabel('1 join request\nGroups\nTab 4 of 4'),
+      findsOneWidget,
+    );
+    handle.dispose();
+  });
+
   testWidgets('two failed pull-downs show the message two times', (
     tester,
   ) async {

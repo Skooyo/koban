@@ -11,7 +11,8 @@ import io.github.skooyo.koban.MainActivity
 import io.github.skooyo.koban.R
 
 /**
- * Shown when notification access is granted but the listener will not reconnect on its own.
+ * Shown when tracking stopped and will not come back on its own: the listener does not reconnect,
+ * or notification access was removed.
  */
 object ListenerDisconnectNotifier {
     private const val CHANNEL_ID = "listener_disconnect_alert"

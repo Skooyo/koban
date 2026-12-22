@@ -47,7 +47,9 @@ class KobanDatabase extends _$KobanDatabase {
   /// where version 4 had only one for rupiah. Every other table and row stays.
   @override
   MigrationStrategy get migration => MigrationStrategy(
-    onUpgrade: (m, from, to) async {
+    // One transaction with the version number in it. Without it, a stop of the app between two steps
+    // leaves half an upgrade, and each later start fails on "duplicate column name".
+    onUpgrade: (m, from, to) => transaction(() async {
       if (from < 2) await m.createTable(budgetLimits);
       if (from < 3) await m.createTable(subscriptions);
       if (from < 4) {
@@ -62,6 +64,7 @@ class KobanDatabase extends _$KobanDatabase {
         );
         await customStatement('ALTER TABLE trips DROP COLUMN rupiahRate');
       }
-    },
+      await customStatement('PRAGMA user_version = $to');
+    }),
   );
 }

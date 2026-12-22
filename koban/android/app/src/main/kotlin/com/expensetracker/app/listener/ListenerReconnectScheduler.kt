@@ -40,9 +40,10 @@ object ListenerReconnectScheduler {
             if (burstId != generation.get()) return@postDelayed
             val granted = NotificationAccessHelper.isNotificationAccessGranted(appContext)
             val connected = NotificationAccessHelper.isListenerConnected()
-            when {
-                granted && connected -> ListenerDisconnectNotifier.hide(appContext)
-                granted && !connected -> ListenerDisconnectNotifier.show(appContext)
+            if (granted && connected) {
+                ListenerDisconnectNotifier.hide(appContext)
+            } else {
+                ListenerDisconnectNotifier.show(appContext)
             }
         }, burstDelaysMs.last() + 1_500L)
     }

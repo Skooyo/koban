@@ -39,6 +39,15 @@ class FakeCaptureHost implements CaptureHost {
     finished.add((row.id, d.dbName, detail));
   }
 
+  /// The tasks that wait. `finishTask` removes a task.
+  final List<String> tasks = [];
+
+  @override
+  Future<List<String>> takeTasks() async => [...tasks];
+
+  @override
+  Future<void> finishTask(String task) async => tasks.remove(task);
+
   /// When set, `updateLog` records the call and then throws it.
   Object? updateLogError;
 

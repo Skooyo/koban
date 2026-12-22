@@ -181,9 +181,11 @@ class ExpenseRepository {
           transactionType: p.transactionType,
           merchant: p.merchant,
           postTime: p.notificationPostTime,
+          sourcePackage: p.sourcePackage,
           dedupKey: p.dedupKey,
           notificationKey: p.notificationKey,
           currency: p.currency,
+          sameShop: p.needsSameShop,
         );
     if (duplicate) return false;
 

@@ -208,6 +208,10 @@ void main() {
     ('You paid THB 120.00 to 7-Eleven.', '120', 'THB', '7-Eleven'),
     (r'Payment of S$12.80 to Toast Box', '12.80', 'SGD', 'Toast Box'),
     ('Purchase of ¥1,200 at LAWSON', '1200', 'JPY', 'LAWSON'),
+    ('Purchase of JP¥1,200 at LAWSON', '1200', 'JPY', 'LAWSON'),
+    // Yen has no cents.
+    ('Payment of ¥25.50 to LUCKIN', '25.50', 'CNY', 'LUCKIN'),
+    (r'You spent MX$85.00 at OXXO', '85', 'MXN', 'OXXO'),
     ('You spent 1.234,50 € at HOTEL CONTOH', '1234.50', 'EUR', 'HOTEL CONTOH'),
     ('Paid ₫85.000 to Pho Contoh', '85000', 'VND', 'Pho Contoh'),
     ('Card charged KWD 3.250 at CAFE', '3.25', 'KWD', 'CAFE'),
