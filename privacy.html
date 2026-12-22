@@ -10,23 +10,25 @@
 <main>
 <p><a href="./">Koban</a></p>
 <h1>Privacy policy</h1>
-<p>Last changed: 13 November 2026</p>
+<p>Last changed: 22 December 2026</p>
 
 <p>Koban is a personal expense tracker for Android. It is open source: <a href="https://github.com/Skooyo/koban">github.com/Skooyo/koban</a>. Koban has no ads and no analytics, and it does not sell data.</p>
 
 <h2>Data that stays on your phone</h2>
 <ul>
 <li>The payment notifications that Koban reads from the apps you choose, for example Touch 'n Go eWallet.</li>
-<li>Your payments, categories, notes, people and bill splits.</li>
+<li>Your payments, categories, notes, people, trips and bill splits.</li>
 </ul>
-<p>Koban keeps this data in its own storage on your phone and does not send it anywhere. When you uninstall Koban, Android deletes it.</p>
+<p>Koban keeps this data in its own storage on your phone. It leaves your phone only in the cases below. When you uninstall Koban, Android deletes it.</p>
 
 <h2>Data that leaves your phone</h2>
-<p>All of this is optional. It happens only when you turn on "Online features" in Koban's settings.</p>
+<p>All of this is optional. The Google Drive backup happens only when you turn it on in Settings, Backup. The rest happens only when you turn on "Online features" in Koban's settings.</p>
 <ul>
 <li><strong>Invite code.</strong> To use online features, you enter an invite code. Koban's server gives your phone a random device token. The server keeps only a hash of that token.</li>
 <li><strong>Google sign-in.</strong> For groups, you sign in with Google. Google gives Koban your Google account ID, email address and name. Koban's server keeps the account ID and email address, and your first name as your nickname in groups.</li>
-<li><strong>Groups.</strong> When you are in a group, Koban sends your spending totals per category for each week and month, and your budget limits. The other members of your groups can see them. Koban does not send single payments, shop names or notification text.</li>
+<li><strong>Groups.</strong> When you are in a group, Koban sends your spending totals per category for each week and month, and your budget limits. The other members of your groups can see them. Koban does not send single payments, shop names or notification text to a group.</li>
+<li><strong>Shared trips.</strong> When you share a trip, Koban sends the trip name, the days, the exchange rates and the names of the people on it. For each cost that you share, it sends what it was for, the amount, the time, who paid and who shares it. It also sends the debts that you mark as paid. Everyone on the trip can see all of this. Payments that you do not share stay on your phone.</li>
+<li><strong>Google Drive backup.</strong> When you turn on the weekly backup, Koban saves a copy of its data to your own Google Drive. The copy has your payments, people, debts, trips, categories, settings and QR pictures. Koban can see only the files that it made there. The copy does not go to Koban's server.</li>
 <li><strong>Receipt reading.</strong> When you ask Koban to read a receipt online, Koban sends the photo to Koban's server. The server sends it to Claude, an AI model from Anthropic, to read the amount and the items. The server deletes the photo after the read. It keeps only how many reads each phone made per day.</li>
 <li><strong>Update check.</strong> Once a day, Koban asks GitHub if a new version is available. GitHub sees your IP address.</li>
 </ul>
@@ -38,7 +40,10 @@
 <h2>Delete your data</h2>
 <ul>
 <li>To delete your online account, open Groups in Koban, open the menu and tap "Delete account". This deletes your account, your nickname, your group memberships, your shared totals and your budget limits from Koban's server.</li>
-<li>To delete the data on your phone, uninstall Koban.</li>
+<li>To delete a shared trip from Koban's server, the owner opens the trip and taps "Stop sharing for everyone". A cost that you delete from a shared trip is hidden, and the server removes it when the trip is deleted.</li>
+<li>If you leave a trip or delete your account while other people are still on the trip, your name and the costs you are part of stay on it, so that their sums stay right. When the last member leaves, the server deletes the trip.</li>
+<li>To delete a backup, delete the files in the folder "Koban backups" in your Google Drive.</li>
+<li>To delete the data on your phone, uninstall Koban. Backup files that you saved stay where you put them.</li>
 </ul>
 
 <h2>Contact</h2>
