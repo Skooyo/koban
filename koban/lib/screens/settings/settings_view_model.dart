@@ -7,12 +7,14 @@ import 'package:flutter/foundation.dart' hide Category;
 import '../../app/app_services.dart';
 import '../../capture/listener_control.dart';
 import '../../data/database.dart';
+import '../../data/settings_store.dart';
 import '../../data/subscription_overview.dart';
 import '../../data/undoable.dart';
 import '../../data/user_error.dart';
 import '../../rules/amount_formatter.dart';
 import '../../rules/payment_rules.dart';
 import '../../rules/types.dart';
+import '../../ui/alerts_off_row.dart';
 import '../../update/update_repository.dart';
 
 /// The Xiaomi background steps of 0.1.1 (`OemBatteryHelper.xiaomiChecklist`).
@@ -71,6 +73,8 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
     _s.settings.onlineFeatures,
     _s.settings.hasDeviceToken,
     _s.settings.paymentApps,
+    _s.settings.alerts,
+    _s.settings.eveningHour,
     _s.updates.state,
   ];
 
@@ -201,6 +205,21 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
   Future<void> openBackgroundSettings() async {
     await _s.listener.openBackgroundSettings();
   }
+
+  bool alertOn(KobanAlert a) => _s.settings.alerts.value.contains(a);
+
+  /// Turns the notification [a] on or off. Android must allow notifications before one can show.
+  Future<void> setAlert(KobanAlert a, bool on) async {
+    await _s.settings.setAlert(a, on);
+    if (on) await askForAlerts(_s.device);
+  }
+
+  int get eveningHour => _s.settings.eveningHour.value;
+
+  /// The hour for the Settings row, or null when no evening message is on.
+  int? get eveningAlarmHour => _s.settings.eveningAlarmHour;
+
+  Future<void> setEveningHour(int hour) => _s.settings.setEveningHour(hour);
 
   Future<void> setDarkMode(bool on) => _s.settings.setDarkMode(on);
 

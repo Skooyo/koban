@@ -43,7 +43,12 @@ class PendingPaymentRepository {
       amount: amount,
       merchant: parsed.merchant,
       postTime: notificationPostTime,
+      type: parsed.transactionType,
       currency: parsed.currency,
+    );
+    final sameShop = DedupKeyGenerator.needsSameShop(
+      parsed.transactionType,
+      parsed.currency,
     );
     final now = _now();
 
@@ -57,9 +62,11 @@ class PendingPaymentRepository {
         transactionType: parsed.transactionType,
         merchant: parsed.merchant,
         postTime: notificationPostTime,
+        sourcePackage: sourcePackage,
         dedupKey: dedupKey,
         notificationKey: notificationKey,
         currency: parsed.currency,
+        sameShop: sameShop,
       );
       if (isExpense) return null;
       if (await _db
@@ -75,12 +82,11 @@ class PendingPaymentRepository {
       final sameAmountWaiting = await _db
           .findPendingByAmountInWindow(
             amount,
+            parsed.currency,
             parsed.transactionType,
-            parsed.transactionType == TransactionType.receive ||
-                    parsed.currency != 'MYR'
-                ? 1
-                : 0,
+            sameShop ? 1 : 0,
             parsed.merchant,
+            sourcePackage,
             notificationPostTime - amountDedupWindowMs,
             notificationPostTime + amountDedupWindowMs,
           )

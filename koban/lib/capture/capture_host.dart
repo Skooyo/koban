@@ -67,6 +67,12 @@ abstract interface class CaptureHost {
     String detail,
   );
 
+  /// What a tap on a notification button or the evening alarm asks for: `save:<payment id>`,
+  /// `drop:<payment id>` or `evening:<ms>`. A task comes again until [finishTask].
+  Future<List<String>> takeTasks();
+
+  Future<void> finishTask(String task);
+
   /// Set a log entry. The row stays in the queue.
   Future<void> updateLog(
     String logId,
@@ -122,6 +128,14 @@ class ChannelCaptureHost implements CaptureHost {
     'disposition': d.dbName,
     'detail': detail,
   });
+
+  @override
+  Future<List<String>> takeTasks() async =>
+      await _channel.invokeListMethod<String>('takeTasks') ?? const [];
+
+  @override
+  Future<void> finishTask(String task) =>
+      _channel.invokeMethod<void>('finishTask', {'task': task});
 
   @override
   Future<void> updateLog(

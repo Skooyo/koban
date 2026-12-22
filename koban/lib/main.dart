@@ -17,7 +17,10 @@ Future<void> main() async {
 
 /// The text of the page that shows when the app cannot start.
 const startFailedMessage =
-    'Koban could not start. Close Koban and open it again.';
+    'Koban could not start. Close Koban and open it again.\n\n'
+    'If this happens again, do not uninstall Koban: that deletes your payments. '
+    'Get the newest version at github.com/Skooyo/koban/releases and install it '
+    'over this one.';
 
 /// The app, or a one-line error page when [start] fails.
 /// Without a page, the Android splash stays on the screen.

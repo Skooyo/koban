@@ -2,6 +2,7 @@ package com.expensetracker.app.listener
 
 import android.app.AlarmManager
 import android.app.Application
+import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
@@ -55,6 +56,17 @@ class BootCompletedReceiverTest {
     @Test fun bootWithoutAccessStartsNothing() {
         BootCompletedReceiver().onReceive(context, Intent(Intent.ACTION_BOOT_COMPLETED))
         assertNull(shadowOf(app).nextStartedService)
+        assertNull(shadowOf(alarmManager).nextScheduledAlarm)
+    }
+
+    @Test fun theWatchdogTellsTheOwnerWhenTheAccessIsGone() {
+        val alerts = shadowOf(context.getSystemService(NotificationManager::class.java))
+        grantAccess()
+        ListenerWatchdogReceiver().onReceive(context, null)
+        assertEquals(0, alerts.size())
+        Settings.Secure.putString(context.contentResolver, "enabled_notification_listeners", "")
+        ListenerWatchdogReceiver().onReceive(context, null)
+        assertEquals("Payment tracking disconnected", shadowOf(alerts.allNotifications.single()).contentTitle.toString())
         assertNull(shadowOf(alarmManager).nextScheduledAlarm)
     }
 

@@ -247,6 +247,24 @@ void main() {
     expect(await capture(rm15), isA<String>());
   });
 
+  test('two friends who pay back the same amount are two payments', () async {
+    ParsedExpense from(String name) =>
+        parsed('23.50', name, type: TransactionType.receive);
+    expect(await capture(from('ALI')), isA<String>());
+    expect(
+      await capture(from('MEI'), key: 'k2', postTime: P + 1000),
+      isA<String>(),
+    );
+    // The same transfer again under a new notification key.
+    expect(await capture(from('ALI'), key: 'k3', postTime: P + 2000), isNull);
+    // The same amount out to a friend is one more payment.
+    expect(
+      await capture(parsed('23.50', 'ALI'), key: 'k4', postTime: P + 3000),
+      isA<String>(),
+    );
+    expect(await cards(), 3);
+  });
+
   test('a receive is blocked only by the same sender', () async {
     await addExpense(
       amount: '50.00',

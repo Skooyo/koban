@@ -134,9 +134,16 @@ class _TripFormScreenState extends State<TripFormScreen> {
     final ringgit = perUnit
         ? amount * rate
         : (amount / rate).toDecimal(scaleOnInfinitePrecision: 4);
-    return '${AmountFormatter.withSymbol(amount, code)} is about '
-        '${rm(ringgit)}. You can change it later.';
+    final example =
+        '${AmountFormatter.withSymbol(amount, code)} is about ${rm(ringgit)}.';
+    if (!_upsideDown(code)) return '$example You can change it later.';
+    final other = (Decimal.one / rate).toDecimal(scaleOnInfinitePrecision: 6);
+    return '$example This rate looks upside down. Did you mean '
+        '${AmountFormatter.formatGrouped(other)}?';
   }
+
+  /// Both ways to write a rate give a number above 1: see [rateIsPerUnit].
+  bool _upsideDown(String code) => (_rateOf(code) ?? Decimal.one) < Decimal.one;
 
   Future<void> _addCurrency() async {
     final code = await showCurrencySheet(context, hidden: _rates.keys.toSet());
@@ -419,7 +426,12 @@ class _TripFormScreenState extends State<TripFormScreen> {
                       ),
                     ),
               ),
-              Text(_example(code), style: muted),
+              Text(
+                _example(code),
+                style: _upsideDown(code)
+                    ? muted.copyWith(color: MoneyColors.of(context).review)
+                    : muted,
+              ),
             ],
             TonalButton('Add currency', _addCurrency, icon: Icons.add),
           ],

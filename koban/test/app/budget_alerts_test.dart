@@ -8,6 +8,7 @@ import 'package:koban/app/open_target.dart';
 import 'package:koban/app/routes.dart';
 import 'package:koban/data/activity_selection.dart';
 import 'package:koban/data/budget_repository.dart';
+import 'package:koban/data/settings_store.dart';
 import 'package:koban/rules/periods.dart';
 import 'package:koban/rules/types.dart';
 import 'package:koban/screens/settings/settings_screen.dart';
@@ -126,6 +127,28 @@ void main() {
         'RM 18.00 of RM 20.00 this month. RM 2.00 left.',
       ),
     ]);
+  });
+
+  testWidgets('with Budget limits off no alert shows, and turning it on brings '
+      'no old alert', (tester) async {
+    final device = FakeChannel(deviceChannelName, {
+      'notificationsAllowed': true,
+    });
+    final s = await services(device: device);
+    await s.budgets.setLimit('food', d('100'));
+    await s.settings.setAlert(KobanAlert.budgets, false);
+    run(s);
+    await settle(tester);
+    await pay(s, 'Kedai', '85.00', at(2026, 11, 3));
+    await settle(tester);
+    await s.settings.setAlert(KobanAlert.budgets, true);
+    await pay(s, 'Kedai', '1.00', at(2026, 11, 4));
+    await settle(tester);
+    expect(shown(device), isEmpty);
+
+    await pay(s, 'Kedai', '14.00', at(2026, 11, 5));
+    await settle(tester);
+    expect(shown(device).single.$1, 'Food & Dining reached its limit');
   });
 
   testWidgets(

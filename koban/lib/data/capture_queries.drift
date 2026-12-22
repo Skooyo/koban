@@ -12,12 +12,16 @@ LIMIT 1;
 findExpenseByDedupKeySince:
 SELECT * FROM expenses WHERE dedupKey = :dedupKey AND notificationPostTime >= :since LIMIT 1;
 
+-- With :sameShop, one app reports two spends only for two shops. Two apps (the wallet and the bank)
+-- name the shop in their own way, so there the amount is enough. A sender must always be the same.
 findExpenseByAmountInWindow:
 SELECT * FROM expenses
 WHERE status != 'DISMISSED'
 AND amount = :amount
+AND currency = :currency
 AND transactionType = :transactionType
-AND (:matchMerchant = 0 OR merchant IS :merchant)
+AND (:sameShop = 0 OR merchant IS :merchant
+  OR (transactionType = 'WITHDRAW' AND sourcePackage != :sourcePackage))
 AND notificationPostTime >= :windowStart AND notificationPostTime <= :windowEnd
 ORDER BY notificationPostTime DESC
 LIMIT 1;
@@ -29,8 +33,10 @@ OR (notificationKey = :notificationKey AND notificationPostTime = :postTime) LIM
 findPendingByAmountInWindow:
 SELECT * FROM pending_payments
 WHERE amount = :amount
+AND currency = :currency
 AND transactionType = :transactionType
-AND (:matchMerchant = 0 OR merchant IS :merchant)
+AND (:sameShop = 0 OR merchant IS :merchant
+  OR (transactionType = 'WITHDRAW' AND sourcePackage != :sourcePackage))
 AND notificationPostTime >= :windowStart AND notificationPostTime <= :windowEnd
 LIMIT 1;
 

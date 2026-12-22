@@ -286,6 +286,27 @@ class PeopleRepository {
     );
   }
 
+  /// The file of the owner's own payment QR, or null when there is none.
+  Future<String?> myQrPath() async {
+    final path = await _qr.minePath();
+    return await _qr.addedAt(path) == null ? null : path;
+  }
+
+  /// Copies the picture at [sourcePath] as the owner's own payment QR. Null removes the QR.
+  /// Undo puts the old picture back. Returns null when there was none.
+  Future<Undoable?> setMyQr(String? sourcePath) async {
+    final path = await _qr.minePath();
+    final old = await _qr.read(path);
+    final added = await _qr.addedAt(path);
+    if (sourcePath == null) {
+      await _qr.delete(path);
+    } else {
+      await _qr.importQr(QrStore.mine, sourcePath);
+    }
+    if (old == null) return null;
+    return Undoable(undo: () => _qr.put(path, old, added));
+  }
+
   Future<void> saveQrToGallery(String personId) async {
     final person = await _db.person(personId).getSingleOrNull();
     final path = person?.qrPath;
@@ -486,31 +507,32 @@ class PeopleRepository {
     return bill.manual && debt.status == DebtStatus.open ? (debt, bill) : null;
   }
 
-  Future<void> settleUp(String personId) =>
-      _db.transaction(() => _settle(personId, null));
+  /// Undo opens everything again. Null when nothing was open.
+  Future<Undoable?> settleUp(String personId) =>
+      _splits.undoableClose(null, () => _settle(personId, null));
 
-  /// Settles up with the suggested received payment linked. It returns false and closes
-  /// nothing when no suggestion exists or it is stale (the payment changed, was used,
+  /// Settles up with the suggested received payment linked, and gives the Undo. It returns null
+  /// and closes nothing when no suggestion exists or it is stale (the payment changed, was used,
   /// or the net moved). A stale suggestion is cleared.
-  Future<bool> confirmSettleSuggestion(String personId) =>
-      _db.transaction(() async {
-        final person = await _db.person(personId).getSingleOrNull();
-        final expenseId = person?.suggestedSettleExpenseId;
-        if (expenseId == null) return false;
-        final expense = await _db.expenseById(expenseId).getSingleOrNull();
-        final net = PeopleMath.net(
-          [for (final d in await _db.openDebtsFor(personId).get()) d.amount],
-          [for (final i in await _db.openOwedItems(personId).get()) i.amount],
-        );
-        if (expense == null ||
-            !_splits.isUsableRepayment(expense) ||
-            expense.amount.compareTo(net) != 0) {
-          await _splits.clearSettleSuggestion(personId);
-          return false;
-        }
-        await _settle(personId, expense);
-        return true;
-      });
+  Future<Undoable?> confirmSettleSuggestion(String personId) => _db.transaction(
+    () async {
+      final person = await _db.person(personId).getSingleOrNull();
+      final expenseId = person?.suggestedSettleExpenseId;
+      if (expenseId == null) return null;
+      final expense = await _db.expenseById(expenseId).getSingleOrNull();
+      final net = PeopleMath.net(
+        [for (final d in await _db.openDebtsFor(personId).get()) d.amount],
+        [for (final i in await _db.openOwedItems(personId).get()) i.amount],
+      );
+      if (expense == null ||
+          !_splits.isUsableRepayment(expense) ||
+          expense.amount.compareTo(net) != 0) {
+        await _splits.clearSettleSuggestion(personId);
+        return null;
+      }
+      return _splits.undoableClose(expenseId, () => _settle(personId, expense));
+    },
+  );
 
   Future<void> dismissSettleSuggestion(String personId) =>
       _db.transaction(() => _splits.clearSettleSuggestion(personId));

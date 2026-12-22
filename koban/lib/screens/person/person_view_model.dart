@@ -35,6 +35,7 @@ class PersonViewModel extends ChangeNotifier with LoadErrors {
       notifyListeners();
       unawaited(_readQrDate(d?.person.qrPath));
     }, onError: onLoadError);
+    unawaited(_readMyQr());
   }
 
   final AppServices _s;
@@ -67,6 +68,26 @@ class PersonViewModel extends ChangeNotifier with LoadErrors {
     } catch (e, s) {
       _log('Read of the QR date failed', e, s);
     }
+  }
+
+  String? _myQrPath;
+
+  /// The file of the owner's own payment QR, which goes with a reminder. Null when there is none.
+  String? get myQrPath => _myQrPath;
+
+  bool _myQrRead = false;
+
+  /// True after the first read of [myQrPath], also a failed one: a reminder can go now.
+  bool get myQrRead => _myQrRead;
+
+  Future<void> _readMyQr() async {
+    try {
+      _myQrPath = await _s.people.myQrPath();
+    } catch (e, s) {
+      _log('Read of the own QR failed', e, s);
+    }
+    _myQrRead = true;
+    _notify();
   }
 
   /// True when the person is missing or archived, for example right after Delete person.
@@ -158,9 +179,13 @@ class PersonViewModel extends ChangeNotifier with LoadErrors {
     _notify();
   }
 
-  /// Saves the picked picture at [picked] as the QR and deletes the cached copy.
+  /// Saves the picked picture at [picked] as the QR of the person, or with [mine] as the owner's
+  /// own, and deletes the cached copy.
   /// [undo] is the way back to the old picture, or null when there was none.
-  Future<({bool saved, Undoable? undo})> replaceQr(String picked) async {
+  Future<({bool saved, Undoable? undo})> replaceQr(
+    String picked, {
+    bool mine = false,
+  }) async {
     if (_busy) {
       showMessage(_tryAgain);
       await _deleteCachedCopy(picked);
@@ -169,8 +194,11 @@ class PersonViewModel extends ChangeNotifier with LoadErrors {
     _busy = true;
     _qrError = null;
     try {
-      final undo = await _s.people.replaceQr(personId, picked);
+      final undo = mine
+          ? await _s.people.setMyQr(picked)
+          : await _s.people.replaceQr(personId, picked);
       _qrVersion++;
+      if (mine) await _readMyQr();
       _notify();
       return (saved: true, undo: undo == null ? null : _bumping(undo));
     } on KobanUserError catch (e) {
@@ -193,11 +221,19 @@ class PersonViewModel extends ChangeNotifier with LoadErrors {
     return undo == null ? null : _bumping(undo);
   });
 
+  /// Removes the owner's own QR. The snackbar has Undo.
+  void removeMyQr() => _runUndo('Your QR was removed', () async {
+    final undo = await _s.people.setMyQr(null);
+    await _readMyQr();
+    return undo == null ? null : _bumping(undo);
+  });
+
   /// An undo that also makes the page read the QR file again.
   Undoable _bumping(Undoable u) => Undoable(
     undo: () async {
       await u.undo();
       _qrVersion++;
+      await _readMyQr();
       _notify();
     },
     commit: u.commit,
@@ -237,14 +273,18 @@ class PersonViewModel extends ChangeNotifier with LoadErrors {
     showMessage('Saved to gallery. Open your bank app and pick it.');
   });
 
-  void settleUp() => _run(() => _s.people.settleUp(personId));
+  String get _settledUp => 'Settled up with ${_detail?.person.name ?? 'them'}';
 
-  void confirmSettle() => _run(() async {
-    if (!await _s.people.confirmSettleSuggestion(personId)) {
+  void settleUp() => _runUndo(_settledUp, () => _s.people.settleUp(personId));
+
+  void confirmSettle() => _runUndo(_settledUp, () async {
+    final undo = await _s.people.confirmSettleSuggestion(personId);
+    if (undo == null) {
       showMessage(
         'That payment no longer matches. Check the amounts and settle up by hand.',
       );
     }
+    return undo;
   });
 
   void dismissSettle() =>
@@ -264,20 +304,28 @@ class PersonViewModel extends ChangeNotifier with LoadErrors {
   /// A null [expenseId] means paid in cash. It returns false when nothing starts:
   /// no debt is being paid, or another action runs. Then [paying] stays, so the choice stays open.
   bool markDebtPaid(String? expenseId) {
-    final debtId = _paying?.debt.debt.id;
-    if (debtId == null) return false;
+    final view = _paying?.debt;
+    if (view == null) return false;
     if (_busy) {
       showMessage(_tryAgain);
       return false;
     }
     _paying = null;
     _notify();
-    _run(() => _s.splits.markPaid(debtId, expenseId));
+    _runUndo(
+      _markedPaid(view),
+      () => _s.splits.markPaid(view.debt.id, expenseId),
+    );
     return true;
   }
 
-  void confirmDebtSuggestion(String debtId) =>
-      _run(() => _s.splits.confirmSuggestion(debtId));
+  static String _markedPaid(OpenDebtView v) =>
+      'Marked paid: ${v.billMerchant ?? 'Split'}';
+
+  void confirmDebtSuggestion(OpenDebtView view) => _runUndo(
+    _markedPaid(view),
+    () => _s.splits.confirmSuggestion(view.debt.id),
+  );
 
   void dismissDebtSuggestion(String debtId) =>
       _run(() => _s.splits.dismissSuggestion(debtId));

@@ -330,7 +330,9 @@ class GroupRepository {
 
   // ---- Reads ----
 
-  Future<void> refresh() async {
+  /// Reads the groups and the open requests again.
+  /// A [quiet] refresh that fails shows no message: nobody asked for it.
+  Future<void> refresh({bool quiet = false}) async {
     if (!_allowed) {
       _set(_state.value.copyWith(userId: null, groups: const []));
       return;
@@ -427,7 +429,7 @@ class GroupRepository {
           userId: signedOut ? null : _session.userId,
           // A signed-out person has no groups, so inGroups must be false.
           groups: signedOut ? const [] : null,
-          message: text,
+          message: quiet && !signedOut ? null : text,
         ),
       );
     }

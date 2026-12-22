@@ -27,13 +27,18 @@ Future<String> bandung(AppServices s) => s.trips.save(
 );
 
 /// A notification as the capture engine reads it. Gives the id of the card, or null for a duplicate.
-Future<String?> capture(AppServices s, String text, {DateTime? at}) {
-  final match = PaymentRules.match('id.ovo', text) as Matched;
+Future<String?> capture(
+  AppServices s,
+  String text, {
+  DateTime? at,
+  String app = 'id.ovo',
+}) {
+  final match = PaymentRules.match(app, text) as Matched;
   return s.pending.capture(
     parsed: match.expense,
     format: match.format,
     rawText: text,
-    sourcePackage: 'id.ovo',
+    sourcePackage: app,
     notificationPostTime: (at ?? tripDay).millisecondsSinceEpoch,
     notificationKey: null,
   );
@@ -169,6 +174,101 @@ void main() {
       await capture(s, 'Pembayaran Rp 5.000 ke Parkir Dua berhasil'),
       isA<String>(),
     );
+  });
+
+  test('the wallet and the bank report one foreign payment', () async {
+    final s = await testServices(now: tripDay);
+    expect(
+      await capture(
+        s,
+        'THB120.00 with Maybank Visa',
+        app: 'com.google.android.apps.walletnfcrel',
+      ),
+      isA<String>(),
+    );
+    expect(
+      await capture(
+        s,
+        'You spent THB 120.00 at 7-ELEVEN',
+        at: tripDay.add(const Duration(minutes: 1)),
+        app: 'com.maybank2u.life',
+      ),
+      isNull,
+    );
+  });
+
+  test('two foreign cards changed to ringgit are both saved', () async {
+    final s = await testServices(now: tripDay);
+    await bandung(s);
+    for (final shop in ['Es Cendol', 'Batagor']) {
+      await capture(s, 'Pembayaran Rp 22.200 ke $shop berhasil');
+    }
+    final cards = await s.db.select(s.db.pendingPayments).get();
+    for (final c in cards) {
+      await s.paymentChecks.update(
+        c.copyWith(amount: dec('6.00'), currency: 'MYR'),
+      );
+    }
+    s.paymentChecks.holdAll([for (final c in cards) c.id], save: true);
+    s.paymentChecks.flushHold();
+    await s.paymentChecks.idle;
+    expect(
+      {for (final e in await payments(s)) (e.merchant, e.amount, e.currency)},
+      {('Es Cendol', dec('6.00'), 'MYR'), ('Batagor', dec('6.00'), 'MYR')},
+    );
+  });
+
+  testWidgets('a look at the ringgit amount of a card keeps the foreign one', (
+    tester,
+  ) async {
+    final s = await testServices(now: tripDay);
+    await bandung(s);
+    await capture(s, 'Pembayaran Rp 22.200 ke Es Cendol berhasil');
+    await openPage(tester, s, openCheckPayments);
+    Future<PendingPayment> card() =>
+        s.db.select(s.db.pendingPayments).getSingle();
+
+    await tapText(tester, 'RM');
+    expect(find.text('6.00'), findsOneWidget);
+    await tapText(tester, 'Rp');
+    expect(find.text('22.200'), findsOneWidget);
+    expect((await card()).amount, dec('22200'));
+
+    // The bank charged another ringgit amount: a look at the rupiah keeps that too.
+    await tapText(tester, 'RM');
+    await tester.enterText(find.byType(TextField).first, '615');
+    await settle(tester);
+    await tapText(tester, 'Rp');
+    expect(find.text('22.200'), findsOneWidget);
+    await tapText(tester, 'RM');
+    expect(find.text('6.15'), findsOneWidget);
+    expect(
+      ((await card()).amount, (await card()).currency),
+      (dec('6.15'), 'MYR'),
+    );
+  });
+
+  testWidgets('the payment page keeps the amount when the currency changes', (
+    tester,
+  ) async {
+    final s = await testServices(now: tripDay);
+    final id = await bandung(s);
+    await pay(s, 'Grab', '12.50', tripDay, tripId: id);
+    await pay(s, 'Ampera', '74000', tripDay, tripId: id, currency: 'IDR');
+    final [grab, ampera] = await payments(s);
+
+    await openPage(tester, s, (c) => openPaymentEdit(c, grab.id));
+    await tapText(tester, 'Rp');
+    expect(find.text('13'), findsOneWidget);
+    await tapText(tester, 'RM');
+    expect(find.text('12.50'), findsOneWidget);
+
+    await tester.pumpWidget(const SizedBox());
+    await openPage(tester, s, (c) => openPaymentEdit(c, ampera.id));
+    await tapText(tester, 'RM');
+    expect(find.text('20.00'), findsOneWidget);
+    await tapText(tester, 'Rp');
+    expect(find.text('74.000'), findsOneWidget);
   });
 
   test('budgets leave the trip out', () async {
@@ -347,6 +447,15 @@ void main() {
     await tester.enterText(find.byType(TextField).last, 'baht');
     await settle(tester);
     await tapText(tester, 'Thai baht');
+    await tester.enterText(find.byType(TextField).last, '0.13');
+    await tester.pump();
+    expect(
+      find.text(
+        'THB 100.00 is about RM 769.23. This rate looks upside down. '
+        'Did you mean 7.69?',
+      ),
+      findsOneWidget,
+    );
     await tester.enterText(find.byType(TextField).last, '7,62');
     await tester.pump();
     expect(

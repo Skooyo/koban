@@ -537,7 +537,60 @@ class SplitRepository {
     ];
   }
 
-  Future<void> markPaid(
+  /// Runs [close], which closes debts, and gives the way back: every row it changed returns.
+  /// Null when it changed nothing. Undo throws when one of the rows changed again since, for
+  /// example because the payment was edited: then half a way back would be wrong.
+  /// [expenseId] is the received payment that [close] can use up.
+  Future<Undoable?> undoableClose(
+    String? expenseId,
+    Future<void> Function() close,
+  ) => _db.transaction(() async {
+    Future<Map<String, Insertable<Object?>>> rows() async => {
+      for (final p in await _db.allPeopleIncludingArchived().get())
+        'person ${p.id}': p,
+      for (final d in await _db.select(_db.splitDebts).get()) 'debt ${d.id}': d,
+      for (final i in await _db.select(_db.owedItems).get()) 'item ${i.id}': i,
+      if (expenseId != null)
+        for (final e in await _db.expenseById(expenseId).get())
+          'expense ${e.id}': e,
+    };
+    final before = await rows();
+    await close();
+    final after = await rows();
+    final changed = [
+      for (final key in before.keys)
+        if (before[key] != after[key]) key,
+    ];
+    if (changed.isEmpty) return null;
+    return Undoable(
+      undo: () => _db.transaction(() async {
+        final now = await rows();
+        if (changed.any((key) => now[key] != after[key])) {
+          throw StateError('changed since');
+        }
+        for (final key in changed) {
+          switch (before[key]) {
+            case final SplitPeopleData p:
+              await _upsertPerson(p);
+            case final SplitDebt d:
+              await _updateDebt(d);
+            case final OwedItem i:
+              await _db.update(_db.owedItems).replace(i);
+            case final Expense e:
+              await _updateExpense(e);
+          }
+        }
+      }),
+    );
+  });
+
+  Future<Undoable?> markPaid(String debtId, String? repaymentExpenseId) =>
+      undoableClose(
+        repaymentExpenseId,
+        () => _markPaid(debtId, repaymentExpenseId),
+      );
+
+  Future<void> _markPaid(
     String debtId,
     String? repaymentExpenseId,
   ) => _db.transaction(() async {
@@ -567,26 +620,37 @@ class SplitRepository {
     await _close(closing, expense);
   });
 
-  Future<void> confirmSuggestion(String debtId) => _db.transaction(() async {
+  /// Closes the debts that the suggested payment covers. Null when the suggestion was stale.
+  Future<Undoable?> confirmSuggestion(String debtId) async {
     final expenseId =
         (await _db.debt(debtId).getSingleOrNull())?.suggestedRepaymentExpenseId;
-    if (expenseId == null) return;
-    final debts = await _suggestedWith(expenseId);
-    final expense = await _db.expenseById(expenseId).getSingleOrNull();
-    final owed = _sum(debts.map((d) => d.amount));
-    if (expense == null ||
-        !isUsableRepayment(expense) ||
-        expense.amount.compareTo(owed) != 0) {
-      // Stale suggestion: the receive changed or was used. Clear it, do not close.
-      for (final d in debts) {
-        await _updateDebt(
-          d.copyWith(suggestedRepaymentExpenseId: const Value(null)),
-        );
-      }
-      return;
-    }
-    await _close(debts, expense);
-  });
+    if (expenseId == null) return null;
+    final undo = await undoableClose(
+      expenseId,
+      () => _confirmSuggestion(expenseId),
+    );
+    final closed = (await _db.debt(debtId).getSingleOrNull())?.status;
+    return closed == DebtStatus.paid ? undo : null;
+  }
+
+  Future<void> _confirmSuggestion(String expenseId) =>
+      _db.transaction(() async {
+        final debts = await _suggestedWith(expenseId);
+        final expense = await _db.expenseById(expenseId).getSingleOrNull();
+        final owed = _sum(debts.map((d) => d.amount));
+        if (expense == null ||
+            !isUsableRepayment(expense) ||
+            expense.amount.compareTo(owed) != 0) {
+          // Stale suggestion: the receive changed or was used. Clear it, do not close.
+          for (final d in debts) {
+            await _updateDebt(
+              d.copyWith(suggestedRepaymentExpenseId: const Value(null)),
+            );
+          }
+          return;
+        }
+        await _close(debts, expense);
+      });
 
   bool isUsableRepayment(Expense e) =>
       e.transactionType == TransactionType.receive &&

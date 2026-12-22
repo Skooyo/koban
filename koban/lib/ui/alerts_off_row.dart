@@ -52,7 +52,7 @@ class AlertsOffRow extends StatelessWidget {
     children: [
       KobanRow(
         title: 'Koban notifications are off',
-        subtitle: 'You do not get told about new payments to check.',
+        subtitle: 'You get no reminders and no alerts.',
         leading: Icon(
           Icons.notifications_off,
           color: MoneyColors.of(context).review,

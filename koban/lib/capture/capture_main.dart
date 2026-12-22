@@ -3,11 +3,14 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../data/database.dart';
 import '../data/legacy_import.dart' show ImportResult;
 import '../data/pending_payment_repository.dart';
+import '../data/settings_store.dart';
 import '../device/device_control.dart';
+import '../online/secret_store.dart';
 import 'capture_host.dart';
 import 'capture_worker.dart';
 import 'charge_alerts.dart';
 import 'payment_apps.dart';
+import 'payment_notices.dart';
 
 /// Starts capture in the background engine.
 ///
@@ -25,11 +28,21 @@ Future<CaptureWorker> runCapture({
 
   Future<CaptureWorker> start() async {
     final (db, _) = await open();
+    final phone = device ?? DeviceControl();
     return CaptureWorker(
       host: host,
       payments: PendingPaymentRepository(db),
       paymentApps: PaymentApps(prefs, host),
-      alerts: ChargeAlerts(db: db, device: device ?? DeviceControl()),
+      alerts: ChargeAlerts(db: db, device: phone),
+      notices: PaymentNotices(
+        db: db,
+        settings: await KobanSettings.load(
+          prefs,
+          secrets: SecretStore.forPhone(),
+        ),
+        device: phone,
+        host: host,
+      ),
     );
   }
 

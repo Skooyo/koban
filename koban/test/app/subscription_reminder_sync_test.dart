@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:koban/app/subscription_reminder_sync.dart';
+import 'package:koban/data/settings_store.dart';
 
 import '../screens/subscriptions_test.dart'
     show at, chatGpt, services, settle, track;
@@ -16,6 +17,7 @@ void main() {
       tracked: s.subscriptions.watchTracked(),
       device: s.device,
       now: () => clock,
+      alerts: s.settings.alerts,
     )..start();
     addTearDown(sync.dispose);
 
@@ -69,5 +71,16 @@ void main() {
     await settle(tester);
     expect(sent(), hasLength(5));
     expect(sent().last, isEmpty);
+
+    // Turned off in Settings, the phone gets an empty plan. On again brings the plan back.
+    clock = DateTime.fromMillisecondsSinceEpoch(at(2026, 11, 13));
+    await sync.replan();
+    expect(sent().last, hasLength(1));
+    await s.settings.setAlert(KobanAlert.subscriptions, false);
+    await settle(tester);
+    expect(sent().last, isEmpty);
+    await s.settings.setAlert(KobanAlert.subscriptions, true);
+    await settle(tester);
+    expect(sent().last, hasLength(1));
   });
 }

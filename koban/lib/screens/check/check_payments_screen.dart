@@ -37,7 +37,10 @@ const _dropAction = CustomSemanticsAction(label: 'Not a payment');
 
 /// Waiting payments, one flat card at a time: save or drop each, or save all, with Undo.
 class CheckPaymentsScreen extends StatefulWidget {
-  const CheckPaymentsScreen({super.key});
+  const CheckPaymentsScreen({super.key, this.first});
+
+  /// The id of the payment that shows first. Null shows the oldest first.
+  final String? first;
 
   @override
   State<CheckPaymentsScreen> createState() => _CheckPaymentsScreenState();
@@ -91,8 +94,10 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_vm == null) {
-      final vm = _vm = CheckPaymentsViewModel(AppScope.of(context))
-        ..addListener(_onChange);
+      final vm = _vm = CheckPaymentsViewModel(
+        AppScope.of(context),
+        first: widget.first,
+      )..addListener(_onChange);
       _messages = vm.messages.listen(_showMessage);
       _readAlerts();
     }

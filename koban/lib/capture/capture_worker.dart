@@ -5,6 +5,7 @@ import '../rules/payment_rules.dart';
 import 'capture_host.dart';
 import 'charge_alerts.dart';
 import 'payment_apps.dart';
+import 'payment_notices.dart';
 
 /// Reads the native queue, parses each row and saves a card.
 /// A row leaves the queue only after its card is saved or a final skip is decided.
@@ -14,6 +15,7 @@ class CaptureWorker {
     required this._payments,
     required this._paymentApps,
     this._alerts,
+    this._notices,
   });
 
   final CaptureHost _host;
@@ -22,6 +24,9 @@ class CaptureWorker {
 
   /// Tells the owner about a charge from a cancelled subscription. Null turns it off.
   final ChargeAlerts? _alerts;
+
+  /// Koban's own notifications about payments. Null turns them off.
+  final PaymentNotices? _notices;
 
   Future<void>? _running;
   bool _again = false;
@@ -49,6 +54,9 @@ class CaptureWorker {
           await _handle(row, apps);
         }
       }
+      // In the loop: a wake for a button that comes while these run starts one more round.
+      await _notices?.runTasks();
+      await _notices?.tellWaiting();
     } while (_again);
   }
 
@@ -97,6 +105,7 @@ class CaptureWorker {
         type: parsed.transactionType,
         postTimeMs: row.postTime,
       );
+      await _notices?.ask(id, row.postTime);
       await _host.finish(
         row,
         NotificationDisposition.waiting,

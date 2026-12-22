@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:material_ui/material_ui.dart';
 
@@ -83,25 +84,46 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
   /// to type the ringgit amount.
   late String _currency = _payment.currency;
 
-  /// The currency that the notification has. A foreign one shows the currency choice.
-  late final String? _found = NotificationParser.parse(
-    _payment.rawNotificationText,
-  )?.currency;
+  late final _parsed = NotificationParser.parse(_payment.rawNotificationText);
 
-  /// Changes the currency and keeps the number. For ringgit the rate gives the number, and with no
-  /// rate the owner types it.
+  /// The currency that the notification has. A foreign one shows the currency choice.
+  late final String? _found = _parsed?.currency;
+
+  /// The foreign amount: the last one that the owner typed, else the one of the notification.
+  /// The field can show its ringgit value, so the way back does not read the field.
+  late Decimal? _foreign = _payment.currency == 'MYR'
+      ? _parsed?.amount
+      : _payment.amount;
+
+  /// The ringgit amount that the owner typed, or null: then the rate gives it.
+  late Decimal? _ringgit = _payment.currency == 'MYR' ? _payment.amount : null;
+
+  void _typedAmount() {
+    final typed = AmountInput.toAmount(_amount.text, currency: _currency);
+    if (_currency == 'MYR') {
+      _ringgit = typed;
+    } else {
+      _foreign = typed;
+      _ringgit = null;
+    }
+  }
+
+  /// Changes the currency. A foreign currency keeps the number. For ringgit the rate gives the
+  /// number, and with no rate the owner types it.
   void _setCurrency(String currency) {
     if (currency == _currency) return;
-    final typed = AmountInput.toAmount(_amount.text, currency: _currency);
     final rates = widget.card.place.rateTrip;
+    final foreign = _foreign;
+    final amount = currency != 'MYR'
+        ? foreign
+        : _ringgit ??
+              (foreign != null && rates != null && rates.takes(_currency)
+                  ? rates.toRinggit(foreign, _currency)
+                  : null);
     setState(() {
-      _amount.text = typed == null
+      _amount.text = amount == null
           ? ''
-          : currency != 'MYR'
-          ? AmountInput.fromAmount(typed, currency: currency)
-          : rates != null && rates.takes(_currency)
-          ? AmountInput.fromAmount(rates.toRinggit(typed, _currency))
-          : '';
+          : AmountInput.fromAmount(amount, currency: currency);
       _currency = currency;
     });
     flush();
@@ -274,7 +296,7 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
             child: TextField(
               controller: _amount,
               onChanged: (_) {
-                setState(() {});
+                setState(_typedAmount);
                 // The first digit of the ringgit amount makes the payment a ringgit payment.
                 if (_currency != payment.currency) flush();
               },
@@ -390,7 +412,10 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
               monthAllowed: !card.needsRate,
               onPick: (choice) => widget.onTrip?.call(choice),
             ),
-          if (card.needsRate && _currency != 'MYR') ...[
+          // With no trip on its date but another trip to pick, "Counts in" says what to do.
+          if (card.needsRate &&
+              _currency != 'MYR' &&
+              (tripOfDate != null || card.trips.isEmpty)) ...[
             _Note(
               icon: Icons.luggage,
               color: money.review,

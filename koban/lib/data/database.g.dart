@@ -7800,21 +7800,25 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
 
   Selectable<Expense> findExpenseByAmountInWindow(
     Decimal amount,
+    String currency,
     TransactionType transactionType,
-    int matchMerchant,
+    int sameShop,
     String? merchant,
+    String sourcePackage,
     int windowStart,
     int windowEnd,
   ) {
     return customSelect(
-      'SELECT * FROM expenses WHERE status != \'DISMISSED\' AND amount = ?1 AND transactionType = ?2 AND(?3 = 0 OR merchant IS ?4)AND notificationPostTime >= ?5 AND notificationPostTime <= ?6 ORDER BY notificationPostTime DESC LIMIT 1',
+      'SELECT * FROM expenses WHERE status != \'DISMISSED\' AND amount = ?1 AND currency = ?2 AND transactionType = ?3 AND(?4 = 0 OR merchant IS ?5 OR(transactionType = \'WITHDRAW\' AND sourcePackage != ?6))AND notificationPostTime >= ?7 AND notificationPostTime <= ?8 ORDER BY notificationPostTime DESC LIMIT 1',
       variables: [
         Variable<String>(Expenses.$converteramount.toSql(amount)),
+        Variable<String>(currency),
         Variable<String>(
           Expenses.$convertertransactionType.toSql(transactionType),
         ),
-        Variable<int>(matchMerchant),
+        Variable<int>(sameShop),
         Variable<String>(merchant),
+        Variable<String>(sourcePackage),
         Variable<int>(windowStart),
         Variable<int>(windowEnd),
       ],
@@ -7840,21 +7844,25 @@ abstract class _$KobanDatabase extends GeneratedDatabase {
 
   Selectable<PendingPayment> findPendingByAmountInWindow(
     Decimal amount,
+    String currency,
     TransactionType transactionType,
-    int matchMerchant,
+    int sameShop,
     String? merchant,
+    String sourcePackage,
     int windowStart,
     int windowEnd,
   ) {
     return customSelect(
-      'SELECT * FROM pending_payments WHERE amount = ?1 AND transactionType = ?2 AND(?3 = 0 OR merchant IS ?4)AND notificationPostTime >= ?5 AND notificationPostTime <= ?6 LIMIT 1',
+      'SELECT * FROM pending_payments WHERE amount = ?1 AND currency = ?2 AND transactionType = ?3 AND(?4 = 0 OR merchant IS ?5 OR(transactionType = \'WITHDRAW\' AND sourcePackage != ?6))AND notificationPostTime >= ?7 AND notificationPostTime <= ?8 LIMIT 1',
       variables: [
         Variable<String>(PendingPayments.$converteramount.toSql(amount)),
+        Variable<String>(currency),
         Variable<String>(
           PendingPayments.$convertertransactionType.toSql(transactionType),
         ),
-        Variable<int>(matchMerchant),
+        Variable<int>(sameShop),
         Variable<String>(merchant),
+        Variable<String>(sourcePackage),
         Variable<int>(windowStart),
         Variable<int>(windowEnd),
       ],

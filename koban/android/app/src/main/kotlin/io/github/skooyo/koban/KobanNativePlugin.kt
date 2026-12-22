@@ -122,6 +122,8 @@ class KobanNativePlugin(private val executor: Executor = Executors.newSingleThre
                 CaptureQueue.get(app).remove(id)
                 RecentNotificationsStore.update(logId, disposition, call.argument<String>("detail"))
             }
+            "takeTasks" -> work(result) { NoticeTasks.all(app).toList() }
+            "finishTask" -> work(result) { NoticeTasks.remove(app, call.argument<String>("task")!!) }
             "updateLog" -> work(result) { updateLog(call) }
             "appendLog" -> work(result) {
                 RecentNotificationsStore.add(

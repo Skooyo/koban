@@ -19,6 +19,54 @@ class InstalledApp {
   final Uint8List? icon;
 }
 
+/// The kinds of [KobanNotice]. Same names as the Kotlin enum. Android has one switch for each.
+enum NoticeChannel { check, payment, owed, week, month }
+
+/// A button of a [KobanNotice]. It opens a page, or it runs a task with no screen.
+class NoticeButton {
+  const NoticeButton.open(this.label, String this.target) : task = null;
+  const NoticeButton.run(this.label, String this.task) : target = null;
+
+  final String label;
+
+  /// The page, as `HomeShell` reads it: `check:`, `remind:<person id>`.
+  final String? target;
+
+  /// What the background engine does: `save:<payment id>`.
+  final String? task;
+}
+
+/// A notification of Koban. The same [tag] again replaces it.
+class KobanNotice {
+  const KobanNotice({
+    required this.channel,
+    required this.tag,
+    required this.title,
+    required this.lines,
+    required this.target,
+    String? lockTitle,
+    this.buttons = const [],
+    this.silent = false,
+    this.goneAfter = Duration.zero,
+  }) : lockTitle = lockTitle ?? title;
+
+  final NoticeChannel channel;
+  final String tag;
+  final String title;
+  final List<String> lines;
+
+  /// The page that a tap opens.
+  final String target;
+
+  /// Shows on a lock screen that hides private text: no amount and no name.
+  final String lockTitle;
+  final List<NoticeButton> buttons;
+  final bool silent;
+
+  /// Android removes it after this time. Zero keeps it.
+  final Duration goneAfter;
+}
+
 /// Phone features of the device channel. One method for each native method.
 class DeviceControl {
   DeviceControl([
@@ -114,13 +162,15 @@ class DeviceControl {
   Future<String> relativeTime(int time, int now) async => (await _channel
       .invokeMethod<String>('relativeTime', {'time': time, 'now': now}))!;
 
-  /// Opens the system share chooser with [text].
+  /// Opens the system share chooser with [text], and with the picture at [imagePath] if given.
   Future<void> shareText(
     String text, {
     String chooserTitle = 'Share summary',
+    String? imagePath,
   }) => _channel.invokeMethod<void>('shareText', {
     'text': text,
     'chooserTitle': chooserTitle,
+    'imagePath': ?imagePath,
   });
 
   /// Gives the phone the full list of reminders. It replaces the list from before:
@@ -150,6 +200,31 @@ class DeviceControl {
     'text': text,
     'subscriptionId': subscriptionId,
   });
+
+  Future<void> showNotice(KobanNotice n) =>
+      _channel.invokeMethod<void>('showNotice', {
+        'channel': n.channel.name.toUpperCase(),
+        'tag': n.tag,
+        'title': n.title,
+        'lines': n.lines,
+        'target': n.target,
+        'lockTitle': n.lockTitle,
+        'buttons': [
+          for (final b in n.buttons)
+            {'label': b.label, 'target': b.target, 'task': b.task},
+        ],
+        'silent': n.silent,
+        'goneAfterMs': n.goneAfter.inMilliseconds,
+      });
+
+  /// Gives the phone the ids of the payments that wait. The tracking notification shows the
+  /// number, and the notifications about other payments go away.
+  Future<void> setWaiting(List<String> ids) =>
+      _channel.invokeMethod<void>('setWaiting', {'ids': ids});
+
+  /// Wakes the background engine each evening at [hour] of the phone clock. Null turns it off.
+  Future<void> scheduleEvening(int? hour) =>
+      _channel.invokeMethod<void>('scheduleEvening', {'hour': hour});
 
   /// Shows a budget notification at once. A tap opens this month in Activity with the
   /// category [categoryId]. The same [id] again replaces the notification.

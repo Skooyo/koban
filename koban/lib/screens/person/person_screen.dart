@@ -9,7 +9,6 @@ import '../../data/database.dart';
 import '../../data/people_repository.dart';
 import '../../data/qr_store.dart';
 import '../../data/split_repository.dart';
-import '../../rules/amount_formatter.dart';
 import '../../rules/people_math.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/date_labels.dart';
@@ -26,9 +25,12 @@ import 'qr_widgets.dart';
 /// The page of one person: the payment QR, what each side owes, and settle up.
 /// A port of `PersonScreen.kt` and `PersonDialogs.kt`.
 class PersonScreen extends StatefulWidget {
-  const PersonScreen(this.personId, {super.key});
+  const PersonScreen(this.personId, {super.key, this.remind = false});
 
   final String personId;
+
+  /// True opens Send reminder as soon as the page has its data.
+  final bool remind;
 
   @override
   State<PersonScreen> createState() => PersonScreenState();
@@ -41,6 +43,7 @@ class PersonScreenState extends State<PersonScreen> {
   late ScaffoldMessengerState _messenger;
   bool _closing = false;
   bool _asking = false;
+  late bool _remindDue = widget.remind;
 
   /// The view-model of the screen. Tests read its state.
   @visibleForTesting
@@ -73,6 +76,11 @@ class PersonScreenState extends State<PersonScreen> {
     if (vm.gone) _close();
     final paying = vm.paying;
     if (paying != null) unawaited(_askPayment(paying));
+    final d = vm.detail;
+    if (_remindDue && d != null && vm.myQrRead) {
+      _remindDue = false;
+      unawaited(_remind(d));
+    }
   }
 
   void _close() {
@@ -277,7 +285,7 @@ class PersonScreenState extends State<PersonScreen> {
                     view: view,
                     onOpen: () => _openDebt(view, name),
                     onMarkPaid: () => vm.startPaying(view),
-                    onConfirm: () => vm.confirmDebtSuggestion(view.debt.id),
+                    onConfirm: () => vm.confirmDebtSuggestion(view),
                     onDismiss: () => vm.dismissDebtSuggestion(view.debt.id),
                   ),
               ],
@@ -326,8 +334,48 @@ class PersonScreenState extends State<PersonScreen> {
               ),
             ],
           ),
+          const SizedBox(height: 16),
+          _myQr(vm),
         ],
       ),
+    );
+  }
+
+  /// The owner's own QR. It is one QR for every person, and it is here because reminders start here.
+  Widget _myQr(PersonViewModel vm) {
+    final path = vm.myQrPath;
+    void replace() =>
+        unawaited(replaceQrOnPage(context, _messenger, vm, '', mine: true));
+    return ListGroup(
+      children: [
+        KobanRow(
+          title: 'Your payment QR',
+          subtitle: path == null
+              ? 'Add it once, and it goes with every reminder you send.'
+              : 'Goes with every reminder you send.',
+          leading: path == null
+              ? const Icon(Icons.qr_code_2)
+              : QrThumb(image: qrImage(path), version: vm.qrVersion),
+        ),
+        Padding(
+          padding: const EdgeInsets.only(right: 8),
+          child: OverflowBar(
+            alignment: MainAxisAlignment.end,
+            overflowAlignment: OverflowBarAlignment.end,
+            children: [
+              for (final (label, onPressed) in [
+                if (path != null) ('Remove your QR', vm.removeMyQr),
+                (path == null ? 'Add your QR' : 'Replace your QR', replace),
+              ])
+                TextButton(
+                  onPressed: onPressed,
+                  style: TextButton.styleFrom(minimumSize: const Size(0, 48)),
+                  child: Text(label),
+                ),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -342,13 +390,22 @@ class PersonScreenState extends State<PersonScreen> {
   Future<void> _remind(PersonDetail d) async {
     final balance = d.balance;
     if (balance is! PaysYou) return;
-    final n = d.owedToMe.length;
+    final qr = _vm!.myQrPath;
     try {
       await AppScope.of(context).device.shareText(
-        'Hi ${d.person.name}, you owe me RM '
-        '${AmountFormatter.formatGrouped(balance.amount)} for '
-        '$n ${n == 1 ? 'split' : 'splits'} (Koban).',
+        [
+          'Hi ${d.person.name}, you owe me ${rm(balance.amount)}:',
+          for (final v in d.owedToMe)
+            '• ${v.billMerchant ?? 'Split'}, ${personDate(v.billTime)}: '
+                '${rm(v.debt.amount)}',
+          if (d.iOwe.isNotEmpty) 'Minus what I owe you:',
+          for (final i in d.iOwe)
+            '• ${i.description}, ${personDate(i.itemDate)}: ${rm(i.amount)}',
+          if (qr != null) 'You can pay me with this QR.',
+          '(from Koban)',
+        ].join('\n'),
         chooserTitle: 'Send reminder',
+        imagePath: qr,
       );
     } catch (e, s) {
       developer.log(

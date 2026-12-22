@@ -9,9 +9,12 @@ import 'package:http/testing.dart';
 import 'package:koban/app/app_services.dart';
 import 'package:koban/capture/listener_control.dart';
 import 'package:koban/data/database.dart';
+import 'package:koban/data/settings_store.dart';
+import 'package:koban/online/secret_store.dart';
 import 'package:koban/rules/types.dart';
 import 'package:koban/screens/settings/settings_screen.dart';
 import 'package:koban/screens/settings/settings_view_model.dart';
+import 'package:koban/screens/settings/settings_widgets.dart';
 import 'package:koban/ui/kit.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -280,6 +283,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(brightness(), Brightness.dark);
     expect(await SharedPreferencesAsync().getBool('dark_mode'), true);
+  });
+
+  testWidgets('Reminders and alerts keeps the switches and the evening time, '
+      'and says when Android blocks them', (tester) async {
+    final device = FakeChannel(deviceChannelName, {
+      'versionName': '0.1.1',
+      'notificationsAllowed': true,
+    });
+    final s = await testServices(listener: listenerChannel(), device: device);
+    await pumpSettings(tester, s);
+    expect(find.text('Evenings at 9 pm'), findsOneWidget);
+    await openSection(tester, 'Reminders and alerts');
+    expect(find.text('Koban notifications are off'), findsNothing);
+    Set<String> on() => {
+      for (final e in find.byType(SwitchRow).evaluate())
+        if ((e.widget as SwitchRow).value) (e.widget as SwitchRow).title,
+    };
+    expect(on(), {
+      'Payments to check',
+      'Money people owe you',
+      'Month summary',
+      'Each new payment',
+      'Budget limits',
+      'Subscriptions',
+    });
+
+    // Android says no from here on: the page tells it after the next switch.
+    device.answers['notificationsAllowed'] = false;
+    device.answers['requestNotificationPermission'] = false;
+    await tester.tap(find.text('Week summary'));
+    await tester.tap(find.text('Each new payment'));
+    await tester.tap(find.text('7 pm'));
+    await tester.pumpAndSettle();
+    expect(on(), contains('Week summary'));
+    expect(on(), isNot(contains('Each new payment')));
+    expect(find.text('Koban notifications are off'), findsOneWidget);
+
+    // A new start of the app reads the same choices.
+    final again = await KobanSettings.load(
+      SharedPreferencesAsync(),
+      secrets: SecretStore(SharedPreferencesAsync()),
+    );
+    expect(again.eveningHour.value, 19);
+    expect(again.alerts.value, s.settings.alerts.value);
+
+    for (final title in [
+      'Payments to check',
+      'Money people owe you',
+      'Week summary',
+      'Month summary',
+    ]) {
+      await tester.tap(find.text(title));
+      await tester.pumpAndSettle();
+    }
+    await tester.tap(find.byTooltip('Back'));
+    await tester.pumpAndSettle();
+    expect(find.text('No evening message'), findsOneWidget);
   });
 
   testWidgets('own categories can be added and deleted, built-in ones cannot', (
@@ -779,6 +839,7 @@ void main() {
       for (final section in [
         null,
         'Tracking',
+        'Reminders and alerts',
         'Categories and budgets',
         'Online features',
         'Troubleshooting',

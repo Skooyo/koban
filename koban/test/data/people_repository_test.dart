@@ -238,7 +238,7 @@ void main() {
     await addExpense('r1', '99.00');
     await setSuggestion(ali, 'r1');
 
-    expect(await repo.confirmSettleSuggestion(ali), isFalse);
+    expect(await repo.confirmSettleSuggestion(ali), isNull);
 
     expect((await person(ali)).suggestedSettleExpenseId, isNull);
     expect(
@@ -255,7 +255,7 @@ void main() {
       await addExpense('r1', '20.00');
       await setSuggestion(ali, 'r1');
 
-      expect(await repo.confirmSettleSuggestion(ali), isTrue);
+      expect(await repo.confirmSettleSuggestion(ali), isNotNull);
 
       final debt = (await db.select(db.splitDebts).get()).single;
       expect(debt.status, DebtStatus.paid);
