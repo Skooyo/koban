@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:koban/app/app_services.dart';
+import 'package:koban/theme/mon.dart';
 import 'package:koban/update/release_parser.dart';
 import 'package:koban/update/update_dialog.dart';
 import 'package:koban/update/update_repository.dart';
@@ -87,6 +88,28 @@ Future<void> pumpContent(
 );
 
 void main() {
+  for (final state in [
+    UpdateAvailable(update(5)),
+    const UpdateFailed('No network'),
+  ]) {
+    testWidgets('the coin keeps its shape in ${state.runtimeType}', (
+      tester,
+    ) async {
+      await pumpContent(tester, state);
+      final coin = find.descendant(
+        of: find.byType(Mon),
+        matching: find.byType(CustomPaint),
+      );
+      final size = tester.getSize(coin);
+      expect(size.width, 48);
+      expect(size.height, closeTo(52.8, 0.01));
+      expect(
+        tester.getCenter(coin).dx,
+        closeTo(tester.getCenter(find.byType(AlertDialog)).dx, 0.5),
+      );
+    });
+  }
+
   testWidgets('Update available shows the version, the size and the notes', (
     tester,
   ) async {
