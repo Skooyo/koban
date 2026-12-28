@@ -16,10 +16,16 @@ class Mon extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final paint = SizedBox(
-      width: size,
-      height: size * 1.1,
-      child: CustomPaint(painter: _MonPainter(face)),
+    // The factors keep the Align as small as the coin. A parent that forces a width, such as the
+    // icon of a dialog, then widens the Align and not the coin.
+    final paint = Align(
+      widthFactor: 1,
+      heightFactor: 1,
+      child: SizedBox(
+        width: size,
+        height: size * 1.1,
+        child: CustomPaint(painter: _MonPainter(face)),
+      ),
     );
     final label = semanticLabel;
     if (label == null) return ExcludeSemantics(child: paint);
