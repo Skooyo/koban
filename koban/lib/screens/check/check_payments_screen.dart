@@ -16,6 +16,7 @@ import '../../ui/scene_band.dart';
 import '../payment/category_sheet.dart';
 import 'check_payment_card.dart';
 import 'check_payments_view_model.dart';
+import 'payback_card.dart';
 import 'subscription_suggestion_card.dart';
 
 // Drag distances from the approved prototype (`CheckPaymentsScreen.kt`).
@@ -133,7 +134,8 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
         cards.isEmpty &&
         vm.undoLabel == null &&
         vm.suggestionsLoaded &&
-        vm.suggestionItems.isEmpty) {
+        vm.suggestionItems.isEmpty &&
+        vm.paybacks.isEmpty) {
       _close();
     }
     setState(() {});
@@ -309,7 +311,7 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
             Expanded(
               child: Stack(
                 children: [
-                  if (top == null && items.isEmpty)
+                  if (top == null && items.isEmpty && vm.paybacks.isEmpty)
                     const Center(child: _AllChecked())
                   else
                     SingleChildScrollView(
@@ -328,6 +330,18 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
                               _thingsToCheck(openSuggestions + cards.length),
                               style: theme.textTheme.titleSmall!.copyWith(
                                 color: scheme.onSurfaceVariant,
+                              ),
+                            ),
+                          for (final p in vm.paybacks)
+                            PaybackCard(
+                              key: ValueKey('payback-${p.expense.id}'),
+                              payback: p,
+                              now: AppScope.of(context).now(),
+                              onAnswer: (yes) => answerPayback(
+                                ScaffoldMessenger.of(context),
+                                AppScope.of(context).people,
+                                p,
+                                yes: yes,
                               ),
                             ),
                           for (final item in items) _suggestion(item, vm),

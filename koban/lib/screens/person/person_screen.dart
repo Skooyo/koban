@@ -18,6 +18,7 @@ import '../../ui/money.dart';
 import '../../ui/scene_band.dart';
 import '../../ui/sheets.dart';
 import '../../ui/undo_snack_bar.dart';
+import '../check/payback_card.dart';
 import 'person_dialogs.dart';
 import 'person_view_model.dart';
 import 'qr_widgets.dart';
@@ -263,6 +264,19 @@ class PersonScreenState extends State<PersonScreen> {
             onRemind: () => _remind(d),
             onSettleUp: () => _settleUp(d),
           ),
+          if (d.payback case final payback?) ...[
+            const SizedBox(height: 16),
+            PaybackCard(
+              payback: payback,
+              now: AppScope.of(context).now(),
+              onAnswer: (yes) => answerPayback(
+                ScaffoldMessenger.of(context),
+                AppScope.of(context).people,
+                payback,
+                yes: yes,
+              ),
+            ),
+          ],
           if (d.settleSuggestion case final receive?) ...[
             const SizedBox(height: 16),
             _RepaymentCard(

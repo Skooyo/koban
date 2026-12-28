@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 
+import '../rules/merchant_normalizer.dart';
 import '../rules/subscription_rules.dart';
 import '../rules/types.dart';
 import 'converters.dart';
@@ -41,12 +42,14 @@ class KobanDatabase extends _$KobanDatabase {
   KobanDatabase(super.executor);
 
   @override
-  int get schemaVersion => 6;
+  int get schemaVersion => 7;
 
   /// Version 2 adds `budget_limits`. Version 3 adds `subscriptions`.
   /// Version 4 adds `trips` and `expenses.tripId`. Version 5 gives a trip a rate for each currency,
   /// where version 4 had only one for rupiah.
-  /// Version 6 adds `trip_copies` and `trip_outbox`. Every other table and row stays.
+  /// Version 6 adds `trip_copies` and `trip_outbox`.
+  /// Version 7 changes no table: it takes "at" and the time out of saved shop names.
+  /// Every other table and row stays.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     // One transaction with the version number in it. Without it, a stop of the app between two steps
@@ -70,7 +73,48 @@ class KobanDatabase extends _$KobanDatabase {
         await m.createTable(tripCopies);
         await m.createTable(tripOutbox);
       }
+      if (from < 7) await _cleanShops();
       await customStatement('PRAGMA user_version = $to');
     }),
   );
+
+  /// Gives "KEDAI at" its real name in payments, and moves what Koban learned for that shop.
+  Future<void> _cleanShops() async {
+    final renamed = <String, String>{};
+    for (final table in ['expenses', 'pending_payments']) {
+      final rows = await customSelect(
+        'SELECT id, merchant, rawNotificationText AS raw FROM $table '
+        'WHERE merchant IS NOT NULL',
+      ).get();
+      for (final r in rows) {
+        final old = r.read<String>('merchant');
+        final name = MerchantNormalizer.cleanSaved(old, r.read<String>('raw'));
+        if (name == old) continue;
+        await customStatement('UPDATE $table SET merchant = ? WHERE id = ?', [
+          name,
+          r.read<String>('id'),
+        ]);
+        renamed[MerchantNormalizer.key(old)!] = name;
+      }
+    }
+    for (final MapEntry(key: old, value: name) in renamed.entries) {
+      final key = MerchantNormalizer.key(name)!;
+      if (key == old) continue;
+      // A category or a subscription that the real name already has wins.
+      await customStatement(
+        'INSERT OR IGNORE INTO merchant_category_map '
+        'SELECT ?, ?, categoryId, updatedAt FROM merchant_category_map '
+        'WHERE merchantKey = ?',
+        [key, name, old],
+      );
+      await customStatement(
+        'DELETE FROM merchant_category_map WHERE merchantKey = ?',
+        [old],
+      );
+      await customStatement(
+        'UPDATE OR IGNORE subscriptions SET merchantKey = ? WHERE merchantKey = ?',
+        [key, old],
+      );
+    }
+  }
 }

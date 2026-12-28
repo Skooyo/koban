@@ -35,6 +35,7 @@ class PersonDetail {
     required this.owedToMe,
     required this.iOwe,
     required this.settleSuggestion,
+    this.payback,
   });
 
   final SplitPeopleData person;
@@ -44,6 +45,9 @@ class PersonDetail {
 
   /// The received payment that can settle up with the person, or null.
   final Expense? settleSuggestion;
+
+  /// The question if a payment of the owner paid the person back, or null.
+  final Payback? payback;
 }
 
 /// The contact book: people, what is open both ways, their QR, and settling up.
@@ -104,11 +108,14 @@ class PeopleRepository {
       final person = await _db.person(personId).getSingleOrNull();
       if (person == null || person.archived) return null;
       final debts = [
-        for (final v in await _splits.watchOpenDebts().first)
+        for (final v in await _splits.openDebts())
           if (v.debt.personId == personId) v,
       ];
       final items = await _db.owedItemsOf(personId).get();
       final suggestedId = person.suggestedSettleExpenseId;
+      final suggested = suggestedId == null
+          ? null
+          : await _db.expenseById(suggestedId).getSingleOrNull();
       return PersonDetail(
         person: person,
         balance: PeopleMath.balance(
@@ -117,9 +124,10 @@ class PeopleRepository {
         ),
         owedToMe: debts,
         iOwe: items,
-        settleSuggestion: suggestedId == null
-            ? null
-            : await _db.expenseById(suggestedId).getSingleOrNull(),
+        settleSuggestion: suggested?.transactionType == TransactionType.receive
+            ? suggested
+            : null,
+        payback: await _splits.paybackFor(person),
       );
     },
   );
@@ -533,6 +541,99 @@ class PeopleRepository {
       return _splits.undoableClose(expenseId, () => _settle(personId, expense));
     },
   );
+
+  /// Every question about money paid back, in both directions, that waits for an answer.
+  Stream<List<PaybackQuestion>> watchPaybacks() => watchTables(
+    _db,
+    {
+      _db.splitPeople,
+      _db.splitDebts,
+      _db.splitBills,
+      _db.owedItems,
+      _db.expenses,
+    },
+    () async {
+      final open = await _splits.openDebts();
+      return [
+        for (final p in await _db.people().get()) ...[
+          ?await _splits.paybackFor(p),
+          ...await _paidBackBy(p, [
+            for (final v in open)
+              if (v.debt.personId == p.id) v,
+          ]),
+        ],
+      ];
+    },
+  );
+
+  /// The received payments that fit what [person] owes. One that no longer fits is left out.
+  Future<List<PaidBack>> _paidBackBy(
+    SplitPeopleData person,
+    List<OpenDebtView> open,
+  ) async {
+    PaidBack? ask(
+      Expense? e,
+      List<OpenDebtView> debts,
+      Decimal owed, {
+      bool settlesAll = false,
+    }) => e != null && _splits.isUsableRepayment(e) && e.amount == owed
+        ? PaidBack(
+            person: person,
+            expense: e,
+            debts: debts,
+            settlesAll: settlesAll,
+          )
+        : null;
+    final byPayment = <String, List<OpenDebtView>>{};
+    for (final v in open) {
+      final id = v.suggestedRepayment?.id;
+      if (id != null) (byPayment[id] ??= []).add(v);
+    }
+    final settleId = person.suggestedSettleExpenseId;
+    return [
+      for (final debts in byPayment.values)
+        ?ask(
+          debts.first.suggestedRepayment,
+          debts,
+          debts.fold(Decimal.zero, (sum, v) => sum + v.debt.amount),
+        ),
+      if (settleId != null)
+        ?ask(
+          await _db.expenseById(settleId).getSingleOrNull(),
+          open,
+          PeopleMath.net(
+            [for (final v in open) v.debt.amount],
+            [
+              for (final i in await _db.openOwedItems(person.id).get())
+                i.amount,
+            ],
+          ),
+          settlesAll: true,
+        ),
+    ];
+  }
+
+  /// Saves the answer to [q], and gives the Undo. Null, and no change, when the payment or the
+  /// debt changed since the question.
+  Future<Undoable?> answerPayback(PaybackQuestion q, {required bool yes}) =>
+      switch (q) {
+        Payback() =>
+          yes ? _splits.confirmPayback(q) : _splits.dismissPayback(q),
+        PaidBack(settlesAll: true) =>
+          yes
+              ? confirmSettleSuggestion(q.person.id)
+              : _splits.undoableClose(
+                  null,
+                  () => dismissSettleSuggestion(q.person.id),
+                ),
+        PaidBack() =>
+          yes
+              ? _splits.confirmSuggestion(q.debts.first.debt.id)
+              : _splits.undoableClose(
+                  null,
+                  () => _splits.dismissSuggestion(q.debts.first.debt.id),
+                ),
+      };
 
   Future<void> dismissSettleSuggestion(String personId) =>
       _db.transaction(() => _splits.clearSettleSuggestion(personId));

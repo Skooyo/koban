@@ -198,11 +198,12 @@ abstract final class NotificationParser {
     String strip(String text) =>
         text.replaceAll(_markFirst, ' ').replaceAll(_numberFirst, ' ').trim();
     String? merchant;
+    final text = MerchantNormalizer.endAtMoments(body);
     for (final p in [
       if (rupiah) ..._rupiahMerchantPatterns,
       ..._merchantPatterns,
     ]) {
-      final shop = p.firstMatch(body)?.group(1);
+      final shop = p.firstMatch(text)?.group(1);
       if (shop == null) continue;
       merchant = MerchantNormalizer.clean(trimChars(strip(shop), '-:·•"\''));
       if (merchant != null) break;
@@ -288,8 +289,9 @@ abstract final class NotificationParser {
 
   static String? extractMerchantFromBody(String body, Decimal amount) {
     final amountStr = amount.toStringAsFixed(2);
+    final text = MerchantNormalizer.endAtMoments(body);
     for (final pattern in _merchantPatterns) {
-      final match = pattern.firstMatch(body);
+      final match = pattern.firstMatch(text);
       if (match == null) continue;
       final candidate = _stripAmount(match.group(1)!, amountStr);
       final cleaned = MerchantNormalizer.clean(candidate);
