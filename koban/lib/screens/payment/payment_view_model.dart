@@ -7,12 +7,14 @@ import 'package:flutter/foundation.dart' show ChangeNotifier, immutable;
 import '../../app/app_services.dart';
 import '../../data/database.dart';
 import '../../data/expense_repository.dart' show ShopUpdate;
+import '../../data/split_repository.dart' show DraftItem, SplitDraft;
 import '../../data/subscription_repository.dart'
     show SubscriptionMark, SubscriptionMarks;
 import '../../data/trip_repository.dart';
 import '../../data/undoable.dart';
 import '../../data/user_error.dart';
 import '../../rules/amount_formatter.dart';
+import '../../rules/split_math.dart' show SplitCharges;
 import '../../rules/types.dart';
 import '../../ui/amount_input.dart';
 import '../../ui/category_chips.dart';
@@ -133,6 +135,19 @@ List<RecentShop> _recentShopsOf(List<Expense> newestFirst) {
   return shops.values.toList();
 }
 
+/// The whole payment as a debt with one person.
+@immutable
+class PaymentDebt {
+  const PaymentDebt({required this.person, required this.iOwe});
+
+  final String person;
+
+  /// True: the owner owes [person]. False: [person] owes the owner.
+  final bool iOwe;
+
+  String get label => iOwe ? 'You owe $person' : '$person owes you';
+}
+
 /// How the payment page ends.
 sealed class PaymentResult {
   const PaymentResult();
@@ -191,6 +206,10 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
       notifyListeners();
     }, onError: onLoadError);
     if (expenseId == null) {
+      _peopleSub = _s.splits.watchRecentPeople().listen((v) {
+        _people = v;
+        notifyListeners();
+      }, onError: onLoadError);
       _setLoaded(
         PaymentForm(
           amountText: '',
@@ -216,6 +235,10 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   SubscriptionMarks _marks = SubscriptionMarks.none;
   StreamSubscription<List<Trip>>? _tripsSub;
   List<Trip> _trips = const [];
+
+  StreamSubscription<List<SplitPeopleData>>? _peopleSub;
+  List<SplitPeopleData> _people = const [];
+  PaymentDebt? _debt;
 
   /// The payment is part of a split or a repayment, which are in ringgit.
   bool _inSplit = false;
@@ -255,6 +278,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
 
   /// True when the form is not what the page first showed. The currency only says how to read the amount.
   bool get hasChanges =>
+      _debt != null ||
       _form?.copyWith(currency: _initial?.currency) != _initial;
 
   /// True after the first save or delete, so a double tap cannot act twice.
@@ -342,6 +366,12 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
 
   /// True: Save opens the split editor for the new payment. Only when adding a payment.
   bool get splitWithFriends => _splitWithFriends;
+
+  /// The debt that Save adds for the new payment, or null. Only when adding a payment.
+  PaymentDebt? get debt => canSplit ? _debt : null;
+
+  /// The people for the debt, the last used first.
+  List<SplitPeopleData> get people => _people;
 
   /// How many past payments from this shop the picked category would change.
   int get pastCount => _pastCount;
@@ -513,6 +543,14 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
 
   void setSplitWithFriends(bool on) {
     _splitWithFriends = on;
+    if (on) _debt = null;
+    notifyListeners();
+  }
+
+  /// A payment is a debt or a split, not both.
+  void setDebt(PaymentDebt? debt) {
+    _debt = debt;
+    if (debt != null) _splitWithFriends = false;
     notifyListeners();
   }
 
@@ -548,20 +586,25 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     final id = _expenseId;
     final currency = this.currency;
     final tripId = trip?.id;
+    final debt = id == null ? this.debt : null;
     final Undoable? undo;
     if (id == null) {
-      final added = await _s.expenses.addManualExpense(
-        amount: amount,
-        merchant: merchant,
-        postTime: f.postTime,
-        categoryId: f.categoryId,
-        notes: notes,
-        type: f.type,
-        privateToGroups: f.privateToGroups,
-        currency: currency,
-        tripId: tripId,
-        shop: shop,
-      );
+      final added = await _s.db.transaction(() async {
+        final added = await _s.expenses.addManualExpense(
+          amount: amount,
+          merchant: merchant,
+          postTime: f.postTime,
+          categoryId: f.categoryId,
+          notes: notes,
+          type: f.type,
+          privateToGroups: f.privateToGroups,
+          currency: currency,
+          tripId: tripId,
+          shop: shop,
+        );
+        if (debt != null) await _addDebt(debt, added.id, amount, f);
+        return added;
+      });
       undo = added.undo;
       if (split) {
         return PaymentOpenSplit(
@@ -593,8 +636,67 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
       }
     }
     return PaymentClosed(
-      id != null && undo == null ? null : _savedMessage(undo, f),
+      id != null && undo == null
+          ? null
+          : [
+              _savedMessage(undo, f),
+              if (debt != null)
+                '${debt.label} ${AmountFormatter.withSymbol(amount, currency)}',
+            ].join('. '),
       undo: undo,
+    );
+  }
+
+  /// "I owe" is an item on the page of the person, and the payment stays spending.
+  /// "They owe me" is a split where the other person has everything, so none of it is spending.
+  Future<void> _addDebt(
+    PaymentDebt debt,
+    String expenseId,
+    Decimal amount,
+    PaymentForm f,
+  ) async {
+    final what = [
+      f.merchant.trim(),
+      f.notes.trim(),
+    ].where((s) => s.isNotEmpty).firstOrNull;
+    if (debt.iOwe) {
+      final person = await _s.people.addPerson(debt.person);
+      await _s.people.addOwedItem(
+        person,
+        what ?? 'Payment',
+        amount,
+        f.postTime,
+      );
+      return;
+    }
+    // The save finds the person by name, or adds one.
+    const id = 'debtor';
+    await _s.splits.saveSplit(
+      SplitDraft(
+        billId: null,
+        merchant: what,
+        billTime: f.postTime,
+        currency: 'MYR',
+        printedTotal: amount,
+        items: [
+          DraftItem(
+            name: what ?? 'Payment',
+            quantity: 1,
+            price: amount,
+            sharedBy: const {id},
+          ),
+        ],
+        charges: SplitCharges(),
+        people: [
+          SplitPeopleData(
+            id: id,
+            name: debt.person,
+            lastUsedAt: 0,
+            archived: false,
+          ),
+        ],
+        linkedExpenseId: expenseId,
+      ),
     );
   }
 
@@ -636,6 +738,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     _recentSub?.cancel();
     _marksSub?.cancel();
     _tripsSub?.cancel();
+    _peopleSub?.cancel();
     super.dispose();
   }
 }

@@ -342,7 +342,7 @@ void main() {
     expect(find.text('Without the trip'), findsOneWidget);
     expect(find.text('RM 12.50'), findsOneWidget);
     expect(find.text('Latest on the trip'), findsOneWidget);
-    expect(find.text('Spent this week'), findsNothing);
+    expect(find.text('Spent this month'), findsNothing);
   });
 
   testWidgets('after the trip Home is normal and Activity has the trip', (
@@ -350,7 +350,7 @@ void main() {
   ) async {
     final s = await withSpending(DateTime(2026, 12, 23, 12));
     await pumpTall(tester, s);
-    expect(find.text('Spent this week'), findsOneWidget);
+    expect(find.text('Spent this month'), findsOneWidget);
     expect(find.textContaining('trip'), findsNothing);
 
     await tapText(tester, 'Activity');

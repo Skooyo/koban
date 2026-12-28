@@ -15,6 +15,7 @@ import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
 import '../../ui/scene_band.dart';
 import 'category_sheet.dart';
+import 'debt_sheet.dart';
 import 'payment_view_model.dart';
 import '../trips/trip_text.dart';
 
@@ -91,6 +92,17 @@ class _PaymentScreenState extends State<PaymentScreen> {
     }
   }
 
+  Future<void> _pickDebt() async {
+    // Else the amount takes the focus back after the sheet and scrolls the debt out of view.
+    FocusManager.instance.primaryFocus?.unfocus();
+    final picked = await showDebtSheet(
+      context,
+      people: _vm.people,
+      current: _vm.debt,
+    );
+    if (picked != null) _vm.setDebt(picked);
+  }
+
   Future<void> _pickDate(PaymentForm f) async {
     final picked = await showPastDatePicker(
       context,
@@ -145,6 +157,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     final valid = amount != null;
     final trip = _vm.trip;
     final foreign = _vm.currency != 'MYR';
+    final debt = _vm.debt;
     final splitting = _vm.splitWithFriends && _vm.canSplit;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -335,6 +348,22 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                   ),
                                 ),
                               ),
+                            ),
+                            KobanRow(
+                              title: debt?.label ?? 'Add as a debt',
+                              subtitle: debt == null
+                                  ? 'You owe someone, or someone owes you'
+                                  : debtHint(debt),
+                              showChevron: debt == null,
+                              trailing: debt == null
+                                  ? null
+                                  : IconButton(
+                                      onPressed: () => _vm.setDebt(null),
+                                      tooltip: 'Remove the debt',
+                                      icon: const Icon(Icons.close),
+                                    ),
+                              onTap: _pickDebt,
+                              onTapLabel: debt == null ? null : 'Change',
                             ),
                           ],
                         ),

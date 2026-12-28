@@ -217,10 +217,11 @@ class ExpenseRepository {
     if (p.edited && !oneOff) {
       await _merchants.saveMapping(p.merchant, categoryId);
     }
-    if (expense.transactionType == TransactionType.receive &&
-        expense.currency == 'MYR') {
+    if (expense.currency == 'MYR') {
       try {
-        await _splits.suggestRepayment(expense);
+        await (expense.transactionType == TransactionType.receive
+            ? _splits.suggestRepayment(expense)
+            : _splits.suggestPayback(expense));
       } catch (e, s) {
         developer.log(
           'Repayment suggestion failed',
@@ -339,9 +340,11 @@ class ExpenseRepository {
     await _db
         .into(_db.expenses)
         .insert(expense, mode: InsertMode.insertOrIgnore);
-    if (type == TransactionType.receive && currency == 'MYR') {
+    if (expense.currency == 'MYR') {
       try {
-        await _splits.suggestRepayment(expense);
+        await (expense.transactionType == TransactionType.receive
+            ? _splits.suggestRepayment(expense)
+            : _splits.suggestPayback(expense));
       } catch (e, s) {
         developer.log(
           'Repayment suggestion failed',

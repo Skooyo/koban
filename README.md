@@ -66,7 +66,7 @@ The 37-second video has sound. It shows a payment notification that Koban reads,
 
 ### Money views
 
-- **Home** greets you by the time of day. It shows what you spent this week with a bar for each day, the payments that wait in Check payments, and the latest payments of this week.
+- **Home** greets you by the time of day. It shows what you spent this month by category, your budgets, today and this week, the payments that wait in Check payments, and the latest payments of this month.
 - **Activity** shows one month at a time, or all payments. Pick one week of the month with the week chips. It has a bar of spending by category, a search by shop or note, and a category filter.
 - **Add payment** adds a cash payment by hand.
 - **Trips** keep the spending of a trip out of your month total, your budgets and the group totals. Start one in **Settings → Trips** with its dates, and add each currency you pay with and your own rate. New payments on those days go into the trip, and foreign payments show in their currency and in ringgit. Money received in ringgit and subscription charges stay in the month. **Counts in** on a payment moves it. Home shows the trip on its days, and Activity keeps it afterwards. A trip stays on your phone until you share it.
@@ -77,7 +77,7 @@ The 37-second video has sound. It shows a payment notification that Koban reads,
 
 - **Bill splits.** First tap the people who ate with you. Then take a photo of the receipt or pick one from the gallery, and Koban reads the items on the phone with ML Kit. You can also add items by hand from a quick sheet, with the recent items of that shop and a number pad with a `×` key. You mark who had each item as you add it. A meter shows what is not split yet, and **Split the rest evenly** shares it. Service charge and tax are percent chips, and a rounding gap of up to 5 sen fills itself. Only your share counts as your spending. You can also split one amount with no receipt.
 - **Read with Claude (optional).** With an invite code from the owner, Koban also sends the receipt photo to Claude and uses the read that matches the printed total. Each phone has 10 Claude reads a day. See [Privacy](#privacy).
-- **People.** See who owes you and whom you owe. Store a friend's payment QR, save it to the gallery, and pay from your bank app. Send a reminder through the share menu: it lists what each debt is for, and your own payment QR goes with it once you add it on a person's page. When a Received payment matches an open debt, Koban suggests the match.
+- **People.** See who owes you and whom you owe. Add a payment as a debt from the payment form: you owe someone, or someone owes you. Store a friend's payment QR, save it to the gallery, and pay from your bank app. Send a reminder through the share menu: it lists what each debt is for, and your own payment QR goes with it once you add it on a person's page. When a Received payment matches an open debt, Koban asks if they paid you back, on Home and in Check payments. When you pay back what you owe, Koban asks first, and after your yes the debt is paid and the transfer is not spending.
 
 ### Groups
 

@@ -64,7 +64,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        6,
+        7,
       );
 
       // The new table works on the upgraded file.
@@ -136,5 +136,64 @@ void main() {
       'Bandung': {'IDR': Decimal.fromInt(3700)},
       'Penang': <String, Decimal>{},
     });
+  });
+
+  test('upgrade from version 6 gives a shop saved with "at" its name and its category', () async {
+    final dir = Directory.systemTemp.createTempSync('koban_v6_');
+    addTearDown(() => dir.deleteSync(recursive: true));
+    final file = File('${dir.path}/koban.sqlite');
+    final fresh = KobanDatabase(NativeDatabase(file));
+    await fresh.customSelect('SELECT 1').get();
+    await fresh.close();
+    final v6 = sqlite3.open(file.path);
+    for (final (id, shop, raw) in [
+      ('a', 'KEDAI CONTOH at', 'You spent RM 5.00 at KEDAI CONTOH at 12:45'),
+      ('b', 'Dinner at', 'You spent RM 5.00 at KEDAI CONTOH at 12:45'),
+      ('c', 'Look at', ''),
+      (
+        'e',
+        'KEDAI CONTOH via DuitNow',
+        'You paid RM 5.00 to KEDAI CONTOH via DuitNow',
+      ),
+      (
+        'd',
+        'KEDAI CONTOH at 3',
+        'You spent RM 5.00 at KEDAI CONTOH at 3.45 PM',
+      ),
+    ]) {
+      v6.execute(
+        'INSERT INTO expenses (id, amount, currency, merchant, rawNotificationText, sourcePackage, '
+        'notificationPostTime, createdAt, dedupKey, status, confidence, transactionType, privateToGroups) '
+        "VALUES (?, '5.00', 'MYR', ?, ?, 'app', 1, 1, ?, 'EDITED', 'HIGH', 'WITHDRAW', 0)",
+        [id, shop, raw, id],
+      );
+    }
+    v6.execute(
+      'INSERT INTO merchant_category_map VALUES '
+      "('kedai contoh at', 'KEDAI CONTOH at', 'food', 1), "
+      "('look at', 'Look at', 'shopping', 1)",
+    );
+    v6.execute('PRAGMA user_version = 6');
+    v6.close();
+
+    final db = KobanDatabase(NativeDatabase(file));
+    addTearDown(db.close);
+    expect(
+      {for (final e in await db.select(db.expenses).get()) e.id: e.merchant},
+      {
+        'a': 'KEDAI CONTOH',
+        'b': 'Dinner at',
+        'c': 'Look at',
+        'd': 'KEDAI CONTOH',
+        'e': 'KEDAI CONTOH',
+      },
+    );
+    expect(
+      {
+        for (final m in await db.select(db.merchantCategoryMap).get())
+          m.merchantKey: m.categoryId,
+      },
+      {'kedai contoh': 'food', 'look at': 'shopping'},
+    );
   });
 }

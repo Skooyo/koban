@@ -1,5 +1,6 @@
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 
 import '../rules/amount_formatter.dart';
 import '../rules/people_math.dart';
@@ -115,6 +116,55 @@ class OpenDebtView {
   final bool manual;
 }
 
+/// A payment that looks like someone paying back what they owe. It is a question:
+/// nothing changes before the owner says yes.
+sealed class PaybackQuestion {
+  const PaybackQuestion({
+    required this.person,
+    required this.expense,
+    required this.settlesAll,
+  });
+
+  final SplitPeopleData person;
+  final Expense expense;
+
+  /// True when [expense] is the difference between both sides, so a yes closes all that is open.
+  final bool settlesAll;
+
+  /// What a yes marks paid.
+  List<String> get what;
+}
+
+/// Money of the owner that goes back to [person].
+class Payback extends PaybackQuestion {
+  const Payback({
+    required super.person,
+    required super.expense,
+    required super.settlesAll,
+    required this.items,
+  });
+
+  final List<OwedItem> items;
+
+  @override
+  List<String> get what => [for (final i in items) i.description];
+}
+
+/// Money that [person] paid back to the owner.
+class PaidBack extends PaybackQuestion {
+  const PaidBack({
+    required super.person,
+    required super.expense,
+    required super.settlesAll,
+    required this.debts,
+  });
+
+  final List<OpenDebtView> debts;
+
+  @override
+  List<String> get what => [for (final d in debts) d.billMerchant ?? 'a split'];
+}
+
 const _paymentWindowMs = 3 * 24 * 60 * 60 * 1000;
 const _repaymentLeadMs = 24 * 60 * 60 * 1000;
 final _zeroMoney = Decimal.parse('0.00');
@@ -133,32 +183,33 @@ class SplitRepository {
 
   Stream<List<SplitPeopleData>> watchRecentPeople() => _db.people().watch();
 
-  Stream<List<OpenDebtView>> watchOpenDebts() => watchTables(
-    _db,
-    {_db.splitDebts, _db.splitPeople, _db.splitBills},
-    () async {
-      final rows = await _db.openDebtRows().get();
-      final views = <OpenDebtView>[];
-      for (final row in rows) {
-        final debt = await _db.debt(row.debtId).getSingleOrNull();
-        if (debt == null) continue;
-        final suggestedId = debt.suggestedRepaymentExpenseId;
-        views.add(
-          OpenDebtView(
-            debt: debt,
-            personName: row.personName,
-            billMerchant: row.merchant,
-            billTime: row.billTime,
-            suggestedRepayment: suggestedId == null
-                ? null
-                : await _db.expenseById(suggestedId).getSingleOrNull(),
-            manual: row.manual,
-          ),
-        );
-      }
-      return views;
-    },
-  );
+  Stream<List<OpenDebtView>> watchOpenDebts() => watchTables(_db, {
+    _db.splitDebts,
+    _db.splitPeople,
+    _db.splitBills,
+  }, openDebts);
+
+  Future<List<OpenDebtView>> openDebts() async {
+    final views = <OpenDebtView>[];
+    for (final row in await _db.openDebtRows().get()) {
+      final debt = await _db.debt(row.debtId).getSingleOrNull();
+      if (debt == null) continue;
+      final suggestedId = debt.suggestedRepaymentExpenseId;
+      views.add(
+        OpenDebtView(
+          debt: debt,
+          personName: row.personName,
+          billMerchant: row.merchant,
+          billTime: row.billTime,
+          suggestedRepayment: suggestedId == null
+              ? null
+              : await _db.expenseById(suggestedId).getSingleOrNull(),
+          manual: row.manual,
+        ),
+      );
+    }
+    return views;
+  }
 
   Future<SplitBill?> billForExpense(String expenseId) =>
       _db.billByLinkedExpense(expenseId).getSingleOrNull();
@@ -812,6 +863,136 @@ class SplitRepository {
         person.copyWith(suggestedSettleExpenseId: Value(receive.id)),
       );
     });
+  }
+
+  /// A "transfer" goes to a person, also when the name is not the one in Koban.
+  static final _transferWord = RegExp(r'\btransfer', caseSensitive: false);
+
+  /// What [expense] pays back to [person], or null when it does not fit (any more).
+  Future<Payback?> _paybackOf(SplitPeopleData person, Expense expense) async {
+    if (person.archived ||
+        expense.transactionType != TransactionType.withdraw ||
+        expense.currency != 'MYR' ||
+        expense.status == ExpenseStatus.dismissed ||
+        expense.countedAmount != null) {
+      return null;
+    }
+    // A payment from before the debt does not pay it back.
+    final items = [
+      for (final i in await _db.owedItemsOf(person.id).get())
+        if (i.itemDate - _repaymentLeadMs <= expense.notificationPostTime) i,
+    ];
+    if (items.isEmpty) return null;
+    final paid = RepaymentMatcher.match(expense.amount, null, [
+      for (final i in items)
+        OpenDebtRef(
+          debtId: i.id,
+          personId: person.id,
+          personName: person.name,
+          amount: i.amount,
+        ),
+    ]).toSet();
+    if (paid.isNotEmpty) {
+      return Payback(
+        person: person,
+        expense: expense,
+        items: [
+          for (final i in items)
+            if (paid.contains(i.id)) i,
+        ],
+        settlesAll: false,
+      );
+    }
+    final all = await _db.openOwedItems(person.id).get();
+    final net = PeopleMath.net(
+      [for (final d in await _db.openDebtsFor(person.id).get()) d.amount],
+      [for (final i in all) i.amount],
+    );
+    return net == -expense.amount
+        ? Payback(
+            person: person,
+            expense: expense,
+            items: all,
+            settlesAll: true,
+          )
+        : null;
+  }
+
+  /// The question that waits for an answer about [person], or null.
+  Future<Payback?> paybackFor(SplitPeopleData person) async {
+    final id = person.suggestedSettleExpenseId;
+    final expense = id == null
+        ? null
+        : await _db.expenseById(id).getSingleOrNull();
+    return expense == null ? null : _paybackOf(person, expense);
+  }
+
+  /// Keeps the question "Did you pay them back?" when the new payment [spent] fits what the owner
+  /// owes one person. The amount alone is not enough, since a shop can cost the same: the payment
+  /// names the person, is a transfer, or has no name.
+  Future<void> suggestPayback(Expense spent) => _db.transaction(() async {
+    final hits = <SplitPeopleData>[];
+    for (final p in await _db.people().get()) {
+      if (await _paybackOf(p, spent) != null) hits.add(p);
+    }
+    final to = RepaymentMatcher.words(spent.merchant ?? '');
+    final named = [
+      for (final p in hits)
+        if (RepaymentMatcher.words(p.name).any(to.contains)) p,
+    ];
+    final toSomeone =
+        (spent.merchant ?? '').trim().isEmpty ||
+        _transferWord.hasMatch(spent.rawNotificationText);
+    final fits = named.isNotEmpty || !toSomeone ? named : hits;
+    if (fits.length != 1) return;
+    final person = fits.single;
+    // An open question about this person stays. An old one that no longer fits goes.
+    final asked = person.suggestedSettleExpenseId;
+    if (asked != null) {
+      final e = await _db.expenseById(asked).getSingleOrNull();
+      if (e != null &&
+          (isUsableRepayment(e) || await _paybackOf(person, e) != null)) {
+        return;
+      }
+    }
+    await _upsertPerson(
+      person.copyWith(suggestedSettleExpenseId: Value(spent.id)),
+    );
+  });
+
+  /// The owner said yes: the debt is paid, and the payment is no spending. Null, and no change,
+  /// when the payment or the debt changed since the question.
+  Future<Undoable?> confirmPayback(Payback asked) => _db.transaction(() async {
+    final person = await _db.person(asked.person.id).getSingleOrNull();
+    final now = person == null ? null : await paybackFor(person);
+    if (now == null ||
+        now.expense != asked.expense ||
+        now.settlesAll != asked.settlesAll ||
+        !listEquals(now.items, asked.items)) {
+      return null;
+    }
+    return undoableClose(asked.expense.id, () async {
+      for (final i in now.items) {
+        await _db
+            .update(_db.owedItems)
+            .replace(
+              i.copyWith(status: DebtStatus.paid, paidAt: Value(_now())),
+            );
+      }
+      if (now.settlesAll) await closeAllFor(now.person.id, null);
+      await _setCounted(now.expense.id, _zeroMoney);
+      await clearSettleSuggestion(now.person.id);
+    });
+  });
+
+  /// The owner said no: the payment stays spending and the debt stays open.
+  Future<Undoable> dismissPayback(Payback asked) async {
+    await clearSettleSuggestion(asked.person.id);
+    return Undoable(
+      undo: () => _db.transaction(
+        () => restoreSettleSuggestion(asked.person.id, asked.expense.id),
+      ),
+    );
   }
 
   // Kotlin Long.MAX_VALUE. A bill that is gone sorts last.

@@ -390,4 +390,34 @@ void main() {
       TransactionType.withdraw,
     );
   });
+
+  test('every reader gives the same shop with and without a time', () {
+    String? shop(String app, String text) =>
+        (PaymentRules.match(app, text) as Matched).expense.merchant;
+    for (final (app, text) in [
+      ('com.maybank2u.life', 'You spent RM 14.23 at Kedai Contoh at 12:45'),
+      ('com.maybank2u.life', 'You spent RM 14.23 at Kedai Contoh at 3.45 PM.'),
+      (
+        'com.maybank2u.life',
+        'You spent RM 14.23 at Kedai Contoh on 28 Dec 2026 at 12:45. Not you? Call us.',
+      ),
+      (
+        'my.com.tngdigital.ewallet',
+        'You have paid RM 14.23 to Kedai Contoh at 12:45.',
+      ),
+      ('com.example.bank', 'RM 14.23 was paid to Kedai Contoh at 3.45 PM.'),
+      ('com.example.bank', 'You spent RM 14.23 at 12:45 at Kedai Contoh'),
+      (
+        'com.example.bank',
+        'Payment of RM 14.23 on 28/12/2026 at 3pm to Kedai Contoh',
+      ),
+      ('com.example.bank', 'You spent THB 120.00 at Kedai Contoh at 12.45'),
+      (
+        'com.example.bank',
+        'Pembayaran Rp 25.000 di Kedai Contoh pada 28 Des 2026 12:45 WIB berhasil',
+      ),
+    ]) {
+      expect(shop(app, text), 'Kedai Contoh', reason: text);
+    }
+  });
 }

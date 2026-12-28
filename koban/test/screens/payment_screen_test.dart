@@ -7,6 +7,7 @@ import 'package:koban/app/routes.dart';
 import 'package:koban/data/database.dart';
 import 'package:koban/data/expense_repository.dart';
 import 'package:koban/data/undoable.dart';
+import 'package:koban/rules/people_math.dart';
 import 'package:koban/rules/types.dart';
 import 'package:koban/screens/payment/payment_view_model.dart';
 import 'package:koban/screens/split/split_editor_screen.dart';
@@ -443,6 +444,84 @@ void main() {
       );
     },
   );
+
+  for (final (side, label, balance, counted, hint) in [
+    (
+      'I owe them',
+      'You owe Ali',
+      YouPay(Decimal.parse('12.50')),
+      null,
+      'Counts as your spending now. When you pay Ali back, Koban asks, so it does not count twice.',
+    ),
+    (
+      'They owe me',
+      'Ali owes you',
+      PaysYou(Decimal.parse('12.50')),
+      Decimal.parse('0.00'),
+      'Does not count as your spending',
+    ),
+  ]) {
+    testWidgets('a new payment saves as a debt: $label', (tester) async {
+      final s = await testServices();
+      final opener = await openSheet(tester, s);
+      await typeAmount(tester, '12.50');
+      await tester.ensureVisible(find.text('Split with friends'));
+      await tester.tap(find.text('Split with friends'));
+      await tester.pump();
+      await tester.ensureVisible(find.text('Add as a debt'));
+      await tester.tap(find.text('Add as a debt'));
+      await tester.pumpAndSettle();
+      expect(saveOn(tester, 'Done'), false);
+      await tester.tap(find.text(side));
+      await tester.enterText(find.widgetWithText(TextField, 'Name'), 'Ali');
+      await tester.pump();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+      expect(find.text(label).hitTestable(), findsOneWidget);
+      expect(find.text(hint), findsOneWidget);
+      // The debt turned the split off.
+      expect(find.text('Save and split'), findsNothing);
+      await tester.tap(find.text('Save payment'));
+      await tester.pumpAndSettle();
+
+      expect(
+        (opener.result! as PaymentClosed).message,
+        'Payment saved. $label RM 12.50',
+      );
+      final saved = (await s.db.select(s.db.expenses).get()).single;
+      expect(saved.amount, Decimal.parse('12.50'));
+      expect(saved.countedAmount, counted);
+      final ali = (await tester.runAsync(() => s.people.watchPeople().first))!
+          .single;
+      expect((ali.person.name, ali.balance), ('Ali', balance));
+      expect(
+        (await s.splits.billForExpense(saved.id)) == null,
+        counted == null,
+      );
+    });
+  }
+
+  testWidgets('a removed debt saves only the payment', (tester) async {
+    final s = await testServices();
+    await s.people.addPerson('Ali');
+    await openSheet(tester, s);
+    await typeAmount(tester, '8');
+    await tester.ensureVisible(find.text('Add as a debt'));
+    await tester.tap(find.text('Add as a debt'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Ali'));
+    await tester.pump();
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byTooltip('Remove the debt'));
+    await tester.tap(find.byTooltip('Remove the debt'));
+    await tester.pump();
+    await tester.tap(find.text('Save payment'));
+    await tester.pumpAndSettle();
+    expect((await s.db.select(s.db.expenses).get()).length, 1);
+    expect(await s.db.select(s.db.owedItems).get(), isEmpty);
+    expect(await s.db.select(s.db.splitDebts).get(), isEmpty);
+  });
 
   testWidgets('Split on, then Receive, saves with no split editor', (
     tester,

@@ -8,6 +8,7 @@ import '../../app/app_services.dart';
 import '../../data/budget_repository.dart';
 import '../../data/database.dart';
 import '../../data/legacy_import.dart';
+import '../../data/split_repository.dart' show PaybackQuestion;
 import '../../data/subscription_alerts.dart';
 import '../../data/subscription_repository.dart';
 import '../../data/summaries.dart';
@@ -48,6 +49,12 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
     _subs.add(
       _s.subscriptions.watchSuggestions().listen((v) {
         _suggestionCount = v.length;
+        notifyListeners();
+      }, onError: onLoadError),
+    );
+    _subs.add(
+      _s.people.watchPaybacks().listen((v) {
+        _paybacks = v;
         notifyListeners();
       }, onError: onLoadError),
     );
@@ -98,6 +105,7 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
   String _waitingSpent = '';
   List<TripSummary> _trips = const [];
   int _suggestionCount = 0;
+  List<PaybackQuestion> _paybacks = const [];
   List<TrackedSubscription> _tracked = const [];
   SubscriptionMarks _marks = SubscriptionMarks.none;
 
@@ -132,7 +140,7 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
     DateTime(weekStart.year, weekStart.month, weekStart.day - 7),
   ).take(todayIndex + 1).fold(Decimal.zero, (a, b) => a + b);
 
-  /// The trip that is on today. Home shows it in place of the week. Null on every other day.
+  /// The trip that is on today. Home shows it in place of the month card. Null on every other day.
   TripSummary? get activeTrip {
     final now = _s.now().millisecondsSinceEpoch;
     return _trips.where((t) => t.trip.covers(now)).firstOrNull;
@@ -172,6 +180,9 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
 
   /// Shops that look like a subscription and wait for an answer in Check payments.
   int get suggestionCount => _suggestionCount;
+
+  /// The questions about money paid back that wait for an answer in Check payments.
+  List<PaybackQuestion> get paybacks => _paybacks;
 
   /// The subscriptions that need the owner now, the most urgent first. Empty most days.
   List<SubscriptionAlert> get subscriptionAlertList =>

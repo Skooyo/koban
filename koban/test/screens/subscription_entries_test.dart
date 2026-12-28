@@ -309,7 +309,7 @@ void main() {
       await payments(s);
       await track(s, 'openai chatgpt');
       await pumpHomeAt(tester, s);
-      expect(find.text('Latest this week'), findsOneWidget);
+      expect(find.text('Latest this month'), findsOneWidget);
       expect(
         inRow('OpenAI ChatGPT', find.textContaining('Monthly · ')),
         findsOneWidget,

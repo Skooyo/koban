@@ -6,7 +6,6 @@ import 'package:koban/capture/listener_control.dart';
 import 'package:koban/data/legacy_import.dart';
 import 'package:koban/rules/types.dart';
 import 'package:koban/theme/koban_theme.dart';
-import 'package:koban/ui/kit.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/harness.dart';
@@ -62,10 +61,10 @@ void main() {
       'Fri, 13 Nov',
       'Spent today',
       'RM 12.50',
-      'Spent this week',
-      'Mon 9 Nov – Sun 15 Nov',
-      'This month',
+      'Spent this month',
       'November 2026',
+      'This week',
+      'Mon 9 Nov – Sun 15 Nov',
     ]) {
       expect(find.text(t), findsWidgets, reason: t);
     }
@@ -88,7 +87,7 @@ void main() {
     await pumpHome(tester, s);
     expect(find.text('+ RM 50.00 received'), findsOneWidget);
     expect(find.text('No payments yet today.'), findsNothing);
-    // The month row and the payment row.
+    // The week row and the payment row.
     expect(find.text('+ RM 50.00'), findsNWidgets(2));
   });
 
@@ -140,7 +139,7 @@ void main() {
   });
 
   testWidgets(
-    'Latest this week shows at most 5 payments with the day and time',
+    'Latest this month shows at most 5 payments with the day and time',
     (tester) async {
       final s = await testServices();
       for (var i = 0; i < 6; i++) {
@@ -152,9 +151,9 @@ void main() {
         );
       }
       await pumpHome(tester, s);
-      expect(find.text('Latest this week'), findsOneWidget);
+      expect(find.text('Latest this month'), findsOneWidget);
       expect(find.textContaining('Kedai '), findsNWidgets(5));
-      expect(find.text('Fri 12:00 · Food & Dining'), findsNWidgets(5));
+      expect(find.text('13 Nov, 12:00 · Food & Dining'), findsNWidgets(5));
     },
   );
 
@@ -163,7 +162,7 @@ void main() {
     (tester) async {
       final s = await testServices();
       await pumpHome(tester, s);
-      await tester.tap(find.text('Spent this week'));
+      await tester.tap(find.text('This week'));
       await tester.pump();
       expect(
         s.activitySelection.value.weekStart,
@@ -177,22 +176,22 @@ void main() {
   );
 
   testWidgets(
-    'the week card lists the week by category, and a category opens Activity filtered to it',
+    'the month card lists the month by category, and a category opens Activity filtered to it',
     (tester) async {
       final s = await testServices();
       await pay(s, '12.50', DateTime(2026, 11, 13, 9));
       await pay(
         s,
         '37.50',
-        DateTime(2026, 11, 10, 9),
+        DateTime(2026, 11, 2, 9),
         merchant: 'Grab',
         categoryId: 'transport',
       );
-      // Last week is not in this week's categories.
+      // Last month is not in this month's categories.
       await pay(
         s,
         '99.00',
-        DateTime(2026, 11, 6, 9),
+        DateTime(2026, 10, 31, 9),
         merchant: 'Shopee',
         categoryId: 'shopping',
       );
@@ -204,10 +203,7 @@ void main() {
       await tester.tap(find.text('Transport'));
       await tester.pump();
       expect(s.activitySelection.value.categoryFilter, 'transport');
-      expect(
-        s.activitySelection.value.weekStart,
-        DateTime(2026, 11, 9).millisecondsSinceEpoch,
-      );
+      expect(s.activitySelection.value.weekStart, isNull);
       expect(
         tester.state<HomeShellState>(find.byType(HomeShell)).tab,
         KobanTab.activity,
@@ -248,16 +244,13 @@ void main() {
     expect(find.text('Found by Koban, not saved yet'), findsOneWidget);
   });
 
-  testWidgets('a tap on Spent today opens the week', (tester) async {
+  testWidgets('a tap on Spent today opens the month', (tester) async {
     final s = await testServices();
     await pay(s, '12.50', DateTime(2026, 11, 13, 9));
     await pumpHome(tester, s);
     await tester.tap(find.text('Spent today'));
     await tester.pump();
-    expect(
-      s.activitySelection.value.weekStart,
-      DateTime(2026, 11, 9).millisecondsSinceEpoch,
-    );
+    expect(s.activitySelection.value.weekStart, isNull);
     expect(
       tester.state<HomeShellState>(find.byType(HomeShell)).tab,
       KobanTab.activity,
@@ -299,7 +292,7 @@ void main() {
     expect(find.text('Turn on'), findsNothing);
   });
 
-  testWidgets('the payments to check row comes before the week card', (
+  testWidgets('the payments to check row comes before the month card', (
     tester,
   ) async {
     final s = await testServices();
@@ -307,12 +300,12 @@ void main() {
     await pumpHome(tester, s);
     expect(
       tester.getTopLeft(find.text('3 payments to check')).dy,
-      lessThan(tester.getTopLeft(find.text('Spent this week')).dy),
+      lessThan(tester.getTopLeft(find.text('Spent this month')).dy),
     );
     expect(find.textContaining(' to check'), findsOneWidget);
   });
 
-  testWidgets('with limits, This month says spent of limit and N over', (
+  testWidgets('with limits, the month card says spent of limit and N over', (
     tester,
   ) async {
     final s = await testServices();
@@ -327,21 +320,15 @@ void main() {
     await s.budgets.setLimit('food', Decimal.parse('100'));
     await pumpHome(tester, s);
     expect(find.text('Budgets: RM 120.00 of RM 100.00'), findsOneWidget);
-    // The month total stays on the row.
-    expect(
-      find.descendant(
-        of: find.widgetWithText(KobanRow, 'This month'),
-        matching: find.text('RM 150.00'),
-      ),
-      findsOneWidget,
-    );
+    // The month total stays: on the card, today, and the week row.
+    expect(find.text('RM 150.00'), findsNWidgets(3));
     final over = find.text('1 over');
     expect(over, findsOneWidget);
     expect(
       tester.widget<Text>(over).style!.color,
       Theme.of(tester.element(over)).colorScheme.error,
     );
-    await tester.tap(find.text('This month'));
+    await tester.tap(find.text('Spent this month'));
     await tester.pump();
     expect(
       tester.state<HomeShellState>(find.byType(HomeShell)).tab,
@@ -371,7 +358,9 @@ void main() {
     expect(find.textContaining(' over'), findsNothing);
   });
 
-  testWidgets('with no limits, This month keeps its date line', (tester) async {
+  testWidgets('with no limits, the month card has no budget line', (
+    tester,
+  ) async {
     final s = await testServices();
     await pay(s, '20.00', DateTime(2026, 11, 13, 9));
     await pumpHome(tester, s);

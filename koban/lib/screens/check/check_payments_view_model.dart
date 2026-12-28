@@ -7,6 +7,7 @@ import '../../app/app_services.dart';
 import '../../data/category_repository.dart';
 import '../../data/database.dart';
 import '../../data/payment_checks.dart';
+import '../../data/split_repository.dart' show PaybackQuestion;
 import '../../data/subscription_repository.dart';
 import '../../data/trip_repository.dart';
 import '../../data/user_error.dart';
@@ -100,6 +101,12 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
           }
           _notify();
         }, onError: onLoadError),
+      )
+      ..add(
+        _s.people.watchPaybacks().listen((list) {
+          _paybacks = list;
+          _notify();
+        }, onError: onLoadError),
       );
   }
 
@@ -120,6 +127,10 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
   bool _disposed = false;
 
   List<SubscriptionCandidate>? _suggestions;
+  List<PaybackQuestion>? _paybacks;
+
+  /// The questions about money paid back that wait for an answer.
+  List<PaybackQuestion> get paybacks => _paybacks ?? const [];
 
   /// The shops that showed a card on this visit, in the order they first showed. A card keeps
   /// its place after the owner answers it, so the one-line result stays where the card was.
@@ -140,7 +151,7 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
   List<CheckCard>? get cards => _cards;
 
   /// True once the first read of the suggestions is in.
-  bool get suggestionsLoaded => _suggestions != null;
+  bool get suggestionsLoaded => _suggestions != null && _paybacks != null;
 
   /// The "Looks like a subscription" cards and their results, in the order they first showed.
   List<SuggestionItem> get suggestionItems {
@@ -154,7 +165,7 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
 
   /// How many cards wait for an answer.
   int get openSuggestions =>
-      suggestionItems.where((i) => i.answer == null).length;
+      paybacks.length + suggestionItems.where((i) => i.answer == null).length;
 
   /// Cards swiped on this visit, for the "N of M" counter.
   int get handled => _handled;

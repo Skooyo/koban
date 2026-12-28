@@ -120,7 +120,7 @@ void main() {
     await pay(s, '5.00', DateTime(2026, 11, 13, 9));
     await pumpKoban(tester, s);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Spent this week'));
+    await tester.tap(find.text('This week'));
     await tester.pumpAndSettle();
     expect(
       tester.state<HomeShellState>(find.byType(HomeShell)).tab,

@@ -8,6 +8,8 @@ import '../../data/budget_repository.dart';
 import '../../data/category_repository.dart';
 import '../../data/database.dart';
 import '../../data/legacy_import.dart';
+import '../../data/split_repository.dart' show PaybackQuestion;
+import '../check/payback_card.dart' show paybackTitle;
 import '../../data/subscription_alerts.dart';
 import '../../data/summaries.dart';
 import '../../data/trip_repository.dart';
@@ -27,7 +29,7 @@ import '../payment/payment_view_model.dart';
 import '../trips/trip_card.dart';
 import 'home_view_model.dart';
 
-/// The Home tab: Mon's band, payments to check, this week, the month, and the latest payments.
+/// The Home tab: Mon's band, payments to check, this month, the week, and the latest payments.
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
 
@@ -93,7 +95,7 @@ class _HomeScreenState extends State<HomeScreen> {
         final trip = vm.activeTrip;
         final recent = trip != null
             ? trip.expenses.take(5).toList()
-            : week?.recentExpenses ?? const <Expense>[];
+            : month?.recentExpenses ?? const <Expense>[];
         final say = vm.monSay;
         return Stack(
           children: [
@@ -127,18 +129,23 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                         gap,
                       ],
-                      if (vm.waitingCount > 0 || vm.suggestionCount > 0) ...[
+                      if (vm.waitingCount > 0 ||
+                          vm.suggestionCount > 0 ||
+                          vm.paybacks.isNotEmpty) ...[
                         ListGroup(
                           children: [
                             KobanRow(
                               title: _toCheckTitle(
                                 vm.waitingCount,
                                 vm.suggestionCount,
+                                vm.paybacks,
                               ),
                               subtitle: vm.waitingCount == 0
-                                  ? (vm.suggestionCount == 1
-                                        ? 'Looks like a subscription'
-                                        : 'Look like subscriptions')
+                                  ? vm.paybacks.isNotEmpty
+                                        ? 'Koban asks before it changes anything'
+                                        : (vm.suggestionCount == 1
+                                              ? 'Looks like a subscription'
+                                              : 'Look like subscriptions')
                                   : vm.waitingSpent.isNotEmpty
                                   ? '${vm.waitingSpent} found, not saved yet'
                                   : 'Found by Koban, not saved yet',
@@ -206,28 +213,44 @@ class _HomeScreenState extends State<HomeScreen> {
                           onPick: (_) => openTrip(context, trip.trip.id),
                         ),
                         gap,
-                      ] else if (week != null && today != null) ...[
-                        _WeekCard(
-                          week: week,
-                          today: today,
-                          onOpen: () => _openActivity(withWeek: true),
-                          onPick: (id) =>
-                              _openActivity(withWeek: true, categoryFilter: id),
-                        ),
-                        gap,
-                      ],
-                      if (month != null) ...[
-                        ListGroup(
-                          children: [
-                            _PeriodRow(
-                              month,
-                              vm.budget,
-                              () => _openActivity(withWeek: false),
-                              withoutTrip: trip != null,
+                        if (month != null) ...[
+                          ListGroup(
+                            children: [
+                              _PeriodRow(
+                                month,
+                                () => _openActivity(withWeek: false),
+                                budget: vm.budget,
+                                withoutTrip: true,
+                              ),
+                            ],
+                          ),
+                          gap,
+                        ],
+                      ] else ...[
+                        if (month != null && today != null) ...[
+                          _MonthCard(
+                            month: month,
+                            budget: vm.budget,
+                            today: today,
+                            onOpen: () => _openActivity(withWeek: false),
+                            onPick: (id) => _openActivity(
+                              withWeek: false,
+                              categoryFilter: id,
                             ),
-                          ],
-                        ),
-                        gap,
+                          ),
+                          gap,
+                        ],
+                        if (week != null) ...[
+                          ListGroup(
+                            children: [
+                              _PeriodRow(
+                                week,
+                                () => _openActivity(withWeek: true),
+                              ),
+                            ],
+                          ),
+                          gap,
+                        ],
                       ],
                       if (recent.isNotEmpty) ...[
                         Padding(
@@ -235,7 +258,7 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: SectionHeading(
                             trip != null
                                 ? 'Latest on the trip'
-                                : 'Latest this week',
+                                : 'Latest this month',
                           ),
                         ),
                         ListGroup(
@@ -247,7 +270,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                 categoryName:
                                     vm.categoryNames[e.categoryId] ??
                                     CategoryRepository.uncategorizedName,
-                                timePattern: 'EEE HH:mm',
+                                timePattern: 'd MMM, HH:mm',
                                 subscription: vm.subscriptionOf(e),
                                 trip: trip?.trip,
                                 showTrip: false,
@@ -279,17 +302,19 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 }
 
-/// This week: the total, the week split by category, and today's total.
-/// A tap opens the Activity tab on this week. A tap on a category opens it filtered to that category.
-class _WeekCard extends StatelessWidget {
-  const _WeekCard({
-    required this.week,
+/// This month: the total, the budgets when there are limits, the month split by category, and today's total.
+/// A tap opens the Activity tab on this month. A tap on a category opens it filtered to that category.
+class _MonthCard extends StatelessWidget {
+  const _MonthCard({
+    required this.month,
+    required this.budget,
     required this.today,
     required this.onOpen,
     required this.onPick,
   });
 
-  final PeriodSummary week;
+  final PeriodSummary month;
+  final BudgetMonth? budget;
   final PeriodSummary today;
   final VoidCallback onOpen;
   final ValueChanged<String> onPick;
@@ -299,6 +324,7 @@ class _WeekCard extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final muted = scheme.onSurfaceVariant;
+    final limits = budget;
     final nothingToday =
         today.breakdown.isEmpty && today.received <= Decimal.zero;
     return Material(
@@ -319,13 +345,13 @@ class _WeekCard extends StatelessWidget {
                   children: [
                     Expanded(
                       child: Text(
-                        'Spent this week',
+                        'Spent this month',
                         style: text.bodyMedium!.copyWith(color: muted),
                       ),
                     ),
                     Flexible(
                       child: Text(
-                        week.subtitle,
+                        month.subtitle,
                         textAlign: TextAlign.end,
                         style: text.bodySmall!.copyWith(color: muted),
                       ),
@@ -335,28 +361,43 @@ class _WeekCard extends StatelessWidget {
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: MoneyText(
-                    rm(week.total),
+                    rm(month.total),
                     style: text.displayLarge,
                     color: scheme.onSurface,
                   ),
                 ),
-                if (week.received > Decimal.zero)
+                if (month.received > Decimal.zero)
                   Padding(
                     padding: const EdgeInsets.only(top: 4),
                     child: MoneyText(
-                      '+ ${rm(week.received)} received',
+                      '+ ${rm(month.received)} received',
                       style: text.bodyMedium,
                       color: MoneyColors.of(context).received,
                     ),
                   ),
-                if (week.breakdown.any((b) => b.total > Decimal.zero)) ...[
+                if (limits != null && !limits.isEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 4),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            _budgetLine(limits),
+                            style: text.bodyMedium!.copyWith(color: muted),
+                          ),
+                        ),
+                        if (limits.overCount > 0) _OverCount(limits.overCount),
+                      ],
+                    ),
+                  ),
+                if (month.breakdown.any((b) => b.total > Decimal.zero)) ...[
                   Padding(
                     padding: const EdgeInsets.only(top: 16, bottom: 8),
                     child: ExcludeSemantics(
-                      child: NoteStrip(breakdown: week.breakdown, height: 12),
+                      child: NoteStrip(breakdown: month.breakdown, height: 12),
                     ),
                   ),
-                  ByCategoryList(breakdown: week.breakdown, onPick: onPick),
+                  ByCategoryList(breakdown: month.breakdown, onPick: onPick),
                   Divider(
                     height: 1,
                     thickness: 1,
@@ -395,14 +436,37 @@ class _WeekCard extends StatelessWidget {
   }
 }
 
-/// This month: the total on the right, the money received under it. With budget limits it
-/// says "RM spent of RM limit" (both for the budgeted categories only) and, in red, how many categories are over.
+/// "Budgets: RM spent of RM limit", both for the budgeted categories only.
+String _budgetLine(BudgetMonth b) =>
+    'Budgets: ${rm(b.totalSpent)} of ${rm(b.totalLimit)}';
+
+/// How many categories are over their limit, in red.
+class _OverCount extends StatelessWidget {
+  const _OverCount(this.count);
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Text(
+      '$count over',
+      style: weighted(
+        theme.textTheme.labelLarge!,
+        800,
+      ).copyWith(color: theme.colorScheme.error),
+    );
+  }
+}
+
+/// A week or a month in one row: the total on the right, the money received under it.
+/// With [budget] limits it shows the budgets in place of the dates.
 class _PeriodRow extends StatelessWidget {
   const _PeriodRow(
     this.summary,
-    this.budget,
     this.onTap, {
-    required this.withoutTrip,
+    this.budget,
+    this.withoutTrip = false,
   });
 
   final PeriodSummary summary;
@@ -421,8 +485,7 @@ class _PeriodRow extends StatelessWidget {
       return KobanRow(
         title: summary.title,
         subtitle:
-            '${withoutTrip ? 'Without the trip\n' : ''}'
-            'Budgets: ${rm(limits.totalSpent)} of ${rm(limits.totalLimit)}',
+            '${withoutTrip ? 'Without the trip\n' : ''}${_budgetLine(limits)}',
         trailing: Column(
           crossAxisAlignment: CrossAxisAlignment.end,
           mainAxisSize: MainAxisSize.min,
@@ -432,14 +495,7 @@ class _PeriodRow extends StatelessWidget {
               style: weighted(text.titleMedium!, 700),
               color: scheme.onSurface,
             ),
-            if (limits.overCount > 0)
-              Text(
-                '${limits.overCount} over',
-                style: weighted(
-                  text.labelLarge!,
-                  800,
-                ).copyWith(color: scheme.error),
-              ),
+            if (limits.overCount > 0) _OverCount(limits.overCount),
           ],
         ),
         showChevron: true,
@@ -510,14 +566,24 @@ class _SubscriptionAlertRow extends StatelessWidget {
 
 /// The Check payments row: "2 payments to check", "1 subscription to check",
 /// or "2 payments and 1 subscription to check".
-String _toCheckTitle(int payments, int subscriptions) {
-  final p = payments == 1 ? '1 payment' : '$payments payments';
-  final s = subscriptions == 1
-      ? '1 subscription'
-      : '$subscriptions subscriptions';
-  if (subscriptions == 0) return '$p to check';
-  if (payments == 0) return '$s to check';
-  return '$p and $s to check';
+String _toCheckTitle(
+  int payments,
+  int subscriptions,
+  List<PaybackQuestion> paybacks,
+) {
+  if (payments == 0 && subscriptions == 0 && paybacks.length == 1) {
+    return paybackTitle(paybacks.single);
+  }
+  final parts = [
+    for (final (n, one) in [
+      (payments, 'payment'),
+      (subscriptions, 'subscription'),
+      (paybacks.length, 'payback'),
+    ])
+      if (n > 0) '$n $one${n == 1 ? '' : 's'}',
+  ];
+  final last = parts.removeLast();
+  return '${parts.isEmpty ? '' : '${parts.join(', ')} and '}$last to check';
 }
 
 /// The empty Home after setup: Mon waits.
