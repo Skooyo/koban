@@ -2,10 +2,11 @@ import '../screens/onboarding/onboarding_rules.dart';
 import 'app_services.dart';
 
 /// The page that the app opens by itself when it comes to the front.
-enum AutoOpenTarget { onboarding, paymentApps, checkPayments }
+enum AutoOpenTarget { onboarding, paymentApps }
 
 /// The auto-open rule of 0.1.1 (`ExpenseTrackerNavHost.kt` and `AppViewModel.kt`):
-/// onboarding comes first, then the payment apps picker, then Check payments.
+/// onboarding comes first, then the payment apps picker. Payments to check do not open by themselves:
+/// Home has a row for them.
 class AutoOpen {
   AutoOpen(this._s);
 
@@ -26,9 +27,6 @@ class AutoOpen {
         )) {
       return AutoOpenTarget.onboarding;
     }
-    if (granted && !chosen) return AutoOpenTarget.paymentApps;
-    // A fresh read: payments can arrive while the app is in the background.
-    final waiting = await _s.paymentChecks.visibleCount();
-    return waiting > 0 ? AutoOpenTarget.checkPayments : null;
+    return granted && !chosen ? AutoOpenTarget.paymentApps : null;
   }
 }

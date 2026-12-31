@@ -17,7 +17,7 @@ import '../../ui/currency_sheet.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import 'trip_text.dart';
 
 final _longDay = DateFormat('EEE, d MMM yyyy', 'en_US');
@@ -302,7 +302,7 @@ class _TripFormScreenState extends State<TripFormScreen> {
           top: false,
           child: Column(
             children: [
-              TaskHeader(
+              KobanHeader(
                 title: editing ? 'Edit trip' : 'Start a trip',
                 action: editing
                     ? SceneIconButton(

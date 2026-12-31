@@ -210,6 +210,8 @@ void main() {
       'text':
           'Hi Ali, you owe me RM 30.00:\n'
           '• Kedai Contoh, 13 Nov: RM 14.00\n'
+          '   – Nasi lemak (shared by 2) 10.00\n'
+          '   – Teh ais 4.00\n'
           '• Cash, 13 Nov: RM 20.00\n'
           'Minus what I owe you:\n'
           '• Parking, 13 Nov: RM 4.00\n'
@@ -590,7 +592,7 @@ void main() {
     final sent = device.calls.singleWhere((c) => c.method == 'shareText');
     final args = sent.arguments as Map<Object?, Object?>;
     expect(args['imagePath'], mine.absolute.path);
-    expect((args['text']! as String).split('\n').skip(5), [
+    expect((args['text']! as String).split('\n').skip(7), [
       'You can pay me with this QR.',
       '(from Koban)',
     ]);

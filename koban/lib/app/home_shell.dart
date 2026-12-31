@@ -8,11 +8,10 @@ import '../rules/periods.dart';
 import '../screens/activity/activity_screen.dart';
 import '../screens/groups/groups_screen.dart';
 import '../screens/home/home_screen.dart';
-import '../screens/payment/payment_view_model.dart';
 import '../screens/people/people_screen.dart';
 import '../theme/koban_theme.dart';
 import '../theme/tokens.dart';
-import '../ui/undo_snack_bar.dart';
+import '../ui/add_payment_button.dart';
 import '../update/update_dialog.dart';
 import 'app_services.dart';
 import 'auto_open.dart';
@@ -35,7 +34,7 @@ enum KobanTab {
 /// The 4 tabs over the tab bar. A tab switch shows the new tab at once,
 /// and each tab keeps its state.
 /// After the first frame and each time the app comes to the front, it opens
-/// onboarding, the payment apps picker or Check payments when one is due ([AutoOpen]).
+/// onboarding or the payment apps picker when one is due ([AutoOpen]).
 class HomeShell extends StatefulWidget {
   const HomeShell({super.key, this.autoOpen = true});
 
@@ -127,8 +126,6 @@ class HomeShellState extends State<HomeShell> {
           openOnboarding(context);
         case AutoOpenTarget.paymentApps:
           openPaymentApps(context);
-        case AutoOpenTarget.checkPayments:
-          openCheckPayments(context);
       }
     } catch (e, s) {
       developer.log(
@@ -203,13 +200,8 @@ class HomeShellState extends State<HomeShell> {
     unawaited(openCheckPayments(context, first: id.isEmpty ? null : id));
   }
 
-  Future<void> _editPayment(String id) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final result = await openPaymentEdit(context, id);
-    if (result is PaymentClosed && result.message != null) {
-      showUndoSnackBar(messenger, result.message!, undo: result.undo);
-    }
-  }
+  Future<void> _editPayment(String id) =>
+      showPaymentResult(context, openPaymentEdit(context, id));
 
   /// The tab that shows.
   KobanTab get tab => _tab;
@@ -274,7 +266,7 @@ class HomeShellState extends State<HomeShell> {
 }
 
 /// The floating dark pill of the 4 tabs. Every tab shows its icon with its name under it.
-/// The shown tab is a gold pill.
+/// The shown tab is a light pill, so gold marks only the add button.
 class KobanTabBar extends StatelessWidget {
   const KobanTabBar({
     super.key,
@@ -346,7 +338,7 @@ class _TabItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final scene = SceneColors.of(context);
-    final color = selected ? Color(KobanColors.light.onGold) : scene.onTabBar;
+    final color = selected ? Color(KobanColors.light.ink) : scene.onTabBar;
     Widget icon = Icon(tab.icon, color: color, size: 22);
     if (badge > 0) {
       icon = Badge(label: Text('$badge'), child: icon);
@@ -356,7 +348,7 @@ class _TabItem extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 52),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: ShapeDecoration(
-        color: selected ? MoneyColors.of(context).gold : null,
+        color: selected ? scene.onTabBar : null,
         shape: const StadiumBorder(),
       ),
       child: Column(
@@ -368,7 +360,10 @@ class _TabItem extends StatelessWidget {
             tab.label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.labelMedium!.copyWith(color: color),
+            style: weighted(
+              theme.textTheme.labelMedium!,
+              700,
+            ).copyWith(color: color),
           ),
         ],
       ),

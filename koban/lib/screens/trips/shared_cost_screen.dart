@@ -12,7 +12,7 @@ import '../../ui/date_labels.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../payment/category_sheet.dart';
 import '../payment/payment_view_model.dart' show PaymentClosed;
 
@@ -164,7 +164,7 @@ class _SharedCostScreenState extends State<SharedCostScreen> {
           top: false,
           child: Column(
             children: [
-              TaskHeader(
+              KobanHeader(
                 title: payback
                     ? 'Paid back'
                     : _cost == null

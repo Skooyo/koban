@@ -4,39 +4,13 @@ import '../../app/app_services.dart';
 import '../../app/routes.dart';
 import '../../online/group_repository.dart';
 import '../../theme/koban_theme.dart';
-import '../../theme/mon.dart';
 import '../../theme/tokens.dart';
 import '../../ui/kit.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import 'group_dialogs.dart';
 import 'groups_view_model.dart';
 
 const _tall = Size(0, 48);
-
-({MonFace face, String line, String? detail}) _monSay(
-  GroupsState state, {
-  required bool signedIn,
-}) {
-  if (!state.online) {
-    return (
-      face: MonFace.worry,
-      line: 'Online features are off',
-      detail: 'Groups need online features. While they are off, Koban makes no network calls.',
-    );
-  }
-  if (!signedIn) {
-    return (
-      face: MonFace.worry,
-      line: 'Sign in to see your groups.',
-      detail: null,
-    );
-  }
-  return (
-    face: MonFace.idle,
-    line: 'Nobody sees your shops.',
-    detail: 'Only totals and budgets are shared.',
-  );
-}
 
 /// The Groups tab: Online features off, the sign-in page or the groups list,
 /// and the Account menu. A port of the 0.1.1 `GroupsScreen.kt` `GroupsScreen`.
@@ -265,13 +239,10 @@ class _GroupsScreenState extends State<GroupsScreen> {
           });
         }
         final scheme = Theme.of(context).colorScheme;
-        final say = _monSay(state, signedIn: signedIn);
-        final band = SceneBand(
+        final header = KobanHeader(
           title: 'Groups',
-          face: say.face,
-          line: say.line,
-          detail: say.detail,
-          onCoins: signedIn,
+          back: false,
+          detail: signedIn ? 'Members see only totals and budgets.' : null,
           action: signedIn
               ? PopupMenuButton<VoidCallback>(
                   tooltip: 'Account',
@@ -301,13 +272,13 @@ class _GroupsScreenState extends State<GroupsScreen> {
                 )
               : null,
         );
-        if (signedIn) return _groups(context, vm, state, band);
+        if (signedIn) return _groups(context, vm, state, header);
         return ListView(
           padding: EdgeInsets.zero,
           children: [
-            band,
+            header,
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               child: !state.online
                   ? _OnlineOff(onTurnOn: () => vm.setOnline(true))
                   : ValueListenableBuilder(
@@ -332,7 +303,7 @@ class _GroupsScreenState extends State<GroupsScreen> {
     BuildContext context,
     GroupsViewModel vm,
     GroupsState state,
-    Widget band,
+    Widget header,
   ) {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
@@ -447,9 +418,9 @@ class _GroupsScreenState extends State<GroupsScreen> {
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.zero,
             children: [
-              band,
+              header,
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   spacing: 12,
@@ -505,10 +476,24 @@ class _OnlineOff extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FilledButton(
-      onPressed: onTurnOn,
-      style: FilledButton.styleFrom(minimumSize: _tall),
-      child: const Text('Turn on online features'),
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('Online features are off', style: theme.textTheme.titleMedium),
+        Text(
+          'Groups need online features. While they are off, Koban makes no network calls.',
+          style: theme.textTheme.bodyMedium!.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+        ),
+        const SizedBox(height: 16),
+        FilledButton(
+          onPressed: onTurnOn,
+          style: FilledButton.styleFrom(minimumSize: _tall),
+          child: const Text('Turn on online features'),
+        ),
+      ],
     );
   }
 }

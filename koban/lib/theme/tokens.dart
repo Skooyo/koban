@@ -27,11 +27,8 @@ class KobanPalette {
     required this.catFun,
     required this.catCustom,
     required this.catOther,
-    required this.coinRim,
     required this.coinShade,
-    required this.coinShine,
     required this.sceneBand,
-    required this.sceneGround,
     required this.tabBar,
     required this.onTabBar,
   });
@@ -60,13 +57,10 @@ class KobanPalette {
   final int catFun;
   final int catCustom;
   final int catOther;
-  final int coinRim;
   final int coinShade;
-  final int coinShine;
 
-  /// The scene band at the top of a screen, and the ground strip at its foot.
+  /// The header at the top of a screen.
   final int sceneBand;
-  final int sceneGround;
 
   /// The floating pill tab bar and its inactive icons.
   final int tabBar;
@@ -99,11 +93,8 @@ class KobanColors {
     catFun: 0xFFA8D45A,
     catCustom: 0xFF8C9EFF,
     catOther: 0xFF8A96A8,
-    coinRim: 0xFFD9AE35,
     coinShade: 0xFFC99A22,
-    coinShine: 0xFFFFF3C4,
     sceneBand: 0xFF17302F,
-    sceneGround: 0xFF12403C,
     // One step lighter than the page, so the pill shows on night.
     tabBar: 0xFF2B3957,
     onTabBar: 0xFFEDF0F7,
@@ -132,11 +123,8 @@ class KobanColors {
     catFun: 0xFF6E9A12,
     catCustom: 0xFF4C5FD5,
     catOther: 0xFF6B7686,
-    coinRim: 0xFFD9AE35,
     coinShade: 0xFFC99A22,
-    coinShine: 0xFFFFF3C4,
     sceneBand: 0xFFCFE9E6,
-    sceneGround: 0xFFA8D4CF,
     tabBar: 0xFF161D2B,
     onTabBar: 0xFFEDF0F7,
   );

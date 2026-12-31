@@ -12,7 +12,7 @@ import '../../data/user_error.dart';
 import '../../ui/category_donut.dart';
 import '../../ui/kit.dart';
 import '../../ui/payment_row.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../../ui/undo_snack_bar.dart';
 import '../payment/payment_view_model.dart';
 import 'shared_section.dart';
@@ -80,7 +80,7 @@ class _TripScreenState extends State<TripScreen> {
       return Scaffold(
         body: Column(
           children: [
-            TaskHeader(
+            KobanHeader(
               title: summary?.trip.title ?? 'Trip',
               action: summary == null || !canEdit
                   ? null

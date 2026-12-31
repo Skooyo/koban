@@ -9,7 +9,6 @@ import 'package:koban/data/split_repository.dart';
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:koban/screens/people/people_screen.dart';
 import 'package:koban/theme/koban_theme.dart';
-import 'package:koban/theme/mon.dart';
 import 'package:koban/screens/person/person_screen.dart';
 import 'package:koban/ui/kit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -287,9 +286,10 @@ void main() {
     final s = await testServices();
     await openPeople(tester, s);
 
-    expect(find.text('No people yet.'), findsOneWidget);
-    expect(find.text('Add someone, or split a bill to start.'), findsOneWidget);
-    expect(find.byType(Mon), findsOneWidget);
+    expect(
+      find.text('No people yet. Add someone, or split a bill to start.'),
+      findsOneWidget,
+    );
     // No people: nothing to search.
     expect(find.widgetWithText(TextField, 'Search people'), findsNothing);
     expect(find.text('Nobody matches that search.'), findsNothing);

@@ -4,9 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_services.dart';
 import '../../app/routes.dart';
 import '../../theme/koban_theme.dart';
-import '../../theme/mon.dart';
 import '../../ui/kit.dart';
-import '../../ui/scene_band.dart';
+import '../../theme/coin.dart';
+import '../../ui/header.dart';
 import '../payment_apps/payment_apps_screen.dart';
 import 'onboarding_rules.dart';
 import 'onboarding_view_model.dart';
@@ -116,25 +116,17 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   ) {
     final number = OnboardingRules.stepNumber(step);
     final s = AppScope.of(context);
-    final (face, line, detail) = _mon(step, vm);
     return Scaffold(
       body: Column(
         children: [
-          SceneBand(
+          const KobanHeader(
             title: 'Set up Koban',
-            face: face,
-            line: line,
-            detail: detail,
-            compact: true,
+            back: false,
+            leading: KobanCoin(height: 34),
           ),
           Expanded(
             child: SingleChildScrollView(
-              padding: const EdgeInsets.fromLTRB(
-                20,
-                SceneBand.overlap + 16,
-                20,
-                16,
-              ),
+              padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 16,
@@ -224,39 +216,6 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
       ),
     );
   }
-
-  (MonFace, String, String?) _mon(
-    OnboardingStep step,
-    OnboardingViewModel vm,
-  ) => switch (step) {
-    OnboardingStep.welcome => (MonFace.idle, 'Hello. I count the money.', null),
-    OnboardingStep.access => (
-      MonFace.idle,
-      'I need to see your notifications.',
-      'Only the payment ones.',
-    ),
-    OnboardingStep.blocked => (
-      MonFace.worry,
-      'Android said no. Fixable.',
-      null,
-    ),
-    OnboardingStep.running => (
-      MonFace.idle,
-      'Keep me awake. I keep counting.',
-      null,
-    ),
-    OnboardingStep.ready when vm.listensToNoApp => (
-      MonFace.worry,
-      'I have nothing to listen to.',
-      null,
-    ),
-    OnboardingStep.ready => (
-      MonFace.happy,
-      'Ready. Go pay for something.',
-      null,
-    ),
-    OnboardingStep.apps => (MonFace.idle, '', null),
-  };
 
   TextStyle _small(BuildContext context) {
     final theme = Theme.of(context);

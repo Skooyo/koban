@@ -34,8 +34,13 @@ class TripCard extends StatelessWidget {
   /// Opens the page of the trip. Null on that page.
   final VoidCallback? onOpen;
 
-  /// Null hides the line.
+  /// Null hides Today and A day. Only for a trip that is on.
   final Decimal? spentToday;
+
+  Decimal get _perDay =>
+      (summary.total / Decimal.fromInt(summary.trip.dayNumber(now))).toDecimal(
+        scaleOnInfinitePrecision: 4,
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -93,18 +98,13 @@ class TripCard extends StatelessWidget {
           if (today != null) ...[
             if (summary.breakdown.isNotEmpty)
               Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Row(
-                children: [
-                  Expanded(child: Text('Spent today', style: muted)),
-                  MoneyText(
-                    rm(today),
-                    style: weighted(text.titleMedium!, 700),
-                    color: scheme.onSurface,
-                  ),
-                ],
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: MoneyStat('Today', today)),
+                const SizedBox(width: 16),
+                Expanded(child: MoneyStat('A day', _perDay)),
+              ],
             ),
           ],
         ],

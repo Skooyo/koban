@@ -4,6 +4,7 @@ import 'package:koban/app/app_services.dart';
 import 'package:koban/app/home_shell.dart';
 import 'package:koban/capture/listener_control.dart';
 import 'package:koban/data/legacy_import.dart';
+import 'package:koban/rules/receipt_rules.dart';
 import 'package:koban/rules/types.dart';
 import 'package:koban/theme/koban_theme.dart';
 import 'package:material_ui/material_ui.dart';
@@ -59,21 +60,14 @@ void main() {
     await pumpHome(tester, s);
     for (final t in [
       'Fri, 13 Nov',
-      'Spent today',
+      'Today',
       'RM 12.50',
       'Spent this month',
       'November 2026',
       'This week',
-      'Mon 9 Nov – Sun 15 Nov',
     ]) {
       expect(find.text(t), findsWidgets, reason: t);
     }
-  });
-
-  testWidgets('with no payment today Home says so', (tester) async {
-    await pumpHome(tester, await testServices());
-    expect(find.text('No payments yet today.'), findsOneWidget);
-    expect(find.text('RM 0.00'), findsNWidgets(2));
   });
 
   testWidgets('money received today shows under the total', (tester) async {
@@ -86,9 +80,8 @@ void main() {
     );
     await pumpHome(tester, s);
     expect(find.text('+ RM 50.00 received'), findsOneWidget);
-    expect(find.text('No payments yet today.'), findsNothing);
-    // The week row and the payment row.
-    expect(find.text('+ RM 50.00'), findsNWidgets(2));
+    // The payment row.
+    expect(find.text('+ RM 50.00'), findsOneWidget);
   });
 
   testWidgets(
@@ -244,11 +237,11 @@ void main() {
     expect(find.text('Found by Koban, not saved yet'), findsOneWidget);
   });
 
-  testWidgets('a tap on Spent today opens the month', (tester) async {
+  testWidgets('a tap on Today opens the month', (tester) async {
     final s = await testServices();
     await pay(s, '12.50', DateTime(2026, 11, 13, 9));
     await pumpHome(tester, s);
-    await tester.tap(find.text('Spent today'));
+    await tester.tap(find.text('Today'));
     await tester.pump();
     expect(s.activitySelection.value.weekStart, isNull);
     expect(
@@ -257,12 +250,12 @@ void main() {
     );
   });
 
-  testWidgets('Add payment saves a payment and Home says Payment saved', (
-    tester,
-  ) async {
+  testWidgets('a payment typed from the + list shows on Home', (tester) async {
     final s = await testServices();
     await pumpHome(tester, s);
-    await tester.tap(find.text('Add payment'));
+    await tester.tap(find.byTooltip('Add payment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Type it'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).first, '1250');
     await tester.pump();
@@ -270,7 +263,85 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Payment saved'), findsOneWidget);
     expect(find.text('RM 12.50'), findsWidgets);
-    expect(find.text('No payments yet today.'), findsNothing);
+  });
+
+  testWidgets('a scanned receipt fills the form, and Save payment saves it', (
+    tester,
+  ) async {
+    final s = await testServices(
+      photos: FakeReceiptPhotos(['/scan.jpg']),
+      ocr: FakeReceiptOcr({
+        '/scan.jpg': [
+          const OcrLine('KEDAI KOPI CONTOH', 0, 0, 300, 20),
+          const OcrLine('Nasi lemak 20.00', 0, 80, 300, 100),
+          const OcrLine('Teh ais 4.00', 0, 120, 300, 140),
+          const OcrLine('TOTAL 24.00', 0, 160, 300, 180),
+        ],
+      }),
+    );
+    await pumpHome(tester, s);
+    await tester.tap(find.byTooltip('Add payment'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Scan a receipt'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Filled in from the receipt. Check the amount.'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Save payment'));
+    await tester.pumpAndSettle();
+    expect(find.text('Payment saved'), findsOneWidget);
+    final saved = await s.db.select(s.db.expenses).getSingle();
+    expect(saved.amount, Decimal.parse('24.00'));
+    expect(saved.merchant, 'KEDAI KOPI CONTOH');
+  });
+
+  testWidgets(
+    'a receipt that cannot be read says so, and a cancel does nothing',
+    (tester) async {
+      final photos = FakeReceiptPhotos([null, '/blank.jpg']);
+      await pumpHome(tester, await testServices(photos: photos));
+      Future<void> scan() async {
+        await tester.tap(find.byTooltip('Add payment'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Scan a receipt'));
+        await tester.pumpAndSettle();
+      }
+
+      await scan();
+      expect(find.text('Save payment'), findsNothing);
+      await scan();
+      expect(
+        find.text('Could not read this receipt. Type the amount.'),
+        findsOneWidget,
+      );
+      expect(photos.scans, 2);
+    },
+  );
+
+  testWidgets('the + list has equal rows, and x and Back close it', (
+    tester,
+  ) async {
+    await pumpHome(tester, await testServices(), textScale: 1.3);
+    Finder row(String t) =>
+        find.ancestor(of: find.text(t), matching: find.byType(InkWell)).first;
+    final add = tester.getRect(find.byTooltip('Add payment'));
+    await tester.tap(find.byTooltip('Add payment'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.getSize(row('Scan a receipt')),
+      tester.getSize(row('Type it')),
+    );
+    expect(tester.getRect(find.byTooltip('Close')), add);
+    await tester.tap(find.byTooltip('Close'));
+    await tester.pumpAndSettle();
+    expect(find.text('Type it'), findsNothing);
+    await tester.tap(find.byTooltip('Add payment'));
+    await tester.pumpAndSettle();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('Type it'), findsNothing);
+    expect(find.text('Spent this month'), findsOneWidget);
   });
 
   testWidgets('a resume reads the access again', (tester) async {
@@ -284,7 +355,7 @@ void main() {
     expect(find.text('Tracking is off'), findsNothing);
   });
 
-  testWidgets('Mon says Tracking on in the bubble, and no card', (
+  testWidgets('the header says Tracking on, and there is no card', (
     tester,
   ) async {
     await pumpHome(tester, await testServices());
@@ -292,7 +363,7 @@ void main() {
     expect(find.text('Turn on'), findsNothing);
   });
 
-  testWidgets('the payments to check row comes before the month card', (
+  testWidgets('the payments to check row comes after the month card', (
     tester,
   ) async {
     final s = await testServices();
@@ -300,7 +371,7 @@ void main() {
     await pumpHome(tester, s);
     expect(
       tester.getTopLeft(find.text('3 payments to check')).dy,
-      lessThan(tester.getTopLeft(find.text('Spent this month')).dy),
+      greaterThan(tester.getTopLeft(find.text('Spent this month')).dy),
     );
     expect(find.textContaining(' to check'), findsOneWidget);
   });
@@ -320,7 +391,7 @@ void main() {
     await s.budgets.setLimit('food', Decimal.parse('100'));
     await pumpHome(tester, s);
     expect(find.text('Budgets: RM 120.00 of RM 100.00'), findsOneWidget);
-    // The month total stays: on the card, today, and the week row.
+    // The month total stays: on the card, today, and this week.
     expect(find.text('RM 150.00'), findsNWidgets(3));
     final over = find.text('1 over');
     expect(over, findsOneWidget);
@@ -381,23 +452,5 @@ void main() {
     await pay(s, '12.50', DateTime(2026, 11, 13, 9));
     await pumpHome(tester, s, textScale: 1.3);
     expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('the Add payment label has the gold button text color', (
-    tester,
-  ) async {
-    await pumpHome(tester, await testServices());
-    final label = find.text('Add payment');
-    final color = tester
-        .widget<RichText>(
-          find.descendant(of: label, matching: find.byType(RichText)),
-        )
-        .text
-        .style!
-        .color;
-    expect(
-      color,
-      Theme.of(tester.element(label)).floatingActionButtonTheme.foregroundColor,
-    );
   });
 }

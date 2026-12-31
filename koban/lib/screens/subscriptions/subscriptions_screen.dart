@@ -9,7 +9,7 @@ import '../../theme/koban_theme.dart';
 import '../../ui/date_labels.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import 'subscription_text.dart';
 import 'subscriptions_view_model.dart';
 
@@ -56,7 +56,7 @@ class _SubscriptionsScreenState extends State<SubscriptionsScreen> {
         builder: (context, _) => ListView(
           padding: const EdgeInsets.only(bottom: 112),
           children: [
-            const TaskHeader(title: 'Subscriptions'),
+            const KobanHeader(title: 'Subscriptions'),
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
               child: _body(context, vm),

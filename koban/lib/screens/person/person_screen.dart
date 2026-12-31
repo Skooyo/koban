@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
+import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
@@ -8,14 +9,16 @@ import '../../app/routes.dart';
 import '../../data/database.dart';
 import '../../data/people_repository.dart';
 import '../../data/qr_store.dart';
+import '../../data/split_breakdown.dart';
 import '../../data/split_repository.dart';
+import '../../rules/amount_formatter.dart';
 import '../../rules/people_math.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/date_labels.dart';
 import '../../ui/kit.dart';
 import '../../theme/tokens.dart';
 import '../../ui/money.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../../ui/sheets.dart';
 import '../../ui/undo_snack_bar.dart';
 import '../check/payback_card.dart';
@@ -231,7 +234,7 @@ class PersonScreenState extends State<PersonScreen> {
           body: ListView(
             padding: EdgeInsets.zero,
             children: [
-              TaskHeader(title: name, action: edit),
+              KobanHeader(title: name, action: edit),
               if (detail != null)
                 _content(context, vm, detail)
               else if (vm.loadError case final error?)
@@ -405,13 +408,27 @@ class PersonScreenState extends State<PersonScreen> {
     final balance = d.balance;
     if (balance is! PaysYou) return;
     final qr = _vm!.myQrPath;
+    final s = AppScope.of(context);
     try {
-      await AppScope.of(context).device.shareText(
+      final had = <String, List<(String, Decimal)>>{};
+      for (final v in d.owedToMe) {
+        if (v.manual) continue;
+        final draft = await s.splits.loadDraft(v.debt.billId);
+        if (draft == null) continue;
+        for (final p in breakdownOf(draft)) {
+          if (p.id == d.person.id) had[v.debt.id] = p.lines;
+        }
+      }
+      await s.device.shareText(
         [
           'Hi ${d.person.name}, you owe me ${rm(balance.amount)}:',
-          for (final v in d.owedToMe)
+          for (final v in d.owedToMe) ...[
             '• ${v.billMerchant ?? 'Split'}, ${personDate(v.billTime)}: '
                 '${rm(v.debt.amount)}',
+            for (final (label, amount)
+                in had[v.debt.id] ?? const <(String, Decimal)>[])
+              '   – $label ${AmountFormatter.formatGrouped(amount)}',
+          ],
           if (d.iOwe.isNotEmpty) 'Minus what I owe you:',
           for (final i in d.iOwe)
             '• ${i.description}, ${personDate(i.itemDate)}: ${rm(i.amount)}',

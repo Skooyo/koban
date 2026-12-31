@@ -132,27 +132,23 @@ class MoneyColors extends ThemeExtension<MoneyColors> {
   }
 }
 
-/// The colors of the Mon's desk look: the scene band and the pill tab bar.
+/// The colors of the header and the pill tab bar.
 @immutable
 class SceneColors extends ThemeExtension<SceneColors> {
   const SceneColors({
     required this.band,
-    required this.ground,
     required this.tabBar,
     required this.onTabBar,
   });
 
   SceneColors.fromPalette(KobanPalette p)
     : band = Color(p.sceneBand),
-      ground = Color(p.sceneGround),
       tabBar = Color(p.tabBar),
       onTabBar = Color(p.onTabBar);
 
-  /// The band behind the title, Mon and the speech bubble. Text on it uses onSurface.
+  /// The header behind the title. Text on it uses onSurface.
   final Color band;
 
-  /// The strip at the foot of the band that Mon and the coins stand on.
-  final Color ground;
   final Color tabBar;
 
   /// The icons of the inactive tabs.
@@ -164,12 +160,10 @@ class SceneColors extends ThemeExtension<SceneColors> {
   @override
   SceneColors copyWith({
     Color? band,
-    Color? ground,
     Color? tabBar,
     Color? onTabBar,
   }) => SceneColors(
     band: band ?? this.band,
-    ground: ground ?? this.ground,
     tabBar: tabBar ?? this.tabBar,
     onTabBar: onTabBar ?? this.onTabBar,
   );
@@ -180,7 +174,6 @@ class SceneColors extends ThemeExtension<SceneColors> {
     Color l(Color a, Color b) => Color.lerp(a, b, t)!;
     return SceneColors(
       band: l(band, other.band),
-      ground: l(ground, other.ground),
       tabBar: l(tabBar, other.tabBar),
       onTabBar: l(onTabBar, other.onTabBar),
     );
@@ -332,7 +325,7 @@ ThemeData kobanTheme(Brightness brightness) {
     shape: WidgetStatePropertyAll(stadium),
     minimumSize: minHeight,
   );
-  // The one gold action of a page is gold in both themes, as in the Mon's desk look.
+  // The one gold action of a page is gold in both themes.
   final gold = Color(p.gold);
   final onGold = Color(p.onGold);
   final cardShape = RoundedRectangleBorder(
@@ -357,7 +350,15 @@ ThemeData kobanTheme(Brightness brightness) {
     floatingActionButtonTheme: FloatingActionButtonThemeData(
       backgroundColor: gold,
       foregroundColor: onGold,
-      shape: const StadiumBorder(),
+      // Gold on the light page is 1.5:1, so the edge shows where the button is.
+      shape: StadiumBorder(
+        side: BorderSide(
+          color: Color(
+            dark ? KobanColors.dark.goldText : KobanColors.light.goldText,
+          ),
+          width: 1.5,
+        ),
+      ),
       elevation: 0,
       focusElevation: 0,
       hoverElevation: 0,
@@ -373,9 +374,9 @@ ThemeData kobanTheme(Brightness brightness) {
         borderRadius: BorderRadius.circular(KobanRadius.r12),
       ),
       behavior: SnackBarBehavior.floating,
-      // The tab pages put the "Add ..." button 16 up from the tab bar. It is 56 high,
+      // The tab pages put the add button 16 up from the tab bar. It is 64 high,
       // so the snackbar floats 16 above it and never covers it.
-      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 88),
+      insetPadding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
     ),
     dialogTheme: DialogThemeData(
       shape: RoundedRectangleBorder(

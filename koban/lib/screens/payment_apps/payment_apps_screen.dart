@@ -1,9 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
-import '../../theme/mon.dart';
 import '../../ui/kit.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import 'payment_apps_view_model.dart';
 
 /// Pick which installed apps Koban listens to. Save with none ticked is allowed.
@@ -77,24 +76,21 @@ class _PaymentAppsScreenState extends State<PaymentAppsScreen> {
                 child: ListView(
                   padding: EdgeInsets.zero,
                   children: [
-                    const SceneBand(
-                      title: 'Payment apps',
-                      back: true,
-                      compact: true,
-                      face: MonFace.idle,
-                      line: 'Pick the apps I listen to.',
-                      detail: 'Koban reads notifications only from the apps you tick.',
-                    ),
+                    const KobanHeader(title: 'Payment apps'),
                     if (widget.progress != null)
                       Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          20,
-                          SceneBand.overlap + 16,
-                          20,
-                          16,
-                        ),
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
                         child: widget.progress,
                       ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+                      child: Text(
+                        'Koban reads notifications only from the apps you tick.',
+                        style: text.bodyLarge!.copyWith(
+                          color: scheme.onSurface,
+                        ),
+                      ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                       child: TextField(

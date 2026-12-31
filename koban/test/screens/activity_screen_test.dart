@@ -6,11 +6,10 @@ import 'package:koban/rules/periods.dart';
 import 'package:koban/screens/activity/activity_view_model.dart';
 import 'package:koban/rules/types.dart';
 import 'package:koban/screens/activity/activity_screen.dart';
-import 'package:koban/theme/mon.dart';
 import 'package:koban/theme/koban_theme.dart';
 import 'package:koban/ui/kit.dart';
 import 'package:koban/ui/money.dart';
-import 'package:koban/ui/scene_band.dart';
+import 'package:koban/ui/header.dart';
 import 'package:koban/screens/activity/activity_day.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -57,7 +56,10 @@ Future<void> pumpActivity(
   await tester.pumpAndSettle();
   if (!day) {
     await tester.tap(
-      find.descendant(of: find.byType(SceneBand), matching: find.text('Month')),
+      find.descendant(
+        of: find.byType(KobanHeader),
+        matching: find.text('Month'),
+      ),
     );
     await tester.pumpAndSettle();
   }
@@ -138,7 +140,6 @@ void main() {
       find.text('Add one, or turn on tracking to find them.'),
       findsOneWidget,
     );
-    expect(find.byType(Mon), findsOneWidget);
     expect(find.text('Clear filter'), findsNothing);
     await tester.tap(find.text('9 Nov – 15 Nov'));
     await tester.pumpAndSettle();
@@ -290,7 +291,6 @@ void main() {
         Theme.of(context).colorScheme.error,
         colors.purple,
       ]);
-      expect(find.text('Transport is over its limit.'), findsOneWidget);
 
       // A week has no budget bar: the limit is for the month.
       await tester.tap(find.text('9 Nov – 15 Nov'));
@@ -550,7 +550,6 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Clear the filter to see all payments.'), findsOneWidget);
-    expect(find.byType(Mon), findsOneWidget);
     await tester.tap(find.text('Clear filter'));
     await tester.pumpAndSettle();
     expect(find.text('RESTORAN CONTOH'), findsOneWidget);
@@ -595,7 +594,9 @@ void main() {
 
   testWidgets('Add payment opens the payment sheet', (tester) async {
     await pumpActivity(tester, await testServices());
-    await tester.tap(inActivity(find.text('Add payment')));
+    await tester.tap(inActivity(find.byTooltip('Add payment')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Type it'));
     await tester.pumpAndSettle();
     expect(find.text('Save payment'), findsOneWidget);
   });
@@ -768,7 +769,6 @@ void main() {
       );
       expect(find.text('RM 25.50 above your daily average'), findsOneWidget);
       expect(find.text('+ RM 50.00 received'), findsOneWidget);
-      expect(find.text('A big day.'), findsOneWidget);
       expect(find.text('3 payments'), findsOneWidget);
       expect(find.text('Grab'), findsOneWidget);
       expect(find.text('Kedai Ali'), findsNothing);
@@ -796,7 +796,6 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Wed, 11 Nov'), findsOneWidget);
       expect(find.text('No payments on this day.'), findsOneWidget);
-      expect(find.text('Nothing spent this day.'), findsOneWidget);
       semantics.dispose();
     });
 
@@ -814,7 +813,6 @@ void main() {
       );
       expect(find.text('Out of RM 30.50 that day'), findsOneWidget);
       expect(find.text('Transport, this week so far'), findsOneWidget);
-      expect(find.text('Only Transport.'), findsOneWidget);
       expect(find.text('1 Transport payment'), findsOneWidget);
       expect(find.text('Mamak Corner'), findsNothing);
 

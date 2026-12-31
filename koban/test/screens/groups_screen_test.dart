@@ -187,7 +187,6 @@ void main() {
     final s = await open(stored: false);
     await showGroups(tester, s);
 
-    expect(find.text('Sign in to see your groups.'), findsOneWidget);
     expect(find.text('Compare spending with friends'), findsOneWidget);
     expect(
       find.text(

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:koban/ui/scene_band.dart';
+import 'package:koban/ui/header.dart';
 import 'package:koban/app/home_shell.dart';
 import 'package:koban/app/koban_app.dart';
 import 'package:koban/app/routes.dart';
@@ -142,7 +142,10 @@ void main() {
     );
     await settle(tester);
     await tester.tap(
-      find.descendant(of: find.byType(SceneBand), matching: find.text('Month')),
+      find.descendant(
+        of: find.byType(KobanHeader),
+        matching: find.text('Month'),
+      ),
     );
     await settle(tester);
     final button = find.ancestor(

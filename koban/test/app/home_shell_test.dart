@@ -4,7 +4,7 @@ import 'package:koban/rules/types.dart';
 import 'package:koban/screens/groups/groups_screen.dart';
 import 'package:koban/screens/home/home_screen.dart';
 import 'package:koban/app/home_shell.dart';
-import 'package:koban/ui/scene_band.dart';
+import 'package:koban/ui/header.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/harness.dart';
@@ -127,7 +127,7 @@ void main() {
       // The real Activity tab shows in the same frame, with no settle.
       expect(
         find.descendant(
-          of: find.byType(SceneBand),
+          of: find.byType(KobanHeader),
           matching: find.text('Activity'),
         ),
         findsOneWidget,

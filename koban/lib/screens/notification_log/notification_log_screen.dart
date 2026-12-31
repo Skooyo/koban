@@ -6,10 +6,9 @@ import '../../capture/capture_host.dart';
 import '../../capture/listener_control.dart';
 import '../../rules/card_mask.dart';
 import '../../theme/koban_theme.dart';
-import '../../theme/mon.dart';
 import '../../theme/tokens.dart';
 import '../../ui/date_labels.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../../ui/undo_snack_bar.dart';
 import 'notification_log_view_model.dart';
 
@@ -75,17 +74,12 @@ class _NotificationLogScreenState extends State<NotificationLogScreen> {
       listenable: vm,
       builder: (context, _) {
         final shown = vm.shown;
-        final healthy = vm.isAccessGranted && vm.isConnected;
         return Scaffold(
           body: ListView(
             padding: EdgeInsets.zero,
             children: [
-              SceneBand(
+              KobanHeader(
                 title: 'Notification log',
-                back: true,
-                compact: true,
-                face: healthy ? MonFace.happy : MonFace.worry,
-                line: healthy ? 'I am listening.' : 'I hear nothing.',
                 action: SceneIconButton(
                   icon: Icons.refresh,
                   tooltip: 'Refresh',
@@ -93,7 +87,7 @@ class _NotificationLogScreenState extends State<NotificationLogScreen> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [

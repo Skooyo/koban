@@ -279,58 +279,55 @@ void main() {
     expect(SplitEditorViewModel.difference(far), d('0.06'));
   });
 
-  test(
-    'rate charges on a payment save the charges in RM',
-    () async {
-      final s = await testServices();
-      final id = await addPayment(s, amount: '86.40');
-      final vm = await open(s, expenseId: id);
-      vm.addPerson('Ali');
-      vm.next();
-      vm.typeItemsInstead();
-      final aliId = vm.state.people.single.id;
-      vm.addItem(
-        name: 'Nasi kandar',
-        quantity: 2,
-        price: d('25.00'),
-        sharedBy: {meId, aliId},
-      );
-      vm.addItem(
-        name: 'Teh tarik',
-        quantity: 3,
-        price: d('8.10'),
-        sharedBy: {aliId},
-      );
-      vm.setService(const RateCharge(10));
-      vm.setTax(const RateCharge(6));
-      // 86.40 over 1.16 is a subtotal of 74.48. The items have 33.10 of it.
-      expect(SplitEditorViewModel.missingItemsOf(vm.state), d('41.38'));
+  test('rate charges on a payment save the charges in RM', () async {
+    final s = await testServices();
+    final id = await addPayment(s, amount: '86.40');
+    final vm = await open(s, expenseId: id);
+    vm.addPerson('Ali');
+    vm.next();
+    vm.typeItemsInstead();
+    final aliId = vm.state.people.single.id;
+    vm.addItem(
+      name: 'Nasi kandar',
+      quantity: 2,
+      price: d('25.00'),
+      sharedBy: {meId, aliId},
+    );
+    vm.addItem(
+      name: 'Teh tarik',
+      quantity: 3,
+      price: d('8.10'),
+      sharedBy: {aliId},
+    );
+    vm.setService(const RateCharge(10));
+    vm.setTax(const RateCharge(6));
+    // 86.40 over 1.16 is a subtotal of 74.48. The items have 33.10 of it.
+    expect(SplitEditorViewModel.missingItemsOf(vm.state), d('41.38'));
 
-      vm.addItem(
-        name: 'The rest',
-        quantity: 1,
-        price: d('41.38'),
-        sharedBy: {meId, aliId},
-      );
+    vm.addItem(
+      name: 'The rest',
+      quantity: 1,
+      price: d('41.38'),
+      sharedBy: {meId, aliId},
+    );
 
-      expect(SplitEditorViewModel.missingItemsOf(vm.state), d('0.00'));
-      expect(SplitEditorViewModel.totalOf(vm.state), d('86.40'));
-      vm.next();
-      expect(vm.state.step, SplitStep.summary);
-      await vm.done();
-      final bill = (await s.db.select(s.db.splitBills).get()).single;
-      expect(
-        (bill.serviceCharge, bill.tax, bill.rounding),
-        (d('7.45'), d('4.47'), d('0.00')),
-      );
-      expect((await s.expenses.getById(id))!.countedAmount, d('38.50'));
-    },
-  );
+    expect(SplitEditorViewModel.missingItemsOf(vm.state), d('0.00'));
+    expect(SplitEditorViewModel.totalOf(vm.state), d('86.40'));
+    vm.next();
+    expect(vm.state.step, SplitStep.summary);
+    await vm.done();
+    final bill = (await s.db.select(s.db.splitBills).get()).single;
+    expect(
+      (bill.serviceCharge, bill.tax, bill.rounding),
+      (d('7.45'), d('4.47'), d('0.00')),
+    );
+    expect((await s.expenses.getById(id))!.countedAmount, d('38.50'));
+  });
 
   test('the summary lines list the others first and Me last', () {
-    expect(SplitEditorViewModel.summaryLines(draft()), [
-      ('Ali', d('14.00')),
-      ('Me', d('10.00')),
+    expect(SplitEditorViewModel.shareLines(draft()), [
+      ('ali', 'Ali', d('14.00')),
+      (meId, 'Me', d('10.00')),
     ]);
     final unassigned = draft().copyWith(
       items: [
@@ -338,17 +335,30 @@ void main() {
         draft().items.last.copyWith(sharedBy: {}),
       ],
     );
-    expect(SplitEditorViewModel.summaryLines(unassigned), null);
+    expect(SplitEditorViewModel.shareLines(unassigned), null);
+    expect(SplitEditorViewModel.shareText(unassigned), null);
   });
 
-  test('the share text has the place, the date, each share and the total', () {
-    expect(
-      SplitEditorViewModel.shareText(draft()),
-      'Kedai Contoh, 13 Nov 2026\nAli: RM 14.00\nMe: RM 10.00\nTotal: RM 24.00',
+  test('a split with no real items sends only the shares and the total', () {
+    final evenly = draft().copyWith(
+      items: [draft().items.first.copyWith(name: 'Kedai Contoh')],
     );
     expect(
-      SplitEditorViewModel.shareText(draft().copyWith(merchant: ' ')),
-      'Bill, 13 Nov 2026\nAli: RM 14.00\nMe: RM 10.00\nTotal: RM 24.00',
+      SplitEditorViewModel.shareText(evenly),
+      'Kedai Contoh, 13 Nov 2026\nMe: RM 10.00\nAli: RM 10.00\nTotal: RM 20.00',
+    );
+    // Typed amounts replace the items, and nothing goes out while they do not add up.
+    expect(
+      SplitEditorViewModel.shareText(
+        evenly.copyWith(amounts: {meId: '5.00', 'ali': '15.00'}),
+      ),
+      'Kedai Contoh, 13 Nov 2026\nMe: RM 5.00\nAli: RM 15.00\nTotal: RM 20.00',
+    );
+    expect(
+      SplitEditorViewModel.shareText(
+        evenly.copyWith(amounts: {meId: '5.00', 'ali': '10.00'}),
+      ),
+      null,
     );
   });
 
@@ -421,10 +431,10 @@ void main() {
         ('Teh ais', '1', '4.00'),
       ]);
       expect(vm.state.selectedExpenseId, id);
-      expect(SplitEditorViewModel.summaryLines(vm.state), [
-        ('Ali', d('14.00')),
-        ('Me', d('10.00')),
-      ]);
+      expect(
+        SplitEditorViewModel.shareLines(vm.state)!.map((l) => (l.$2, l.$3)),
+        [('Ali', d('14.00')), ('Me', d('10.00'))],
+      );
     },
   );
 
@@ -457,16 +467,19 @@ void main() {
     },
   );
 
-  test('back on the people step asks only when a new split has people', () async {
-    final vm = await open(await testServices());
-    expect(vm.back(), false);
-    vm.addPerson('Ali');
-    expect(vm.back(), true);
-    expect(vm.state.confirmDiscard, true);
-    expect(vm.state.step, SplitStep.people);
-    vm.keepEditing();
-    expect(vm.state.confirmDiscard, false);
-  });
+  test(
+    'back on the people step asks only when a new split has people',
+    () async {
+      final vm = await open(await testServices());
+      expect(vm.back(), false);
+      vm.addPerson('Ali');
+      expect(vm.back(), true);
+      expect(vm.state.confirmDiscard, true);
+      expect(vm.state.step, SplitStep.people);
+      vm.keepEditing();
+      expect(vm.state.confirmDiscard, false);
+    },
+  );
 
   test('done on a viewed bill saves nothing', () async {
     final s = await testServices();

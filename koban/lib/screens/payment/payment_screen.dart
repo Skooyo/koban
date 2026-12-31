@@ -1,7 +1,12 @@
+import 'dart:async';
+import 'dart:developer' as developer;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
 import '../../app/routes.dart';
+import '../../data/split_breakdown.dart';
+import '../../data/split_repository.dart' show SplitDraft;
 import '../../rules/subscription_rules.dart';
 import '../../rules/amount_formatter.dart';
 import '../../rules/currencies.dart';
@@ -13,7 +18,8 @@ import '../../ui/counts_in.dart';
 import '../../ui/date_labels.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/money.dart';
+import '../../ui/header.dart';
 import 'category_sheet.dart';
 import 'debt_sheet.dart';
 import 'payment_view_model.dart';
@@ -22,9 +28,12 @@ import '../trips/trip_text.dart';
 /// The add and edit page of a payment. It closes with a [PaymentResult],
 /// or with null when the owner leaves without saving.
 class PaymentScreen extends StatefulWidget {
-  const PaymentScreen({super.key, this.expenseId});
+  const PaymentScreen({super.key, this.expenseId, this.receipt});
 
   final String? expenseId;
+
+  /// The path of a receipt photo that fills the new payment.
+  final String? receipt;
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -44,6 +53,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       _s = AppScope.of(context);
       _vm = PaymentViewModel(_s, expenseId: widget.expenseId)
         ..addListener(_closeIfMissing);
+      if (widget.receipt case final photo?) unawaited(_vm.readReceipt(photo));
     }
   }
 
@@ -77,6 +87,19 @@ class _PaymentScreenState extends State<PaymentScreen> {
   Future<void> _saveAndSplit() async {
     final r = await _vm.saveAndSplit();
     if (r != null) _close(r);
+  }
+
+  Future<void> _sendSplit(SplitDraft split) async {
+    try {
+      await _s.device.shareText(breakdownText(split));
+    } catch (e, s) {
+      developer.log(
+        'Share split failed',
+        name: 'PaymentScreen',
+        error: e,
+        stackTrace: s,
+      );
+    }
   }
 
   Future<void> _delete() async {
@@ -140,7 +163,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
     return Scaffold(
       body: Column(
         children: [
-          const TaskHeader(title: 'Payment'),
+          const KobanHeader(title: 'Payment'),
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 32, 16, 0),
             child: WarningRow(error),
@@ -167,7 +190,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                TaskHeader(
+                KobanHeader(
                   title: editing ? 'Payment' : 'Add payment',
                   action: editing
                       ? SceneIconButton(
@@ -205,10 +228,26 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       _AmountField(
                         value: f.amountText,
                         currency: _vm.currency,
-                        autofocus: !editing,
+                        autofocus: !editing && widget.receipt == null,
                         income: income,
                         onChanged: _vm.setAmount,
                       ),
+                      if (_vm.readingReceipt || _vm.receiptNote != null)
+                        Semantics(
+                          liveRegion: true,
+                          child: Text(
+                            _vm.readingReceipt
+                                ? 'Reading the receipt…'
+                                : _vm.receiptNote!,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium!
+                                .copyWith(
+                                  color: Theme.of(context)
+                                      .colorScheme
+                                      .onSurfaceVariant,
+                                ),
+                          ),
+                        ),
                       if (foreign && amount != null && trip != null)
                         Text(
                           aboutRinggit(amount, _vm.currency, trip),
@@ -367,7 +406,13 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             ),
                           ],
                         ),
-                      if (editing && _vm.canSplit)
+                      if (_vm.split case final split? when _vm.canSplit)
+                        _SplitCard(
+                          split: split,
+                          onSend: () => _sendSplit(split),
+                          onOpen: valid ? _saveAndSplit : null,
+                        )
+                      else if (editing && _vm.canSplit)
                         SizedBox(
                           height: 56,
                           child: TonalButton(
@@ -666,6 +711,93 @@ class _AmountFieldState extends State<_AmountField> {
           ],
         ),
       ),
+    );
+  }
+}
+
+/// Who had what in the split of this payment, with Send summary and Open split under it.
+class _SplitCard extends StatelessWidget {
+  const _SplitCard({
+    required this.split,
+    required this.onSend,
+    required this.onOpen,
+  });
+
+  final SplitDraft split;
+  final VoidCallback onSend;
+  final VoidCallback? onOpen;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final muted = tabular(theme.textTheme.bodyMedium!)
+        .copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SectionHeading('Split'),
+        ListGroup(
+          children: [
+            for (final p in breakdownOf(split))
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  KobanRow(
+                    title: p.name,
+                    leading: InitialsAvatar(p.name),
+                    trailing: MoneyText(rm(p.total)),
+                  ),
+                  if (p.lines.isNotEmpty)
+                    Padding(
+                      // In line with the name.
+                      padding: const EdgeInsets.fromLTRB(68, 0, 16, 12),
+                      child: Column(
+                        spacing: 4,
+                        children: [
+                          for (final (label, amount) in p.lines)
+                            MergeSemantics(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 12,
+                                children: [
+                                  Expanded(child: Text(label, style: muted)),
+                                  Text(
+                                    AmountFormatter.formatGrouped(amount),
+                                    style: muted,
+                                  ),
+                                ],
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+          ],
+        ),
+        const SizedBox(height: 8),
+        Row(
+          spacing: 12,
+          children: [
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: onSend,
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 56)),
+                icon: const Icon(Icons.share, size: 18),
+                label: const Text('Send summary'),
+              ),
+            ),
+            Expanded(
+              child: OutlinedButton.icon(
+                onPressed: onOpen,
+                style: OutlinedButton.styleFrom(minimumSize: const Size(0, 56)),
+                icon: const Icon(Icons.groups, size: 18),
+                label: const Text('Open split'),
+              ),
+            ),
+          ],
+        ),
+      ],
     );
   }
 }

@@ -11,12 +11,11 @@ import '../../data/undoable.dart';
 import '../../online/group_repository.dart';
 import '../../rules/periods.dart';
 import '../../theme/koban_theme.dart';
-import '../../theme/mon.dart';
 import '../../theme/tokens.dart';
 import '../../ui/budget_lines.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../../ui/undo_snack_bar.dart';
 import 'group_dialogs.dart';
 import 'groups_view_model.dart';
@@ -293,7 +292,7 @@ class _GroupScreenState extends State<GroupScreen> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: EdgeInsets.zero,
                   children: [
-                    TaskHeader(
+                    KobanHeader(
                       title: d?.group.name ?? 'Group',
                       action: d != null && isOwner
                           ? PopupMenuButton<VoidCallback>(
@@ -320,7 +319,11 @@ class _GroupScreenState extends State<GroupScreen> {
                           ? Column(
                               spacing: 12,
                               children: [
-                                const Mon(MonFace.worry, size: 72),
+                                Icon(
+                                  Icons.cloud_off,
+                                  size: 48,
+                                  color: theme.colorScheme.onSurfaceVariant,
+                                ),
                                 Text(
                                   'Could not load the group.',
                                   style: theme.textTheme.titleMedium,

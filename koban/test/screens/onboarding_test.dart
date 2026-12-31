@@ -4,7 +4,6 @@ import 'package:koban/app/app_services.dart';
 import 'package:koban/app/home_shell.dart';
 import 'package:koban/capture/listener_control.dart';
 import 'package:koban/screens/onboarding/onboarding_screen.dart';
-import 'package:koban/theme/mon.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -113,8 +112,6 @@ void main() {
     expect(tester.takeException(), isNull);
     for (final t in [
       'Set up Koban',
-      'I need to see your notifications.',
-      'Only the payment ones.',
       'Step 1 of 3 · Notifications',
       'Let Koban read payment notifications',
       'When your bank or e-wallet sends a payment notification, Koban turns it into a payment for you to check.',
@@ -340,7 +337,6 @@ void main() {
       ]) {
         expect(find.text(t), findsOneWidget, reason: t);
       }
-      expect(find.byType(Mon), findsOneWidget);
       expect(find.text('Koban is ready'), findsNothing);
       expect(find.text('Go to Home'), findsNothing);
       await tester.tap(find.text('Choose apps'));

@@ -4,7 +4,7 @@ import '../../app/app_services.dart';
 import '../../app/routes.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/kit.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../subscriptions/subscription_text.dart';
 import 'alerts_screen.dart';
 import 'categories_screen.dart';
@@ -76,7 +76,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           body: ListView(
             padding: EdgeInsets.zero,
             children: [
-              const TaskHeader(title: 'Settings'),
+              const KobanHeader(title: 'Settings'),
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
                 child: Column(

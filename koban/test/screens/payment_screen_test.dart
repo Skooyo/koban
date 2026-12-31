@@ -6,8 +6,10 @@ import 'package:koban/app/app_services.dart';
 import 'package:koban/app/routes.dart';
 import 'package:koban/data/database.dart';
 import 'package:koban/data/expense_repository.dart';
+import 'package:koban/data/split_repository.dart';
 import 'package:koban/data/undoable.dart';
 import 'package:koban/rules/people_math.dart';
+import 'package:koban/rules/split_math.dart';
 import 'package:koban/rules/types.dart';
 import 'package:koban/screens/payment/payment_view_model.dart';
 import 'package:koban/screens/split/split_editor_screen.dart';
@@ -110,6 +112,82 @@ bool saveOn(WidgetTester tester, String label) =>
     null;
 
 void main() {
+  testWidgets('a split payment shows who had what, and sends all of it', (
+    tester,
+  ) async {
+    final device = FakeChannel(deviceChannelName, {});
+    final s = await testServices(device: device);
+    final day = DateTime(2026, 11, 13, 12).millisecondsSinceEpoch;
+    final saved = await s.expenses.addManualExpense(
+      amount: Decimal.parse('46.40'),
+      merchant: 'Restoran Contoh',
+      postTime: day,
+      type: TransactionType.withdraw,
+    );
+    DraftItem item(String name, String price, Set<String> by, [int n = 1]) =>
+        DraftItem(
+          name: name,
+          quantity: n,
+          price: Decimal.parse(price),
+          sharedBy: by,
+        );
+    await s.splits.saveSplit(
+      SplitDraft(
+        billId: null,
+        merchant: 'Restoran Contoh',
+        billTime: day,
+        currency: 'MYR',
+        printedTotal: null,
+        items: [
+          item('Nasi lemak', '12.00', {meId}),
+          item('Satay', '18.00', {meId, 'ali'}, 10),
+          item('Mee goreng', '10.00', {'ali'}),
+        ],
+        charges: SplitCharges(
+          serviceCharge: Decimal.parse('4.00'),
+          tax: Decimal.parse('2.40'),
+        ),
+        people: const [
+          SplitPeopleData(
+            id: 'ali',
+            name: 'Ali',
+            lastUsedAt: 0,
+            archived: false,
+          ),
+        ],
+        linkedExpenseId: saved.id,
+      ),
+    );
+
+    await openSheet(tester, s, expenseId: saved.id);
+    expect(find.text('Split this bill'), findsNothing);
+    await tester.ensureVisible(find.text('Send summary'));
+    await tester.pumpAndSettle();
+    expect(find.text('RM 24.36'), findsOneWidget);
+    expect(find.text('RM 22.04'), findsOneWidget);
+    expect(find.text('10 × Satay (shared by 2)'), findsNWidgets(2));
+    await tester.tap(find.text('Send summary'));
+    await tester.pumpAndSettle();
+    expect(
+      (device.calls.singleWhere((c) => c.method == 'shareText').arguments
+          as Map)['text'],
+      'Restoran Contoh, 13 Nov 2026\n\n'
+      'Me: RM 24.36\n'
+      '• Nasi lemak 12.00\n'
+      '• 10 × Satay (shared by 2) 9.00\n'
+      '• Service and tax 3.36\n\n'
+      'Ali: RM 22.04\n'
+      '• 10 × Satay (shared by 2) 9.00\n'
+      '• Mee goreng 10.00\n'
+      '• Service and tax 3.04\n\n'
+      'Total: RM 46.40',
+    );
+
+    await tester.tap(find.text('Open split'));
+    await tester.pumpAndSettle();
+    expect(find.byType(SplitEditorScreen), findsOneWidget);
+  });
+
   testWidgets('Split with friends reads as a switch with its state', (
     tester,
   ) async {

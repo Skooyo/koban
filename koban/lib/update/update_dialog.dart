@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/mon.dart';
+import '../theme/coin.dart';
 import 'release_parser.dart';
 import 'update_repository.dart';
 
@@ -41,7 +41,7 @@ class UpdateDialogContent extends StatelessWidget {
       UpdateAvailable(:final update) => AlertDialog(
         backgroundColor: color,
         shape: _shape,
-        icon: const Mon(MonFace.happy, size: 48),
+        icon: const KobanCoin(height: 48),
         title: Text('Update available', style: text.headlineSmall),
         content: SingleChildScrollView(
           child: Column(
@@ -91,7 +91,7 @@ class UpdateDialogContent extends StatelessWidget {
       UpdateFailed(:final message) => AlertDialog(
         backgroundColor: color,
         shape: _shape,
-        icon: const Mon(MonFace.worry, size: 48),
+        icon: Icon(Icons.warning, color: scheme.error),
         content: Text(message),
         actions: [TextButton(onPressed: onDismiss, child: const Text('OK'))],
       ),

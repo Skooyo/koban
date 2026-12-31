@@ -71,7 +71,16 @@ class RecentItem {
 
 /// Names that the editor makes itself. They are not things people order.
 const restItemName = 'The rest';
-const _madeNames = {'the rest', 'shared cost'};
+const _madeNames = {'the rest', 'shared cost', 'payment'};
+
+/// True for a line that Koban made, such as one amount for the whole bill or a typed amount
+/// of one person. It says nothing about what people had.
+bool isMadeItem(String name, String? merchant) {
+  final key = name.trim().toLowerCase();
+  return _madeNames.contains(key) ||
+      name.contains(' · ') ||
+      key == merchant?.trim().toLowerCase();
+}
 
 /// One chip per name: the items of [shop] first, then the others, each with its last
 /// unit price. [newestFirst] is the order of [SplitRepository.recentItems].
@@ -221,10 +230,7 @@ class SplitRepository {
   /// one-amount split or typed amounts, are left out.
   Future<List<RecentItem>> recentItems() async => [
     for (final r in await _db.recentItemRows().get())
-      if (!_madeNames.contains(r.name.trim().toLowerCase()) &&
-          !r.name.contains(' · ') &&
-          r.name.trim().toLowerCase() != r.merchant?.trim().toLowerCase() &&
-          r.quantity > 0)
+      if (!isMadeItem(r.name, r.merchant) && r.quantity > 0)
         RecentItem(
           name: r.name.trim(),
           unitPrice: AmountFormatter.toMoney(
