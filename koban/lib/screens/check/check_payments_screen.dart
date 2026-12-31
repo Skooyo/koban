@@ -9,10 +9,9 @@ import '../../app/app_services.dart';
 import '../../app/routes.dart';
 import '../../rules/top_up.dart';
 import '../../theme/koban_theme.dart';
-import '../../theme/mon.dart';
 import '../../ui/alerts_off_row.dart';
 import '../../ui/kit.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../payment/category_sheet.dart';
 import 'check_payment_card.dart';
 import 'check_payments_view_model.dart';
@@ -239,7 +238,7 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
       return Scaffold(
         body: Column(
           children: [
-            const TaskHeader(title: 'Check payments'),
+            const KobanHeader(title: 'Check payments'),
             if (error == null)
               const LoadingLine()
             else
@@ -290,7 +289,7 @@ class _CheckPaymentsScreenState extends State<CheckPaymentsScreen>
         top: false,
         child: Column(
           children: [
-            TaskHeader(
+            KobanHeader(
               title: 'Check payments',
               action: top == null
                   ? null
@@ -533,7 +532,11 @@ class _AllChecked extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Mon(MonFace.happy, size: 72),
+        Icon(
+          Icons.check_circle,
+          size: 56,
+          color: MoneyColors.of(context).received,
+        ),
         Padding(
           padding: const EdgeInsets.only(top: 16),
           child: Text('All checked', style: theme.textTheme.headlineMedium),

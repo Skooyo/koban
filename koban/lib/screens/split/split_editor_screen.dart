@@ -10,12 +10,13 @@ import '../../data/split_repository.dart' show RecentItem;
 import '../../receipts/receipt_photos.dart';
 import '../../rules/amount_formatter.dart';
 import '../../rules/split_math.dart';
+import '../../rules/text.dart';
 import '../../theme/koban_theme.dart';
 import '../../theme/tokens.dart';
 import '../../ui/amount_input.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../../ui/sheets.dart';
 import 'split_editor_steps.dart';
 import 'split_editor_view_model.dart';
@@ -23,7 +24,7 @@ import 'split_entry.dart';
 import 'split_item_sheet.dart';
 
 /// The split editor: a new split, a split of a payment, or a saved split.
-/// A port of `SplitEditorScreen.kt`, in the Mon's desk look.
+/// A port of `SplitEditorScreen.kt`.
 class SplitEditorScreen extends StatefulWidget {
   const SplitEditorScreen({super.key, this.billId, this.expenseId});
 
@@ -150,7 +151,7 @@ class SplitEditorScreenState extends State<SplitEditorScreen> {
       SplitStep.link => 'Payment',
       SplitStep.summary => viewed ? 'Split' : 'Check and save',
     };
-    return TaskHeader(title: title);
+    return KobanHeader(title: title);
   }
 
   Widget _stepLine(BuildContext context, SplitEditorState s) {

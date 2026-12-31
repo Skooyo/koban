@@ -9,7 +9,7 @@ import '../../rules/subscription_rules.dart';
 import '../../theme/koban_theme.dart';
 import '../../ui/date_labels.dart';
 import '../../ui/kit.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../../ui/undo_snack_bar.dart';
 import 'subscription_text.dart';
 import 'subscription_view_model.dart';
@@ -94,7 +94,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
           return Scaffold(
             body: Column(
               children: [
-                const TaskHeader(title: 'Subscription'),
+                const KobanHeader(title: 'Subscription'),
                 if (vm.loadError case final error?)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -109,7 +109,7 @@ class _SubscriptionScreenState extends State<SubscriptionScreen> {
         return Scaffold(
           body: Column(
             children: [
-              const TaskHeader(title: 'Subscription'),
+              const KobanHeader(title: 'Subscription'),
               Expanded(
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(16),

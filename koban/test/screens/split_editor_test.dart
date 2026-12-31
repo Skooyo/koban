@@ -27,7 +27,13 @@ import '../support/harness.dart';
 Decimal d(String v) => Decimal.parse(v);
 
 const shareText =
-    'Kedai Contoh, 13 Nov 2026\nAli: RM 14.00\nMe: RM 10.00\nTotal: RM 24.00';
+    'Kedai Contoh, 13 Nov 2026\n\n'
+    'Me: RM 10.00\n'
+    '• Nasi lemak (shared by 2) 10.00\n\n'
+    'Ali: RM 14.00\n'
+    '• Nasi lemak (shared by 2) 10.00\n'
+    '• Teh ais 4.00\n\n'
+    'Total: RM 24.00';
 
 /// A page with one button. The button opens the split editor, or the payment sheet when [payment] is set.
 class SplitOpener extends StatefulWidget {

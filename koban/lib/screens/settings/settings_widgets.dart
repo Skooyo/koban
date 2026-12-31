@@ -2,7 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../theme/tokens.dart';
 import '../../ui/kit.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 
 /// The rounded icon tile at the start of a Settings row.
 class RowIcon extends StatelessWidget {
@@ -74,7 +74,7 @@ class SettingsPage extends StatelessWidget {
     body: ListView(
       padding: EdgeInsets.zero,
       children: [
-        TaskHeader(title: title),
+        KobanHeader(title: title),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 24),
           child: Column(

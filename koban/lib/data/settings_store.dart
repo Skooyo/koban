@@ -38,7 +38,7 @@ enum KobanAlert {
 }
 
 /// The app settings. The keys and defaults equal `SettingsRepository.kt` of 0.1.1,
-/// except dark mode, which is off by default since the Mon's desk redesign.
+/// except dark mode, which is off by default since the light redesign.
 /// The 0.1.1 import copied the values into the same keys.
 /// The device token is in the [SecretStore], as 0.1.1 kept it in its secrets store.
 class KobanSettings {

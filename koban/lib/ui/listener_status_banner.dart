@@ -1,9 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import '../theme/mon.dart';
-
-/// A card with Mon and a "Turn on" button. Show it when tracking is off.
-/// When tracking works, Mon's bubble on Home says so.
+/// A card with a "Turn on" button. Show it when tracking is off.
+/// When tracking works, the header of Home says so.
 class ListenerStatusBanner extends StatelessWidget {
   const ListenerStatusBanner({super.key, required this.onEnable});
 
@@ -21,7 +19,7 @@ class ListenerStatusBanner extends StatelessWidget {
       ),
       child: Row(
         children: [
-          const Mon(MonFace.worry, size: 40),
+          Icon(Icons.warning, color: scheme.error),
           Expanded(
             child: Padding(
               padding: const EdgeInsets.only(left: 12),

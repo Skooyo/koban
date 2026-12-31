@@ -6,16 +6,15 @@ Koban is an Android expense tracker for people in Malaysia. It reads bank notifi
 
 ## The vibe
 
-Warm, exact, a little dry. Mon, a gold coin, sits on its desk at the top of each tab and on empty and finished screens. The app counts money for you and does not shout about it. This is direction B, "Mon's desk" (`docs/prototypes/warmer-ui/b-mons-desk.html`).
+Warm and exact. The numbers come first: Koban has no mascot and makes no remarks. The app counts money for you and does not shout about it.
 
-- **Warm:** a light page, a soft teal scene band on top, white cards, few colors, no motion that nobody asked for.
+- **Warm:** a light page, a soft teal header on top, white cards, few colors, no motion that nobody asked for.
 - **Exact:** every amount is a real number in tabular figures. Every button says what it does.
-- **A little dry:** Mon makes one short plain remark in the scene band of each screen, about what the screen shows.
 - **One gold thing:** gold marks the one action you can take next. If two things are gold, one of them is wrong.
 
 ## Color rules
 
-The values are in the Tokens section below. Light is the main theme; dark is a setting. The scene band uses `scene-band` and `scene-ground`; the tab bar uses `tab-bar`.
+The values are in the Tokens section below. Light is the main theme; dark is a setting. The header uses `scene-band`; the tab bar uses `tab-bar`.
 
 1. Use `night` for the page, `surface` for cards, lists and sheets, `surface-2` for fields and keys inside them.
 2. Use `ink` for main text and `muted` for second lines. Do not make a third gray.
@@ -47,7 +46,7 @@ The category colors come from Malaysian ringgit notes, so they feel familiar:
 Two variable fonts, in `koban/assets/fonts/`:
 
 - Bricolage Grotesque for the display and headline styles: the big money totals and the screen titles. Optical size 96. It gives Koban its character.
-- Nunito for the title, body and label styles: every text that people read. Its round letter ends match the coin Mon. Nunito draws lighter than Bricolage at the same number, so the app draws it one weight step above the token (400 becomes 500). `weighted()` in `koban/lib/theme/koban_theme.dart` does this.
+- Nunito for the title, body and label styles: every text that people read. Its round letter ends match the coin. Nunito draws lighter than Bricolage at the same number, so the app draws it one weight step above the token (400 becomes 500). `weighted()` in `koban/lib/theme/koban_theme.dart` does this.
 - Do not draw every text bold. Bold marks only the total, the title and the row names, so they stand out.
 - Amounts use tabular figures (`font-feature-settings: "tnum"`; in Compose `fontFeatureSettings = "tnum"`), so columns of money line up.
 - Write money as `RM 12.50`: a space after RM, always two decimals. A received amount is `+ RM 12.50`.
@@ -59,15 +58,15 @@ Two variable fonts, in `koban/assets/fonts/`:
 
 - Side margin `space-16`. Gap between groups `space-24`.
 - Every tap target is `tap-48` or more. A list row is 56px tall or more.
-- Each of the 4 tabs starts with the scene band (`SceneBand`): the title row, Mon on a small coin pile, and a white speech bubble. The first card overlaps the band by 24px.
-- A pushed task screen (Add payment, Check payments, Split editor, Settings, Person) starts with the task header (`TaskHeader`): a plain `scene-band` bar with Back, the title and at most one action. No Mon, no bubble, no coin pile. Mon shows only on the 4 tabs and on empty and finished screens.
+- Every screen starts with the header (`KobanHeader`): a plain `scene-band` bar with the title and at most one action. A pushed screen has Back before the title. A tab has a bigger title and no Back. Home has the coin before its title, and says `Tracking on` or `Tracking off` under it.
+- Home shows, in this order: a problem to fix, the month card (with Today and This week inside), what waits in Check payments, the top 3 categories, and the latest payments. On a trip day the trip card takes the place of the month card.
 - The tab bar shows the name under the icon on all 4 tabs. People uses a one-person icon and Groups a three-person icon, so they look different.
 - While data loads, show a quiet `Loading` line (`LoadingLine`). Show the empty copy only after the load ends.
 - Lists sit in one `surface` group with `radius-24` and `line` dividers. Do not put each row in its own card. A row leads with a `CategoryBadge` (a tinted circle with the category glyph).
 - Sheets have `radius-24` top corners. Dialogs have `radius-24`. Buttons are `radius-full`.
-- The add button sits bottom right above the bottom bar. Give the last list row enough bottom padding so the add button never covers it.
+- The add button of Home and Activity is a round gold +, 64px, bottom right above the bottom bar. It has a 1.5px `gold-text` edge, since gold on the light page is 1.5:1. A tap opens one card above it with the ways to add a payment (`Scan a receipt`, `Type it`): rows of the same size, 56px or taller, 8px apart. The + turns into an x in the same place. Give the last list row enough bottom padding so the add button never covers it.
 - No shadows. Show depth with `night`, `surface`, `surface-2` and the scene band.
-- The tab bar is a floating dark pill (`tab-bar`, 12px margin) with 4 tabs: Home, Activity, People, Groups. Every tab shows its icon with its name under it. The selected tab is a gold pill.
+- The tab bar is a floating dark pill (`tab-bar`, 12px margin) with 4 tabs: Home, Activity, People, Groups. Every tab shows its icon with its name under it. The selected tab is a light pill (`on-tab-bar` fill, light `ink` text), so gold marks only the add button.
 
 ## Icons
 
@@ -100,7 +99,7 @@ An error says what happened and what to do, in two short lines. No "Oops", no "S
 - Good: `Could not check for updates.` / `Try again later.`
 - Good: `Koban cannot read notifications.` / `Turn on notification access.` with a `Turn on` button.
 
-An empty screen says what will show here and gives the one action that fills it. Mon may sit above the text.
+An empty screen says what will show here and gives the one action that fills it. A plain icon may sit above the text.
 
 - Good: `No payments yet.` / `Add one, or turn on tracking to find them.`
 
@@ -110,23 +109,12 @@ Before Koban drops typed data (X, Back, swipe down), it asks `Discard changes?` 
 
 - Motion answers a tap: a sheet slides up, a row slides out on delete, a number counts up once when a payment is saved.
 - 200 ms for small changes, 300 ms for sheets and screens. Standard Material easing.
-- No looping animation. Mon does not move by itself.
+- No looping animation.
 - When the phone setting turns animations off, Koban shows each change at once.
-
-## Mon, the mascot
-
-Mon is a plain gold koban oval with dot eyes: one shape, no rim, no shine, so it reads at 24 px. The Mon section below shows the rules.
-
-- Mon sits in the scene band of the 4 tabs, and on empty and finished screens. A pushed task screen has no Mon. Its face and line follow the screen's real state.
-- Never more than one Mon on a screen. Never on a list row, a button or a chart.
-- Mon has 5 faces: `idle` (usual), `sleep` (tracking is off), `happy` (all done), `worry` (an error with a fix), `look` (working: reading a receipt, syncing).
-- Mon's line is one short sentence, dry, under 60 characters. The real message stays in plain text next to it, so the screen works without the joke.
-- Mon is decoration for screen readers when the text says the same thing. Otherwise give it a label: `Mon, sleeping`.
-- Mon uses only `gold`, `coin-shade` and `on-gold`. Do not recolor it.
 
 ## Logo
 
-The logo is a gold coin ellipse, tilted 14 degrees, on night blue (`docs/logo/koban.svg`). Use the file as it is. Do not add a face to the logo: the face belongs to Mon.
+The logo is a gold coin ellipse, tilted 14 degrees, on night blue (`docs/logo/koban.svg`). Use the file as it is. Do not add a face to it. Inside the app, `KobanCoin` (`koban/lib/theme/coin.dart`) draws the same coin on Home, in the setup and in the update window.
 
 ## Checklist for a new screen
 
@@ -161,7 +149,7 @@ The Compose theme is `app/src/main/java/com/expensetracker/app/ui/theme/Theme.kt
 | `line` | `#2f3b57` | `#d9dee8` | Dividers between list rows and outlines of outline buttons. Never use it for text. |
 | `ink` | `#edf0f7` | `#161d2b` | Main text and icons. 15:1 on night, 11.5:1 or more on surface-2 in both themes. |
 | `muted` | `#a2acc2` | `#5a6478` | Second-line text: row labels, dates, hints. 5.2:1 or more on surface and surface-2 in both themes. |
-| `gold` | `#f2c94c` | `#f2c94c` | The one action color: the filled button, the add button, the selected tab pill, the focus ring. One gold action per screen. In light it is a fill only: its edge is 1.5:1 on night, so the on-gold label carries it. |
+| `gold` | `#f2c94c` | `#f2c94c` | The one action color: the filled button, the add button, the focus ring. One gold action per screen. In light it is a fill only: its edge is 1.5:1 on night, so the on-gold label carries it. |
 | `on-gold` | `#2a2106` | `#2a2106` | Text and icons on a gold fill. 10:1. |
 | `gold-soft` | `#3a3420` | `#fbf1cf` | Tonal button fill, the selected chip, a highlighted row. Put gold-text on it. |
 | `gold-text` | `#f2c94c` | `#7a5d00` | Gold as text: links, the active label, text on gold-soft. 5.4:1 or more on surface and gold-soft in both themes. |
@@ -176,11 +164,8 @@ The Compose theme is `app/src/main/java/com/expensetracker/app/ui/theme/Theme.kt
 | `cat-fun` | `#a8d45a` | `#6e9a12` | Entertainment. Green, like the RM5 note. It moved off gold so gold stays the action color. |
 | `cat-custom` | `#8c9eff` | `#4c5fd5` | A category the person made. Indigo. |
 | `cat-other` | `#8a96a8` | `#6b7686` | Other, and a payment with no category. Slate. |
-| `coin-rim` | `#d9ae35` | `#d9ae35` | Mon and the logo only: the coin rim line. |
-| `coin-shade` | `#c99a22` | `#c99a22` | Mon and the logo only: the coin edge below the face. |
-| `coin-shine` | `#fff3c4` | `#fff3c4` | Mon and the logo only: the highlight, at 55% opacity. |
-| `scene-band` | `#17302f` | `#cfe9e6` | The scene band at the top of every screen, behind the title and Mon. Ink on it is 12.3:1 or more. |
-| `scene-ground` | `#12403c` | `#a8d4cf` | The lower strip of the scene band, where Mon's coin pile stands. Ink on it is 10:1 or more. |
+| `coin-shade` | `#c99a22` | `#c99a22` | The coin only: its edge, so it shows on light grounds. |
+| `scene-band` | `#17302f` | `#cfe9e6` | The header at the top of every screen, behind the title. Ink on it is 12.3:1 or more. |
 | `warn` | `#f0b060` | `#a85a00` | A budget at 80% to 99% of its limit. Amber, the same value as `review`. Text on `surface` is 4.5:1 or more in both themes. |
 | `tab-bar` | `#2b3957` | `#161d2b` | The floating tab bar pill. |
 | `on-tab-bar` | `#edf0f7` | `#edf0f7` | Icons on the tab bar. 10:1 or more. |
@@ -265,7 +250,7 @@ A status row tells what Koban does now, and gives the fix in one tap when someth
 - Layout: 24px icon, a `title-medium` state line, a `body-medium` `muted` detail line, and an optional text button at the end. `surface` fill, `radius-16`, 64px tall or more.
 - States and their icon color:
   - On: check icon in `received`. No button.
-  - Off: icon in `muted`, a button that turns it on (`Turn on`). Mon may show the `sleep` face here at 44px, in place of the icon.
+  - Off: icon in `muted`, a button that turns it on (`Turn on`).
   - Failed: warning icon in `error`, what happened and when Koban tries again, and a button (`Try now`).
 - The state line uses the words of the feature (`Tracking on`, `Sync failed`). The detail line says the cause or the time in plain words.
 - The consumer gives: state, detail text, and the action label and handler if there is one.
@@ -291,16 +276,3 @@ The discard dialog asks before Koban drops data the person typed.
 - `surface` fill, `radius-24`, 24px padding, a 50% black scrim.
 - In the code: `DiscardChangesDialog.kt`, used by the payment screen, the edit sheet and the split editor. Reuse it; do not write a second one.
 - Use a dialog only for this kind of loss. A delete that Undo can reverse gets a Snackbar, not a dialog.
-
-### Mon
-
-Mon is Koban's mascot: a plain gold koban oval with dot eyes, shown on empty, finished and status screens.
-
-- Faces: `idle`, `sleep`, `happy`, `worry`, `look`. Pick the face from the screen's state, not for fun.
-- Sizes: 120 to 160px on an empty or finished screen, 96px in a dialog, 44px in a status row, 22px next to a Settings row title.
-- One Mon per screen at most, in the scene band. Never on a list row, a button, a chart or a notification.
-- Next to Mon goes one dry line under 60 characters, plus the real message in plain text. Examples: `Nothing left. I will just sit here and shine.` (happy), `I cannot see your payments. Wake me up.` (sleep).
-- Mon does not move by itself. It may change face when the state changes.
-- Colors are fixed: body `gold` `#F2C94C`, a 2.5 px lower edge in `coin-shade` `#C99A22` (it keeps Mon visible on light grounds), eyes and lines `on-gold` `#2A2106` at 3.4 stroke. The same on dark and light.
-- Accessibility: when the text says the same as Mon's face, mark Mon as decoration (`contentDescription = null`). Otherwise label it: `Mon, sleeping`.
-- Source: `koban/lib/theme/mon.dart` (viewBox 0 0 100 110, the oval tilted 10 degrees). The face shapes are in `docs/prototypes/warmer-ui/minimal-mascots.html`.

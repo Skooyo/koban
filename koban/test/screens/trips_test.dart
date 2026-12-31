@@ -338,7 +338,8 @@ void main() {
     // Rp 74.000 is RM 20.00.
     expect(find.text('RM 60.00'), findsWidgets);
     expect(find.text('Rp 74.000 and RM 40.00'), findsOneWidget);
-    expect(find.text('Bandung costs RM 15.00 a day.'), findsOneWidget);
+    expect(find.text('A day'), findsOneWidget);
+    expect(find.text('RM 15.00'), findsOneWidget);
     expect(find.text('Without the trip'), findsOneWidget);
     expect(find.text('RM 12.50'), findsOneWidget);
     expect(find.text('Latest on the trip'), findsOneWidget);

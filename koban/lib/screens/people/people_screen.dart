@@ -9,11 +9,10 @@ import '../../data/qr_store.dart';
 import '../../data/user_error.dart';
 import '../../rules/people_math.dart';
 import '../../theme/koban_theme.dart';
-import '../../theme/mon.dart';
 import '../../theme/tokens.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../../ui/sheets.dart';
 import '../person/person_dialogs.dart' show personDate;
 import '../person/qr_widgets.dart';
@@ -99,16 +98,12 @@ class _PeopleScreenState extends State<PeopleScreen> {
         final bills = vm.bills;
         final totals = vm.totals;
         final noPeople = sections.isEmpty && vm.query.trim().isEmpty;
-        final say = _monSay(totals, noPeople: noPeople);
         return ListView(
           padding: EdgeInsets.zero,
           children: [
-            SceneBand(
+            KobanHeader(
               title: 'People',
-              face: say.face,
-              line: say.line,
-              detail: say.detail,
-              compact: true,
+              back: false,
               action: SceneIconButton(
                 icon: Icons.person_add,
                 tooltip: 'Add person',
@@ -116,7 +111,7 @@ class _PeopleScreenState extends State<PeopleScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+              padding: const EdgeInsets.fromLTRB(16, 16, 16, 24),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 spacing: 12,
@@ -125,6 +120,16 @@ class _PeopleScreenState extends State<PeopleScreen> {
                     totals: totals,
                     onSplit: () => openSplitNew(context),
                   ),
+                  if (noPeople)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Text(
+                        'No people yet. Add someone, or split a bill to start.',
+                        style: theme.textTheme.bodyLarge!.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                    ),
                   if (!noPeople)
                     TextField(
                       onChanged: vm.setQuery,
@@ -193,46 +198,14 @@ class _PeopleScreenState extends State<PeopleScreen> {
   }
 }
 
-/// They owe you first, as in the Mon's desk look.
+/// They owe you first.
 int _groupOrder(PeopleGroup group) => switch (group) {
   PeopleGroup.owesYou => 0,
   PeopleGroup.youOwe => 1,
   PeopleGroup.others => 2,
 };
 
-({MonFace face, String line, String? detail}) _monSay(
-  PeopleTotals totals, {
-  required bool noPeople,
-}) {
-  if (noPeople) {
-    return (
-      face: MonFace.idle,
-      line: 'No people yet.',
-      detail: 'Add someone, or split a bill to start.',
-    );
-  }
-  if (totals.owedCount > 0) {
-    return (
-      face: MonFace.happy,
-      line: 'I will hold this.',
-      detail: 'Until they pay.',
-    );
-  }
-  if (totals.oweCount > 0) {
-    return (
-      face: MonFace.worry,
-      line: 'You owe. I kept count.',
-      detail: 'Pay it when you can.',
-    );
-  }
-  return (
-    face: MonFace.idle,
-    line: 'Everyone is even.',
-    detail: 'Nothing to chase.',
-  );
-}
-
-/// The balance under the band, and the one gold action of the tab.
+/// The balance under the header, and the one gold action of the tab.
 class _BalanceCard extends StatelessWidget {
   const _BalanceCard({required this.totals, required this.onSplit});
 

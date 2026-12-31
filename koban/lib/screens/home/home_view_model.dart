@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
 
 import '../../app/app_services.dart';
 import '../../data/budget_repository.dart';
@@ -18,9 +19,7 @@ import '../../rules/periods.dart';
 import '../../rules/subscription_rules.dart';
 import '../../rules/types.dart';
 import '../../ui/alerts_off_row.dart';
-import '../../ui/money.dart';
 import '../trips/trip_text.dart';
-import 'home_mon.dart';
 
 /// The state of the Home tab: the access status, the 3 period summaries and the category names.
 class HomeViewModel extends ChangeNotifier with LoadErrors {
@@ -98,7 +97,6 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
   PeriodSummary? _week;
   PeriodSummary? _month;
   BudgetMonth? _budget;
-  List<Expense> _lastWeekExpenses = const [];
   Map<String, String> _categoryNames = const {};
   bool _hasAnyPayment = true;
   int _waitingCount = 0;
@@ -122,23 +120,12 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
   /// The budget limits of this month. Null until the first read.
   BudgetMonth? get budget => _budget;
 
-  /// The title of Home: today's date in Malaysia.
-  String get title => dateTitle(_s.now());
+  /// The title of Home: today's date in Malaysia, such as "Thu, 26 Nov".
+  String get title => DateFormat(
+    'EEE, d MMM',
+    'en_US',
+  ).format(GroupPeriodMath.malaysiaDay(_s.now()));
   Map<String, String> get categoryNames => _categoryNames;
-
-  /// The Monday of this week, local midnight, for the day of the clock.
-  DateTime get weekStart => DateTime.fromMillisecondsSinceEpoch(
-    PeriodCalculator.range(SpendingPeriod.week, anchor: _s.now()).$1,
-  );
-
-  /// 0 for Monday to 6 for Sunday.
-  int get todayIndex => _s.now().weekday - DateTime.monday;
-
-  /// What was spent last week from Monday to the same weekday as today.
-  Decimal get lastWeekSoFar => spentPerDay(
-    _lastWeekExpenses,
-    DateTime(weekStart.year, weekStart.month, weekStart.day - 7),
-  ).take(todayIndex + 1).fold(Decimal.zero, (a, b) => a + b);
 
   /// The trip that is on today. Home shows it in place of the month card. Null on every other day.
   TripSummary? get activeTrip {
@@ -154,26 +141,6 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
     );
     return activeTrip?.between(start, end).total ?? Decimal.zero;
   }
-
-  String? get _tripLine {
-    final t = activeTrip;
-    if (t == null) return null;
-    if (t.total == Decimal.zero) return 'Have a good trip.';
-    final perDay = (t.total / Decimal.fromInt(t.trip.dayNumber(_s.now())))
-        .toDecimal(scaleOnInfinitePrecision: 4);
-    return '${t.trip.name} costs ${rm(perDay)} a day.';
-  }
-
-  /// Mon's face and line for the band.
-  MonSay get monSay => homeMon(
-    trackingOn: _isAccessGranted,
-    listensToNoApp: listensToNoApp,
-    waitingCount: _waitingCount,
-    hasAnyPayment: _hasAnyPayment,
-    weekSpent: _week?.total ?? Decimal.zero,
-    lastWeekSoFar: lastWeekSoFar,
-    tripLine: _tripLine,
-  );
 
   /// Waiting payments. Home shows a row when there is one or more.
   int get waitingCount => _waitingCount;
@@ -218,21 +185,7 @@ class HomeViewModel extends ChangeNotifier with LoadErrors {
       sub.cancel();
     }
     _day = _dayStamp();
-    final (weekStart, _) = PeriodCalculator.range(
-      SpendingPeriod.week,
-      anchor: _s.now(),
-    );
-    final lastStart = DateTime.fromMillisecondsSinceEpoch(weekStart);
-    final lastWeekStart = DateTime(
-      lastStart.year,
-      lastStart.month,
-      lastStart.day - 7,
-    ).millisecondsSinceEpoch;
     _periodSubs = [
-      _s.expenses.watchInRange(lastWeekStart, weekStart).listen((v) {
-        _lastWeekExpenses = v;
-        notifyListeners();
-      }, onError: onLoadError),
       _s.expenses.watchPeriodSummary(SpendingPeriod.day).listen((v) {
         _today = v;
         notifyListeners();

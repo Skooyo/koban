@@ -8,7 +8,7 @@ import '../../theme/koban_theme.dart';
 import '../../ui/date_labels.dart';
 import '../../ui/dialogs.dart';
 import '../../ui/kit.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../../ui/undo_snack_bar.dart';
 import 'subscription_text.dart';
 import 'trial_view_model.dart';
@@ -92,7 +92,7 @@ class _TrialScreenState extends State<TrialScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      const TaskHeader(title: 'Add free trial'),
+                      const KobanHeader(title: 'Add free trial'),
                       Padding(
                         padding: const EdgeInsets.all(16),
                         child: _form(context, vm),

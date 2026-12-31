@@ -39,9 +39,10 @@ String nameOf(SplitEditorState s, String id) => id == meId
 String chipNameOf(SplitEditorState s, String name) {
   String first(String n) => n.trim().split(RegExp(r'\s+')).first.toLowerCase();
   final clash =
-      ['Me', for (final p in s.people) p.name]
-          .where((n) => first(n) == first(name))
-          .length >
+      [
+        'Me',
+        for (final p in s.people) p.name,
+      ].where((n) => first(n) == first(name)).length >
       1;
   return clash ? name.trim() : name.trim().split(RegExp(r'\s+')).first;
 }
@@ -382,10 +383,6 @@ class ReviewNote extends StatelessWidget {
     );
   }
 }
-
-String joinNames(List<String> names) => names.length <= 1
-    ? names.join(', ')
-    : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
 
 /// The people who owe the owner, for the summary line. Me is the last share line.
 List<String> owingNames(SplitEditorState s) {

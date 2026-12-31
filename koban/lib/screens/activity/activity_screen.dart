@@ -19,11 +19,9 @@ import '../../ui/budget_lines.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
 import '../../ui/payment_row.dart';
-import '../../ui/scene_band.dart';
-import '../../ui/undo_snack_bar.dart';
-import '../payment/payment_view_model.dart';
+import '../../ui/add_payment_button.dart';
+import '../../ui/header.dart';
 import 'activity_day.dart';
-import 'activity_mon.dart';
 import 'activity_sheets.dart';
 import 'activity_view_model.dart';
 
@@ -60,15 +58,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
     _vm!.setQuery('');
   }
 
-  /// Shows the message that the payment page gives back.
-  Future<void> _show(Future<PaymentResult?> page) async {
-    final messenger = ScaffoldMessenger.of(context);
-    final result = await page;
-    if (result is PaymentClosed && result.message != null) {
-      showUndoSnackBar(messenger, result.message!, undo: result.undo);
-    }
-  }
-
   void _openFilter() {
     final vm = _vm!;
     showCategoryFilterSheet(
@@ -93,7 +82,6 @@ class _ActivityScreenState extends State<ActivityScreen> {
   @override
   Widget build(BuildContext context) {
     final vm = _vm!;
-    final theme = Theme.of(context);
     final dayModel = _day!;
     return ListenableBuilder(
       listenable: Listenable.merge([vm, dayModel]),
@@ -120,7 +108,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
         List<Widget> days(List<Expense> expenses) => expensesByDay(
           expenses: expenses,
           categoryName: vm.categoryNameFor,
-          onEdit: (e) => _show(openPaymentEdit(context, e.id)),
+          onEdit: (e) =>
+              showPaymentResult(context, openPaymentEdit(context, e.id)),
           now: now,
           subscriptionOf: vm.subscriptionOf,
           tripOf: vm.tripOf,
@@ -129,32 +118,9 @@ class _ActivityScreenState extends State<ActivityScreen> {
         String nameOf(String? id) =>
             state.categoryNames[id] ?? CategoryRepository.uncategorizedName;
         final showDay = vm.view == ActivityView.day;
-        final say = showDay
-            ? () {
-                final day = dayModel.day;
-                final top = dayModel.spentOn(day, all: true).entries.toList()
-                  ..sort((a, b) => b.value.compareTo(a.value));
-                return dayMon(
-                  spent: dayModel.totalOn(day, all: true),
-                  average: dayModel.dailyAverage,
-                  topCategory: top.isEmpty ? null : nameOf(top.first.key),
-                  filterName: filterName,
-                );
-              }()
-            : activityMon(
-                showAll: state.showAll,
-                searching: query.isNotEmpty,
-                filtered: filter != null,
-                monthLabel: monthLabel,
-                breakdown: state.breakdown,
-                overBudget: vm.overBudget,
-              );
-        final band = SceneBand(
+        final header = KobanHeader(
           title: 'Activity',
-          compact: true,
-          face: say.face,
-          line: say.line,
-          detail: say.detail,
+          back: false,
           action: IntrinsicWidth(
             child: SegmentedControl(
               labels: const ['Day', 'Month', 'All'],
@@ -166,8 +132,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
         if (showDay) {
           return _withAddButton(
-            theme,
-            _daySlivers(dayModel, band, nameOf, filterName),
+            _daySlivers(dayModel, header, nameOf, filterName),
           );
         }
 
@@ -176,7 +141,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                band,
+                header,
+                const SizedBox(height: 12),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Column(
@@ -347,13 +313,13 @@ class _ActivityScreenState extends State<ActivityScreen> {
             ),
           );
         }
-        return _withAddButton(theme, slivers);
+        return _withAddButton(slivers);
       },
     );
   }
 
   /// The scroll view of [slivers] with room at the end, and the Add payment button over it.
-  Widget _withAddButton(ThemeData theme, List<Widget> slivers) => Stack(
+  Widget _withAddButton(List<Widget> slivers) => Stack(
     children: [
       CustomScrollView(
         slivers: [
@@ -361,17 +327,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
           const SliverToBoxAdapter(child: SizedBox(height: 112)),
         ],
       ),
-      Positioned(
-        right: 16,
-        bottom: 16,
-        child: FloatingActionButton.extended(
-          heroTag: null,
-          onPressed: () => _show(openPaymentNew(context)),
-          icon: const Icon(Icons.add),
-          label: const Text('Add payment'),
-          extendedTextStyle: weighted(theme.textTheme.titleMedium!, 700),
-        ),
-      ),
+      Positioned(right: 16, bottom: 16, child: AddPaymentButton()),
     ],
   );
 
@@ -402,10 +358,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
       ),
   ];
 
-  /// The Day view: the band, the day card, and the payments of the day.
+  /// The Day view: the header, the day card, and the payments of the day.
   List<Widget> _daySlivers(
     ActivityDayModel day,
-    Widget band,
+    Widget header,
     String Function(String?) nameOf,
     String? filterName,
   ) {
@@ -418,7 +374,8 @@ class _ActivityScreenState extends State<ActivityScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            band,
+            header,
+            const SizedBox(height: 12),
             // Until the days load, the card would show RM 0.00 for a day that may have payments.
             if (day.loading)
               const LoadingLine()
@@ -463,7 +420,10 @@ class _ActivityScreenState extends State<ActivityScreen> {
                         key: ValueKey(e.id),
                         expense: e,
                         categoryName: _vm!.categoryNameFor(e),
-                        onEdit: () => _show(openPaymentEdit(context, e.id)),
+                        onEdit: () => showPaymentResult(
+                          context,
+                          openPaymentEdit(context, e.id),
+                        ),
                         showConfidence: true,
                         subscription: _vm!.subscriptionOf(e),
                       ),
@@ -757,7 +717,7 @@ class _SearchField extends StatelessWidget {
   }
 }
 
-/// The card under the band: for one month the month bar, the total, the category bar and the category list. The filter is at the end.
+/// The card under the header: for one month the month bar, the total, the category bar and the category list. The filter is at the end.
 class _MonthCard extends StatelessWidget {
   const _MonthCard({
     required this.monthBar,
@@ -861,11 +821,19 @@ class ByCategoryList extends StatefulWidget {
     required this.breakdown,
     this.budgets = const {},
     this.selected,
+    this.rows = _byCategoryRows,
+    this.lineAbove = true,
     required this.onPick,
   });
 
   final List<CategoryBreakdown> breakdown;
   final Map<String, CategoryBudget> budgets;
+
+  /// How many categories show before "2 more categories".
+  final int rows;
+
+  /// False leaves out the line above the first category, for a list at the top of its card.
+  final bool lineAbove;
 
   /// The category filter that is on, as [onPick] gives it. Its row shows a check.
   final String? selected;
@@ -897,8 +865,8 @@ class _ByCategoryListState extends State<ByCategoryList> {
           ),
     ];
     final all = [...spent, ...idle];
-    final rest = all.skip(_byCategoryRows).toList();
-    final shown = _open ? all : all.take(_byCategoryRows).toList();
+    final rest = all.skip(widget.rows).toList();
+    final shown = _open ? all : all.take(widget.rows).toList();
     final restTotal = rest.fold(Decimal.zero, (sum, b) => sum + b.total);
     final restName = rest.length == 1
         ? '1 more category'
@@ -906,8 +874,9 @@ class _ByCategoryListState extends State<ByCategoryList> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        for (final b in shown) ...[
-          Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
+        for (final (i, b) in shown.indexed) ...[
+          if (i > 0 || widget.lineAbove)
+            Divider(height: 1, thickness: 1, color: scheme.outlineVariant),
           _CategoryRow(
             item: b,
             budget: widget.budgets[b.categoryId],

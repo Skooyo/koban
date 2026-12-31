@@ -3,11 +3,11 @@ import 'dart:developer' as developer;
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart' show ChangeNotifier, immutable;
-import 'package:intl/intl.dart';
 
 import '../../app/app_services.dart';
 import '../../data/database.dart';
 import '../../data/ids.dart';
+import '../../data/split_breakdown.dart';
 import '../../data/split_repository.dart';
 import '../../data/undoable.dart';
 import '../../data/user_error.dart';
@@ -941,24 +941,8 @@ class SplitEditorViewModel extends ChangeNotifier {
       _update((st) => st.copyWith(finished: true));
       return;
     }
-    // Typed amounts must add up to the total. Amounts equal to the computed shares keep the items.
-    if (s.amounts != null && amountsLeft(s)?.sign != 0) return;
-    final custom = s.amounts == null ? null : _customItems(s);
-    final items = custom ?? parseItems(s);
-    final charges = custom == null ? chargesOf(s) : SplitCharges();
-    if (items == null || charges == null) return;
-    final merchant = s.merchant.trim();
-    final draft = SplitDraft(
-      billId: s.billId,
-      merchant: merchant.isEmpty ? null : merchant,
-      billTime: s.billTime,
-      currency: 'MYR',
-      printedTotal: s.printedTotal,
-      items: items,
-      charges: charges,
-      people: s.people,
-      linkedExpenseId: s.selectedExpenseId,
-    );
+    final draft = _draftOf(s);
+    if (draft == null) return;
     _update((st) => st.copyWith(saving: true, error: null));
     try {
       await _s.splits.saveSplit(draft);
@@ -1159,14 +1143,9 @@ class SplitEditorViewModel extends ChangeNotifier {
       return lines;
     }
     return [
-      for (final l in lines)
-        (l.$1, l.$2, _parseMoney(typed[l.$1] ?? '')!),
+      for (final l in lines) (l.$1, l.$2, _parseMoney(typed[l.$1] ?? '')!),
     ];
   }
-
-  /// The names with their amounts, Me last. Null until the bill is complete.
-  static List<(String, Decimal)>? summaryLines(SplitEditorState s) =>
-      shareLines(s)?.map((l) => (l.$2, l.$3)).toList();
 
   /// The total minus the typed amounts. An empty amount is RM 0, because the
   /// amount field fills from the cents and has no way to type 0. Null when an
@@ -1214,19 +1193,32 @@ class SplitEditorViewModel extends ChangeNotifier {
     ];
   }
 
-  static String? shareText(SplitEditorState s) {
-    final lines = summaryLines(s);
-    final total = totalOf(s);
-    if (lines == null || total == null) return null;
-    final date = DateFormat(
-      'd MMM yyyy',
-      'en_US',
-    ).format(DateTime.fromMillisecondsSinceEpoch(s.billTime));
+  /// What a save stores. Null while a value is not valid, an item has no one, or the typed
+  /// amounts do not add up. Typed amounts equal to the computed shares keep the items.
+  static SplitDraft? _draftOf(SplitEditorState s) {
+    if (s.amounts != null && amountsLeft(s)?.sign != 0) return null;
+    final custom = s.amounts == null ? null : _customItems(s);
+    final items = custom ?? parseItems(s);
+    final charges = custom == null ? chargesOf(s) : SplitCharges();
+    if (items == null || charges == null) return null;
+    if (items.any((i) => i.sharedBy.isEmpty)) return null;
     final merchant = s.merchant.trim();
-    final head = '${merchant.isEmpty ? 'Bill' : merchant}, $date';
-    final body = lines
-        .map((l) => '${l.$1}: RM ${AmountFormatter.formatGrouped(l.$2)}')
-        .join('\n');
-    return '$head\n$body\nTotal: RM ${AmountFormatter.formatGrouped(total)}';
+    return SplitDraft(
+      billId: s.billId,
+      merchant: merchant.isEmpty ? null : merchant,
+      billTime: s.billTime,
+      currency: 'MYR',
+      printedTotal: s.printedTotal,
+      items: items,
+      charges: charges,
+      people: s.people,
+      linkedExpenseId: s.selectedExpenseId,
+    );
+  }
+
+  /// The text of Send summary: what each person had. Null until the bill is complete.
+  static String? shareText(SplitEditorState s) {
+    final draft = _draftOf(s);
+    return draft == null ? null : breakdownText(draft);
   }
 }

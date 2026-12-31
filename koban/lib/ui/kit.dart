@@ -1,9 +1,11 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../rules/types.dart';
 import '../theme/koban_theme.dart';
 import '../theme/tokens.dart';
+import 'money.dart';
 
 export '../theme/koban_theme.dart' show weighted;
 
@@ -223,6 +225,37 @@ class SectionHeading extends StatelessWidget {
             color: theme.colorScheme.onSurfaceVariant,
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// A small total under the big one of a card, such as Today.
+class MoneyStat extends StatelessWidget {
+  const MoneyStat(this.label, this.total, {super.key});
+
+  final String label;
+  final Decimal total;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: text.bodyMedium!.copyWith(color: scheme.onSurfaceVariant),
+          ),
+          MoneyText(
+            rm(total),
+            style: weighted(text.titleMedium!, 700),
+            color: scheme.onSurface,
+          ),
+        ],
       ),
     );
   }

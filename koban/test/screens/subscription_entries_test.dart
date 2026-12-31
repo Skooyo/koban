@@ -5,7 +5,7 @@ import 'package:koban/app/routes.dart';
 import 'package:koban/data/subscription_repository.dart';
 import 'package:koban/rules/subscription_rules.dart';
 import 'package:koban/ui/kit.dart';
-import 'package:koban/ui/scene_band.dart';
+import 'package:koban/ui/header.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/harness.dart';
@@ -185,7 +185,7 @@ void main() {
       for (final view in ['All', 'Day']) {
         await tester.tap(
           find.descendant(
-            of: find.byType(SceneBand),
+            of: find.byType(KobanHeader),
             matching: find.text(view),
           ),
         );
@@ -266,7 +266,7 @@ void main() {
 
         await tester.tap(
           find.descendant(
-            of: find.byType(SceneBand),
+            of: find.byType(KobanHeader),
             matching: find.text('All'),
           ),
         );
@@ -277,7 +277,7 @@ void main() {
 
         await tester.tap(
           find.descendant(
-            of: find.byType(SceneBand),
+            of: find.byType(KobanHeader),
             matching: find.text('Day'),
           ),
         );

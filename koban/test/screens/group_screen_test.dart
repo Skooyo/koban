@@ -8,7 +8,6 @@ import 'package:koban/app/app_services.dart';
 import 'package:koban/app/home_shell.dart';
 import 'package:koban/app/routes.dart' as routes_;
 import 'package:koban/screens/groups/group_screen.dart';
-import 'package:koban/theme/mon.dart';
 import 'package:koban/ui/undo_snack_bar.dart' show undoDuration;
 import 'package:material_ui/material_ui.dart';
 
@@ -692,7 +691,7 @@ void main() {
     },
   );
 
-  testWidgets('a group that fails to load shows Mon and Try again retries', (
+  testWidgets('a group that fails to load says so and Try again retries', (
     tester,
   ) async {
     final s = await open();
@@ -711,7 +710,6 @@ void main() {
       onPageText('Check the internet connection, then try again.'),
       findsOneWidget,
     );
-    expect(onPage(find.byType(Mon)), findsOneWidget);
     expect(find.byType(SnackBar), findsNothing);
     down = false;
     await tester.tap(onPageText('Try again'));

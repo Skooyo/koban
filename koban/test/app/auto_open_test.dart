@@ -82,19 +82,22 @@ void main() {
     },
   );
 
-  testWidgets('a user with waiting cards gets Check payments', (tester) async {
-    await start(tester, await friend(access: true, chosen: true, cards: 2));
-    // The app comes to the front in the first frame too. Check payments opens one time.
+  testWidgets('waiting payments show on Home and do not open by themselves', (
+    tester,
+  ) async {
+    final s = await friend(access: true, chosen: true, cards: 1);
+    await start(tester, s);
+    await tester.pumpAndSettle();
+    expect(find.text('1 payment to check'), findsOneWidget);
+    expect(all(CheckPaymentsScreen), findsNothing);
+    await addMaeCard(s, 1);
     leaveAndComeBack(tester);
     await tester.pumpAndSettle();
-    expect(find.text('Check payments'), findsOneWidget);
-    expect(all(CheckPaymentsScreen), findsOneWidget);
-    expect(all(OnboardingScreen), findsNothing);
-    // Back shows Home. The auto-open does not open the page again.
-    await tester.tap(find.byTooltip('Back'));
-    await tester.pumpAndSettle();
+    expect(find.text('2 payments to check'), findsOneWidget);
     expect(all(CheckPaymentsScreen), findsNothing);
-    expect(find.byType(KobanTabBar), findsOneWidget);
+    await tester.tap(find.text('2 payments to check'));
+    await tester.pumpAndSettle();
+    expect(find.text('Check payments'), findsOneWidget);
   });
 
   testWidgets('an existing user with access never gets onboarding', (
@@ -110,37 +113,33 @@ void main() {
     expect(find.byType(KobanTabBar), findsOneWidget);
   });
 
-  testWidgets('auto-open runs again when the app comes back to the front', (
-    tester,
-  ) async {
-    final s = await friend(access: true, chosen: true, cards: 0);
-    await start(tester, s);
-    await tester.pumpAndSettle();
-    expect(all(CheckPaymentsScreen), findsNothing);
-    await addMaeCard(s, 0);
-    leaveAndComeBack(tester);
-    await tester.pumpAndSettle();
-    expect(find.text('Check payments'), findsOneWidget);
-    expect(all(CheckPaymentsScreen), findsOneWidget);
-  });
+  testWidgets(
+    'auto-open runs again when the app comes back, but not over another page',
+    (tester) async {
+      await start(tester, await friend(access: true, chosen: false, cards: 0));
+      await tester.pumpAndSettle();
+      Future<void> back() async {
+        await tester.tap(find.byTooltip('Back'));
+        await tester.pumpAndSettle();
+        expect(all(PaymentAppsScreen), findsNothing);
+      }
 
-  testWidgets('auto-open does nothing while another page is open', (
-    tester,
-  ) async {
-    final s = await friend(access: true, chosen: true, cards: 0);
-    await start(tester, s);
-    await tester.pumpAndSettle();
-    pushPage<void>(
-      tester.element(find.byType(KobanTabBar)),
-      const Scaffold(body: Text('Other page')),
-    );
-    await tester.pumpAndSettle();
-    await addMaeCard(s, 0);
-    leaveAndComeBack(tester);
-    await tester.pumpAndSettle();
-    expect(find.text('Other page'), findsOneWidget);
-    expect(all(CheckPaymentsScreen), findsNothing);
-  });
+      await back();
+      leaveAndComeBack(tester);
+      await tester.pumpAndSettle();
+      expect(all(PaymentAppsScreen), findsOneWidget);
+      await back();
+      pushPage<void>(
+        tester.element(find.byType(KobanTabBar)),
+        const Scaffold(body: Text('Other page')),
+      );
+      await tester.pumpAndSettle();
+      leaveAndComeBack(tester);
+      await tester.pumpAndSettle();
+      expect(find.text('Other page'), findsOneWidget);
+      expect(all(PaymentAppsScreen), findsNothing);
+    },
+  );
 
   testWidgets('the tab shell with no autoOpen argument opens the due page', (
     tester,

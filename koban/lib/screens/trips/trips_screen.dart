@@ -12,7 +12,7 @@ import '../../online/shared_trips.dart';
 import '../../rules/amount_formatter.dart';
 import '../../ui/kit.dart';
 import '../../ui/money.dart';
-import '../../ui/scene_band.dart';
+import '../../ui/header.dart';
 import '../groups/group_dialogs.dart' show showTextDialog;
 import 'shared_section.dart' show saySnack;
 import 'trip_text.dart';
@@ -106,7 +106,7 @@ class _TripsScreenState extends State<TripsScreen> {
       top: false,
       child: Column(
         children: [
-          const TaskHeader(title: 'Trips'),
+          const KobanHeader(title: 'Trips'),
           Expanded(
             child: SingleChildScrollView(
               padding: const EdgeInsets.all(16),

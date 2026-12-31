@@ -2,7 +2,8 @@ import 'dart:async';
 
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' show Value;
-import 'package:flutter/foundation.dart' show ChangeNotifier, immutable;
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, debugPrint, immutable;
 
 import '../../app/app_services.dart';
 import '../../data/database.dart';
@@ -13,6 +14,7 @@ import '../../data/subscription_repository.dart'
 import '../../data/trip_repository.dart';
 import '../../data/undoable.dart';
 import '../../data/user_error.dart';
+import '../../receipts/receipt_photos.dart' show deleteIfCache;
 import '../../rules/amount_formatter.dart';
 import '../../rules/split_math.dart' show SplitCharges;
 import '../../rules/types.dart';
@@ -242,6 +244,11 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
 
   /// The payment is part of a split or a repayment, which are in ringgit.
   bool _inSplit = false;
+
+  SplitDraft? _split;
+
+  /// The saved split of the edited payment, or null.
+  SplitDraft? get split => _split;
   List<String> _mostUsed = const [];
   List<RecentShop> _recentShops = const [];
 
@@ -257,6 +264,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   /// convert the field, so the way back starts from this.
   (Decimal, String)? _typed;
   bool _saving = false;
+  bool _readingReceipt = false;
+  String? _receiptNote;
   bool _disposed = false;
   bool _splitWithFriends = false;
   bool _useForShop = true;
@@ -429,6 +438,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     try {
       e = await _s.expenses.getById(id);
       _trips = await _s.trips.getAll();
+      final bill = await _s.splits.billForExpense(id);
+      _split = bill == null ? null : await _s.splits.loadDraft(bill.id);
     } catch (error, stack) {
       if (!_disposed) onLoadError(error, stack);
       return;
@@ -537,6 +548,55 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
       categoryId: _defaultOf(shop.name) ?? shop.categoryId ?? f.categoryId,
     ),
   );
+
+  /// True while Koban reads the photo of a receipt.
+  bool get readingReceipt => _readingReceipt;
+
+  /// What the read of the receipt found, or null when there is no receipt.
+  String? get receiptNote => _receiptNote;
+
+  /// Fills the form from the receipt photo at [path]. What the owner typed in the meantime stays.
+  // ponytail: the phone read only. The split editor also asks Claude, which costs a read of the day
+  // and sends the photo out. Do the same here if the phone misses too many totals.
+  Future<void> readReceipt(String path) async {
+    _readingReceipt = true;
+    notifyListeners();
+    final draft = (await _s.receiptReader.read(path))?.draft;
+    try {
+      await deleteIfCache(path, (await _s.cacheDir()).path);
+    } catch (e) {
+      debugPrint('Koban: receipt photo not deleted (${e.runtimeType})');
+    }
+    if (_disposed) return;
+    _readingReceipt = false;
+    final total = draft?.printedTotal;
+    _receiptNote = draft == null
+        ? 'Could not read this receipt. Type the amount.'
+        : total == null
+        ? 'No total found on the receipt. Type the amount.'
+        : 'Filled in from the receipt. Check the amount.';
+    final typed = _form!.amountText.isNotEmpty;
+    final shop = draft?.merchant?.trim() ?? '';
+    final date = draft?.dateMillis;
+    _edit((f) {
+      final merchant = f.merchant.isEmpty ? shop : f.merchant;
+      return f.copyWith(
+        merchant: merchant,
+        categoryId: f.categoryId ?? _defaultOf(merchant),
+        // A receipt of today keeps the time of now.
+        postTime: date == null || _isToday(date) ? f.postTime : date,
+      );
+    });
+    if (total != null && !typed) {
+      setAmount(AmountInput.fromAmount(total, currency: currency));
+    }
+  }
+
+  bool _isToday(int ms) {
+    final d = DateTime.fromMillisecondsSinceEpoch(ms);
+    final n = _s.now();
+    return d.year == n.year && d.month == n.month && d.day == n.day;
+  }
 
   void setMerchant(String s) => _edit((f) => f.copyWith(merchant: s));
   void setNotes(String s) => _edit((f) => f.copyWith(notes: s));

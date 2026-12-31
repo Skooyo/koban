@@ -66,18 +66,18 @@ The 37-second video has sound. It shows a payment notification that Koban reads,
 
 ### Money views
 
-- **Home** greets you by the time of day. It shows what you spent this month by category, your budgets, today and this week, the payments that wait in Check payments, and the latest payments of this month.
+- **Home** shows what you spent this month, your budgets, today and this week, your top categories, the payments that wait in Check payments, and the latest payments of this month.
 - **Activity** shows one month at a time, or all payments. Pick one week of the month with the week chips. It has a bar of spending by category, a search by shop or note, and a category filter.
-- **Add payment** adds a cash payment by hand.
+- **Add payment.** The gold + on Home and Activity adds a cash payment. Type it, or scan a receipt and Koban fills in the total, the shop and the date on the phone.
 - **Trips** keep the spending of a trip out of your month total, your budgets and the group totals. Start one in **Settings → Trips** with its dates, and add each currency you pay with and your own rate. New payments on those days go into the trip, and foreign payments show in their currency and in ringgit. Money received in ringgit and subscription charges stay in the month. **Counts in** on a payment moves it. Home shows the trip on its days, and Activity keeps it afterwards. A trip stays on your phone until you share it.
 - **Shared trips.** Share a trip with a code, and let each friend in. Everyone on the trip sees the costs that you share, who paid, and who owes whom with few payments. Your other payments stay private. Costs split evenly between the people you pick, also people without Koban, and only your share counts as your spending. Anyone on the trip can change a cost, and Koban shows who changed it. Costs also work offline and go out later. The rates of the trip owner count for everyone, and you settle in ringgit. Shared trips use the Google sign-in and the invite code of Groups.
 - **Categories.** The built-in categories take the colors of ringgit notes: Food is red (RM10), Transport is blue (RM1), Shopping is purple (RM100), Bills is orange (RM20), Health is teal (RM50) and Entertainment is green (RM5). You can add your own categories in **Settings**.
 
 ### Splits and people
 
-- **Bill splits.** First tap the people who ate with you. Then take a photo of the receipt or pick one from the gallery, and Koban reads the items on the phone with ML Kit. You can also add items by hand from a quick sheet, with the recent items of that shop and a number pad with a `×` key. You mark who had each item as you add it. A meter shows what is not split yet, and **Split the rest evenly** shares it. Service charge and tax are percent chips, and a rounding gap of up to 5 sen fills itself. Only your share counts as your spending. You can also split one amount with no receipt.
+- **Bill splits.** First tap the people who ate with you. Then take a photo of the receipt or pick one from the gallery, and Koban reads the items on the phone with ML Kit. You can also add items by hand from a quick sheet, with the recent items of that shop and a number pad with a `×` key. You mark who had each item as you add it. A meter shows what is not split yet, and **Split the rest evenly** shares it. Service charge and tax are percent chips, and a rounding gap of up to 5 sen fills itself. Only your share counts as your spending. You can also split one amount with no receipt. The payment then shows who had what, with each part of the service and tax, and **Send summary** sends all of it as text.
 - **Read with Claude (optional).** With an invite code from the owner, Koban also sends the receipt photo to Claude and uses the read that matches the printed total. Each phone has 10 Claude reads a day. See [Privacy](#privacy).
-- **People.** See who owes you and whom you owe. Add a payment as a debt from the payment form: you owe someone, or someone owes you. Store a friend's payment QR, save it to the gallery, and pay from your bank app. Send a reminder through the share menu: it lists what each debt is for, and your own payment QR goes with it once you add it on a person's page. When a Received payment matches an open debt, Koban asks if they paid you back, on Home and in Check payments. When you pay back what you owe, Koban asks first, and after your yes the debt is paid and the transfer is not spending.
+- **People.** See who owes you and whom you owe. Add a payment as a debt from the payment form: you owe someone, or someone owes you. Store a friend's payment QR, save it to the gallery, and pay from your bank app. Send a reminder through the share menu: it lists what each debt is for with the items of that person, and your own payment QR goes with it once you add it on a person's page. When a Received payment matches an open debt, Koban asks if they paid you back, on Home and in Check payments. When you pay back what you owe, Koban asks first, and after your yes the debt is paid and the transfer is not spending.
 
 ### Groups
 
@@ -94,7 +94,7 @@ The 37-second video has sound. It shows a payment notification that Koban reads,
 - **Self-updater.** Once a day, Koban checks the latest GitHub release and shows **Update available**. The update is optional. Koban installs only an APK with the Koban app ID and the expected version code. **Settings → Check for updates** checks at once.
 - **Online features** switch in **Settings**. It is on by default. When it is off, Koban makes no network calls: groups, Claude reads and update checks stop.
 - **Import of 0.1.1 data.** When 0.2.0 installs over the Kotlin 0.1.1 app, the first start copies the old database rows and settings into the new database. Koban keeps the old database file under a `.pre-flutter` name.
-- **Look.** Each screen starts with a teal band where Mon, a gold koban coin, sits on a pile of coins and says one short line. Mon looks calm, happy or worried to match the screen. The tab bar floats at the bottom as a dark pill. Gold marks the one main action on each screen. Big totals and titles use Bricolage Grotesque, and all other text uses Nunito, a round font that is easy to read. Light mode is the default. Turn on dark mode in **Settings**. [docs/DESIGN.md](docs/DESIGN.md) has the full design rules and the app's word list.
+- **Look.** Each screen starts with a plain teal header. The tab bar floats at the bottom as a dark pill. Gold marks the one main action on each screen. Big totals and titles use Bricolage Grotesque, and all other text uses Nunito, a round font that is easy to read. Light mode is the default. Turn on dark mode in **Settings**. [docs/DESIGN.md](docs/DESIGN.md) has the full design rules and the app's word list.
 
 ## Getting started
 
@@ -111,7 +111,7 @@ Koban is for the owner and invited friends. The owner installs the first APK by 
 5. To read receipts with Claude or to use groups, enter your invite code in **Settings → Invite code**.
 
 > [!TIP]
-> After a real transfer or Scan & Pay, open Koban. **Check payments** opens by itself, and Home shows the waiting payment. **Settings → Notification log** shows the notification as **Waiting in Check payments**.
+> After a real transfer or Scan & Pay, open Koban. Home shows that a payment waits in **Check payments**. **Settings → Notification log** shows the notification as **Waiting in Check payments**.
 
 ### Prerequisites for development
 

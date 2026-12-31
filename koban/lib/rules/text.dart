@@ -10,3 +10,8 @@ String trimChars(String s, String chars) {
   }
   return s.substring(start, end);
 }
+
+/// "Ali, Mei and Siti".
+String joinNames(List<String> names) => names.length <= 1
+    ? names.join(', ')
+    : '${names.sublist(0, names.length - 1).join(', ')} and ${names.last}';
