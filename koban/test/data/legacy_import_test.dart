@@ -57,10 +57,12 @@ class FakeLegacySource implements LegacySource {
 /// SQL that selects the stored values of one table as SQL literals, sorted
 /// by primary key. quote() shows the storage type too: '12.50' is not 12.5.
 String quotedSelect(TableInfo table) {
-  // The old app had no trips.
+  // The old app had no trips, and no note on a waiting payment.
   final cols = [
     for (final c in table.$columns)
-      if (c.name != 'tripId') 'quote("${c.name}")',
+      if (c.name != 'tripId' &&
+          !(table.actualTableName == 'pending_payments' && c.name == 'notes'))
+        'quote("${c.name}")',
   ];
   final pk = [for (final c in table.$primaryKey) '"${c.name}"'];
   return 'SELECT ${cols.join(', ')} FROM "${table.actualTableName}" '

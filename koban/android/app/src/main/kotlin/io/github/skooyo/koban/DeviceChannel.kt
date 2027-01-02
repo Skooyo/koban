@@ -19,6 +19,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
+import android.speech.RecognizerIntent
 import android.text.format.DateUtils
 import androidx.core.content.FileProvider
 import androidx.core.graphics.drawable.toBitmap
@@ -43,6 +44,7 @@ internal class DeviceChannel(
     private var pendingStorage: MethodChannel.Result? = null
     private var pendingSave: Pair<MethodChannel.Result, String>? = null
     private var pendingOpen: MethodChannel.Result? = null
+    private var pendingSpeech: MethodChannel.Result? = null
 
     fun onCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -154,6 +156,14 @@ internal class DeviceChannel(
                 val pick = Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
                 if (startPicker(pick, OPEN_CODE, result)) pendingOpen = result
             }
+            "hearSpeech" -> {
+                val listen = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                    .putExtra(RecognizerIntent.EXTRA_PROMPT, call.argument<String>("prompt")!!)
+                call.argument<String>("language")?.let { listen.putExtra(RecognizerIntent.EXTRA_LANGUAGE, it) }
+                if (startPicker(listen, SPEECH_CODE, result)) pendingSpeech = result
+            }
             "shareText" -> {
                 val send = Intent(Intent.ACTION_SEND).setType("text/plain")
                     .putExtra(Intent.EXTRA_TEXT, call.argument<String>("text")!!)
@@ -202,10 +212,10 @@ internal class DeviceChannel(
         return true
     }
 
-    /** Opens a file picker. False when it cannot open: [result] then has its answer. */
+    /** Opens a file picker or the speech box. False when it cannot open: [result] then has its answer. */
     private fun startPicker(pick: Intent, code: Int, result: MethodChannel.Result): Boolean {
         val host = activity()
-        if (host == null || pendingSave != null || pendingOpen != null) {
+        if (host == null || pendingSave != null || pendingOpen != null || pendingSpeech != null) {
             result.error("NATIVE_ERROR", "No picker", null)
             return false
         }
@@ -218,8 +228,9 @@ internal class DeviceChannel(
         }
     }
 
-    /** Takes the answer of a file picker. [uri] is null after a cancel. Returns true when the request code is ours. */
-    fun onActivityResult(requestCode: Int, uri: Uri?): Boolean {
+    /** Takes the answer of [startPicker]. [data] is null after a cancel. Returns true when the request code is ours. */
+    fun onActivityResult(requestCode: Int, data: Intent?): Boolean {
+        val uri = data?.data
         when (requestCode) {
             SAVE_CODE -> {
                 val (result, path) = pendingSave ?: return true
@@ -243,6 +254,10 @@ internal class DeviceChannel(
                     copy.absolutePath
                 }
             }
+            SPEECH_CODE -> {
+                pendingSpeech?.success(data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS))
+                pendingSpeech = null
+            }
             else -> return false
         }
         return true
@@ -258,6 +273,9 @@ internal class DeviceChannel(
         val open = pendingOpen
         pendingSave = null
         pendingOpen = null
+        val speech = pendingSpeech
+        pendingSpeech = null
+        speech?.success(null)
         save?.first?.success(false)
         open?.success(null)
         alerts?.success(runCatching { notificationsAllowed() }.getOrDefault(false))
@@ -423,6 +441,7 @@ internal class DeviceChannel(
         const val STORAGE_CODE = 4202
         const val SAVE_CODE = 4203
         const val OPEN_CODE = 4204
+        const val SPEECH_CODE = 4205
         private const val MAX_SIDE = 1600
     }
 }

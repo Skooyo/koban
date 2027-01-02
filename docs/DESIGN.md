@@ -64,7 +64,7 @@ Two variable fonts, in `koban/assets/fonts/`:
 - While data loads, show a quiet `Loading` line (`LoadingLine`). Show the empty copy only after the load ends.
 - Lists sit in one `surface` group with `radius-24` and `line` dividers. Do not put each row in its own card. A row leads with a `CategoryBadge` (a tinted circle with the category glyph).
 - Sheets have `radius-24` top corners. Dialogs have `radius-24`. Buttons are `radius-full`.
-- The add button of Home and Activity is a round gold +, 64px, bottom right above the bottom bar. It has a 1.5px `gold-text` edge, since gold on the light page is 1.5:1. A tap opens one card above it with the ways to add a payment (`Scan a receipt`, `Type it`): rows of the same size, 56px or taller, 8px apart. The + turns into an x in the same place. Give the last list row enough bottom padding so the add button never covers it.
+- The add button of Home and Activity is a round gold +, 64px, bottom right above the bottom bar. It has a 1.5px `gold-text` edge, since gold on the light page is 1.5:1. A tap opens one card above it with the ways to add a payment (`Scan a receipt`, `Say it`, `Type it`): rows of the same size, 56px or taller, 8px apart. The + turns into an x in the same place. Give the last list row enough bottom padding so the add button never covers it.
 - No shadows. Show depth with `night`, `surface`, `surface-2` and the scene band.
 - The tab bar is a floating dark pill (`tab-bar`, 12px margin) with 4 tabs: Home, Activity, People, Groups. Every tab shows its icon with its name under it. The selected tab is a light pill (`on-tab-bar` fill, light `ink` text), so gold marks only the add button.
 

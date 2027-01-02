@@ -208,12 +208,13 @@ void main() {
       final dir = File(await s.qr.minePath()).parent.parent;
       final now = File('${dir.path}/now.koban');
       await filesOf(s).write(now);
-      // The same backup as version 5 wrote it: without the shared trips.
+      // The same backup as version 5 wrote it: without the shared trips and the note of a card.
       final raw = '${dir.path}/older.db';
       File(raw).writeAsBytesSync(gzip.decode(now.readAsBytesSync()));
       final db = sql.sqlite3.open(raw)
         ..execute('DROP TABLE trip_copies')
         ..execute('DROP TABLE trip_outbox')
+        ..execute('ALTER TABLE pending_payments DROP COLUMN notes')
         ..userVersion = 5;
       db.close();
       final older = File('${dir.path}/older.koban')

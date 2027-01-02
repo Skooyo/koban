@@ -9,6 +9,7 @@ import '../device/device_control.dart';
 import '../rules/receipt_cloud.dart' as rules;
 import '../rules/receipt_cloud.dart'
     show CloudRead, CloudReadFailed, CloudReadOk;
+import '../rules/spoken_payments.dart';
 import 'online_http.dart';
 import 'online_services.dart';
 
@@ -29,6 +30,24 @@ final class RegistrationFailed extends Registration {
   final String message;
 }
 
+/// The answer of Claude's check of what the phone heard.
+sealed class SpeechCheck {
+  const SpeechCheck();
+}
+
+/// Claude read the words. [payments] can be empty.
+final class SpeechChecked extends SpeechCheck {
+  const SpeechChecked(this.payments);
+  final List<SpokenPayment> payments;
+}
+
+/// There is no answer of Claude. [why] is the text for the person.
+final class SpeechNotChecked extends SpeechCheck {
+  const SpeechNotChecked(this.why, {this.tokenRevoked = false});
+  final String why;
+  final bool tokenRevoked;
+}
+
 /// Talks to Koban's Supabase edge functions. Port of the 0.1.1 `ReceiptCloudClient`.
 class ReceiptCloudClient {
   ReceiptCloudClient(
@@ -47,6 +66,11 @@ class ReceiptCloudClient {
 
   /// Claude 60 s, then the edge function 70 s, then the app 90 s, as 0.1.1.
   static const _timeout = Duration(seconds: 90);
+
+  /// Words are much faster to read than a photo, and the owner can be waiting.
+  static const _speechTimeout = Duration(seconds: 45);
+
+  static const couldNotCheck = 'Claude could not read this.';
 
   /// Trades an invite code for a device token. With Online features off, it sends no request.
   /// The request has no `Authorization` header, as in 0.1.1.
@@ -99,35 +123,94 @@ class ReceiptCloudClient {
       return const CloudReadFailed(notReachable);
     }
     if (photo == null) return const CloudReadFailed(notReachable);
-    final client = TimeoutClient(_online.http, timeout: _timeout);
+    return _post(
+      deviceToken,
+      contentType: 'image/jpeg',
+      body: photo,
+      timeout: _timeout,
+      ownLimit: 'You used your 10 Claude reads for today.',
+      unreadable: couldNotRead,
+      ok: _okOrUnreadable,
+      failed: (f) => f,
+    );
+  }
+
+  /// Sends what the phone heard to Claude, the first 5 [hearings] only, with the date of the
+  /// phone and the first 50 [categories]. With Online features off, it sends nothing. The log has
+  /// the error type only, never the words.
+  Future<SpeechCheck> checkSpeech(
+    List<String> hearings,
+    String deviceToken, {
+    required DateTime today,
+    required List<String> categories,
+  }) async {
+    if (!_online.allowed) return const SpeechNotChecked(onlineOff);
+    return _post(
+      deviceToken,
+      contentType: 'application/json',
+      // Bytes, so the client adds no charset to the type.
+      body: utf8.encode(
+        jsonEncode({
+          'today': today.toIso8601String().substring(0, 10),
+          'categories': categories.take(50).toList(),
+          'heard': hearings.take(5).toList(),
+        }),
+      ),
+      timeout: _speechTimeout,
+      ownLimit: 'You used your 30 Claude checks for today.',
+      unreadable: couldNotCheck,
+      ok: (reply) => switch (SpokenPayments.fromReply(reply, today)) {
+        final payments? => SpeechChecked(payments),
+        null => const SpeechNotChecked(couldNotCheck),
+      },
+      failed: (f) => SpeechNotChecked(f.why, tokenRevoked: f.tokenRevoked),
+    );
+  }
+
+  /// One call of `read-receipt`. [ok] reads a 200 reply, and [failed] gets every other end.
+  Future<T> _post<T>(
+    String deviceToken, {
+    required String contentType,
+    required Uint8List body,
+    required Duration timeout,
+    required String ownLimit,
+    required String unreadable,
+    required T Function(String reply) ok,
+    required T Function(CloudReadFailed failure) failed,
+  }) async {
+    final client = TimeoutClient(_online.http, timeout: timeout);
     try {
       final r = await client.post(
         _online.config.function('read-receipt'),
         headers: {
           'Authorization': 'Bearer $deviceToken',
-          'Content-Type': 'image/jpeg',
+          'Content-Type': contentType,
         },
-        body: photo,
+        body: body,
       );
       return switch (r.statusCode) {
-        200 => _okOrUnreadable(r.body),
-        401 => const CloudReadFailed(
-          'Your invite code is no longer active.',
-          tokenRevoked: true,
+        200 => ok(r.body),
+        401 => failed(
+          const CloudReadFailed(
+            'Your invite code is no longer active.',
+            tokenRevoked: true,
+          ),
         ),
-        429 => CloudReadFailed(switch (_limit(r.body)) {
-          'all' => "Koban reached today's Claude limit.",
-          'code' => 'Your invite code used all its Claude reads for today.',
-          _ => 'You used your 10 Claude reads for today.',
-        }),
-        502 || 504 => const CloudReadFailed(couldNotRead, usedRead: true),
-        _ => const CloudReadFailed(notReachable),
+        429 => failed(
+          CloudReadFailed(switch (_limit(r.body)) {
+            'all' => "Koban reached today's Claude limit.",
+            'code' => 'Your invite code used all its Claude reads for today.',
+            _ => ownLimit,
+          }),
+        ),
+        502 || 504 => failed(CloudReadFailed(unreadable, usedRead: true)),
+        _ => failed(const CloudReadFailed(notReachable)),
       };
     } catch (e) {
       debugPrint('Koban: Claude read failed (${e.runtimeType})');
       // 0.1.1 caught IOException: a TLS failure is also "not reachable".
       if (isNoConnection(e) || e is IOException) {
-        return const CloudReadFailed(notReachable);
+        return failed(const CloudReadFailed(notReachable));
       }
       rethrow;
     }

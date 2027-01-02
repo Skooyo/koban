@@ -27,7 +27,8 @@ const sample =
     'Successful payment of RM 15.00 to RESTORAN CONTOH. REF: QR123456.';
 const reconnectHint =
     ' If an alert appears, tap it or open notification access settings.';
-const accepted = "Accepted. Receipts are read by Claude on Koban's server.";
+const accepted =
+    "Accepted. Claude reads receipts and checks what you say, on Koban's server.";
 
 Map<String, Object?> logRow(String id) => {
   'id': id,
@@ -284,6 +285,24 @@ void main() {
     expect(brightness(), Brightness.dark);
     expect(await SharedPreferencesAsync().getBool('dark_mode'), true);
   });
+
+  testWidgets(
+    'the picked voice language is kept, and a backup brings it back',
+    (tester) async {
+      final s = await settingsServices();
+      await pumpSettings(tester, s);
+      await tester.ensureVisible(find.text('Voice language'));
+      await tester.tap(find.text('Voice language'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Malay'));
+      await tester.pumpAndSettle();
+      expect(find.text('Malay'), findsOneWidget);
+      final backup = await s.settings.exportValues();
+      await s.settings.setVoiceLanguage(VoiceLanguage.english);
+      await s.settings.importValues(backup);
+      expect(s.settings.voiceLanguage.value, VoiceLanguage.malay);
+    },
+  );
 
   testWidgets('Reminders and alerts keeps the switches and the evening time, '
       'and says when Android blocks them', (tester) async {
@@ -739,7 +758,7 @@ void main() {
     await openSection(tester, 'Online features');
     expect(
       find.text(
-        'Off: Koban makes no network calls. Groups and reading receipts with Claude stop.',
+        'Off: Koban makes no network calls. Groups, Say it and reading with Claude stop.',
       ),
       findsOneWidget,
     );
@@ -747,7 +766,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(
       find.text(
-        'On: groups and reading receipts with Claude can use the internet.',
+        'On: groups, Say it and reading with Claude can use the internet.',
       ),
       findsOneWidget,
     );

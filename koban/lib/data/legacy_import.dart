@@ -266,8 +266,10 @@ Future<Map<String, int>> _copyTables(KobanDatabase db, String path) async {
         final table = tables[name]!;
         final columns = [
           for (final c in table.$columns)
-            // The old app had no trips.
-            if (c.name != 'tripId') c.name,
+            // The old app had no trips, and no note on a waiting payment.
+            if (c.name != 'tripId' &&
+                !(name == 'pending_payments' && c.name == 'notes'))
+              c.name,
         ];
         final quoted = columns.map((c) => '"$c"').join(', ');
         // Old side: a missing table, a missing column or an unreadable row

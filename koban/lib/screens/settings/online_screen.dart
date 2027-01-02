@@ -52,8 +52,8 @@ class _OnlineScreenState extends State<OnlineScreen> {
                 SwitchRow(
                   title: 'Online features',
                   subtitle: online
-                      ? 'On: groups and reading receipts with Claude can use the internet.'
-                      : 'Off: Koban makes no network calls. Groups and reading receipts with Claude stop.',
+                      ? 'On: groups, Say it and reading with Claude can use the internet.'
+                      : 'Off: Koban makes no network calls. Groups, Say it and reading with Claude stop.',
                   icon: Icons.cloud,
                   value: online,
                   onChanged: vm.setOnlineFeatures,
@@ -61,7 +61,7 @@ class _OnlineScreenState extends State<OnlineScreen> {
                 if (vm.hasDeviceToken)
                   KobanRow(
                     title: 'Invite code',
-                    subtitle: "Accepted. Receipts are read by Claude on Koban's server.",
+                    subtitle: "Accepted. Claude reads receipts and checks what you say, on Koban's server.",
                     leading: const RowIcon(Icons.lock),
                     trailing: TextButton(
                       onPressed: vm.removeDeviceToken,
@@ -77,8 +77,8 @@ class _OnlineScreenState extends State<OnlineScreen> {
                         Text('Invite code', style: text.titleMedium),
                         const SizedBox(height: 8),
                         Text(
-                          "Enter an invite code from Koban's owner to use groups and to read "
-                          'receipts with Claude. Everything else works without one.',
+                          "Enter an invite code from Koban's owner to use groups, and to let Claude read "
+                          'receipts and check what you say. Everything else works without one.',
                           style: text.bodyMedium!.copyWith(color: muted),
                         ),
                         const SizedBox(height: 8),

@@ -54,7 +54,8 @@ CREATE TABLE pending_payments (
     likelyPromotion INTEGER NOT NULL MAPPED BY `const BoolConverter()`,
     createdAt INTEGER NOT NULL,
     edited INTEGER NOT NULL MAPPED BY `const BoolConverter()`,
-    directionUnclear INTEGER NOT NULL DEFAULT 0 MAPPED BY `const BoolConverter()`
+    directionUnclear INTEGER NOT NULL DEFAULT 0 MAPPED BY `const BoolConverter()`,
+    notes TEXT
 );
 
 CREATE TABLE dropped_notifications (

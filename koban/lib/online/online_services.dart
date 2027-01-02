@@ -3,6 +3,7 @@ import 'dart:developer' as developer;
 import 'package:http/http.dart' show Client;
 import 'package:supabase/supabase.dart';
 
+import '../data/category_repository.dart';
 import '../data/database.dart';
 import '../data/settings_store.dart';
 import 'google_accounts.dart';
@@ -81,6 +82,39 @@ class OnlineServices {
 
   /// The receipt functions of Koban's server.
   late final ReceiptCloudClient receiptCloud = ReceiptCloudClient(this);
+
+  /// Asks Claude to check what the phone heard. Null with no invite code.
+  /// The future never throws.
+  Future<SpeechCheck>? checkSpeech(List<String> hearings) {
+    final token = secrets.deviceToken.value;
+    return token.isEmpty ? null : _checkSpeech(hearings, token);
+  }
+
+  Future<SpeechCheck> _checkSpeech(List<String> hearings, String token) async {
+    try {
+      final categories = await CategoryRepository(_db).getAll();
+      final check = await receiptCloud.checkSpeech(
+        hearings,
+        token,
+        today: _now(),
+        categories: [for (final c in categories) c.name],
+      );
+      if (check case SpeechNotChecked(tokenRevoked: true)) {
+        try {
+          await secrets.setDeviceToken('');
+        } catch (e) {
+          developer.log(
+            'Remove device token failed (${e.runtimeType})',
+            name: 'Online',
+          );
+        }
+      }
+      return check;
+    } catch (e) {
+      developer.log('Speech check failed: ${e.runtimeType}', name: 'Online');
+      return const SpeechNotChecked(ReceiptCloudClient.notReachable);
+    }
+  }
 
   /// Trades the invite code for a device token and stores the token (never the code).
   /// Gives an error message for the person, or null when it worked.

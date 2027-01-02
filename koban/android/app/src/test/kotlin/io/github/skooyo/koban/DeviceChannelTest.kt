@@ -68,9 +68,9 @@ class DeviceChannelTest {
     }
 
     /** Sends a call and keeps every reply it gets, so a test can count them. */
-    private fun callAndCollect(method: String): MutableList<Any?> {
+    private fun callAndCollect(method: String, arguments: Any? = null): MutableList<Any?> {
         val replies = mutableListOf<Any?>()
-        val message = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall(method, null)).also { it.rewind() }
+        val message = StandardMethodCodec.INSTANCE.encodeMethodCall(MethodCall(method, arguments)).also { it.rewind() }
         messenger.handlers.getValue(device).onMessage(message) {
             replies.add(StandardMethodCodec.INSTANCE.decodeEnvelope(it!!.also { b -> b.rewind() }))
         }
@@ -114,6 +114,25 @@ class DeviceChannelTest {
         answerDialog(4201, intArrayOf(PackageManager.PERMISSION_GRANTED))
         assertEquals(listOf<Any?>(true), first)
         assertEquals(1, second.size)
+    }
+
+    @Test fun hearSpeechGivesTheHearingsAndNullAfterACancel() {
+        val host = binding()
+        plugin.onAttachedToActivity(host)
+        val said = mapOf("language" to "ms-MY", "prompt" to "Say it")
+        val replies = callAndCollect("hearSpeech", said)
+        assertEquals(0, replies.size)
+        val asked = shadowOf(host.activity).nextStartedActivityForResult.intent
+        assertEquals("android.speech.action.RECOGNIZE_SPEECH", asked.action)
+        assertEquals("ms-MY", asked.getStringExtra("android.speech.extra.LANGUAGE"))
+        assertEquals(5, asked.getIntExtra("android.speech.extra.MAX_RESULTS", 0))
+        val heard = Intent().putStringArrayListExtra("android.speech.extra.RESULTS", arrayListOf("lunch 12", "launch 12"))
+        assertTrue(plugin.onActivityResult(4205, Activity.RESULT_OK, heard))
+        assertEquals(listOf<Any?>(listOf("lunch 12", "launch 12")), replies)
+
+        val cancelled = callAndCollect("hearSpeech", said)
+        assertTrue(plugin.onActivityResult(4205, Activity.RESULT_CANCELED, null))
+        assertEquals(listOf<Any?>(null), cancelled)
     }
 
     @Test fun anUnknownRequestCodeIsNotHandled() {

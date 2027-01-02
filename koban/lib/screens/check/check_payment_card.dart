@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/app_services.dart';
 import '../../data/database.dart';
 import '../../data/trip_repository.dart';
+import '../../data/spoken_entry.dart' show voiceSource;
 import '../../rules/amount_formatter.dart';
 import '../../rules/currencies.dart';
 import '../../rules/notification_parser.dart';
@@ -84,10 +85,13 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
   /// to type the ringgit amount.
   late String _currency = _payment.currency;
 
-  late final _parsed = NotificationParser.parse(_payment.rawNotificationText);
+  late final _spoken = _payment.sourcePackage == voiceSource;
+  late final _parsed = _spoken
+      ? null
+      : NotificationParser.parse(_payment.rawNotificationText);
 
-  /// The currency that the notification has. A foreign one shows the currency choice.
-  late final String? _found = _parsed?.currency;
+  /// The currency that the notification or the owner said. A foreign one shows the currency choice.
+  late final String? _found = _spoken ? _payment.currency : _parsed?.currency;
 
   /// The foreign amount: the last one that the owner typed, else the one of the notification.
   /// The field can show its ringgit value, so the way back does not read the field.
@@ -233,9 +237,13 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
           Row(
             spacing: 6,
             children: [
-              Icon(Icons.notifications_none, size: 16, color: muted),
+              Icon(
+                _spoken ? Icons.mic_none : Icons.notifications_none,
+                size: 16,
+                color: muted,
+              ),
               Text(
-                'From ${card.appName}',
+                _spoken ? 'You said' : 'From ${card.appName}',
                 style: weighted(text.bodyMedium!, 700),
               ),
               Expanded(
@@ -364,6 +372,8 @@ class CheckPaymentCardState extends State<CheckPaymentCard> {
               decoration: field('Shop'),
             ),
           ),
+          if (payment.notes case final note?)
+            Text('Note: $note', style: text.bodyMedium!.copyWith(color: muted)),
           if (guessed)
             Text(
               'Shop · guessed',

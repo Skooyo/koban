@@ -28,12 +28,15 @@ import '../trips/trip_text.dart';
 /// The add and edit page of a payment. It closes with a [PaymentResult],
 /// or with null when the owner leaves without saving.
 class PaymentScreen extends StatefulWidget {
-  const PaymentScreen({super.key, this.expenseId, this.receipt});
+  const PaymentScreen({super.key, this.expenseId, this.receipt, this.spoken});
 
   final String? expenseId;
 
   /// The path of a receipt photo that fills the new payment.
   final String? receipt;
+
+  /// A payment that the owner said, which fills the new payment.
+  final SpokenFill? spoken;
 
   @override
   State<PaymentScreen> createState() => _PaymentScreenState();
@@ -54,6 +57,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
       _vm = PaymentViewModel(_s, expenseId: widget.expenseId)
         ..addListener(_closeIfMissing);
       if (widget.receipt case final photo?) unawaited(_vm.readReceipt(photo));
+      if (widget.spoken case final said?) unawaited(_vm.fillSpoken(said));
     }
   }
 
@@ -228,17 +232,21 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       _AmountField(
                         value: f.amountText,
                         currency: _vm.currency,
-                        autofocus: !editing && widget.receipt == null,
+                        autofocus:
+                            !editing &&
+                            widget.receipt == null &&
+                            // With an amount there is nothing to type.
+                            widget.spoken?.entry.amount == null,
                         income: income,
                         onChanged: _vm.setAmount,
                       ),
-                      if (_vm.readingReceipt || _vm.receiptNote != null)
+                      if (_vm.readingReceipt || _vm.fillNote != null)
                         Semantics(
                           liveRegion: true,
                           child: Text(
                             _vm.readingReceipt
                                 ? 'Reading the receipt…'
-                                : _vm.receiptNote!,
+                                : _vm.fillNote!,
                             textAlign: TextAlign.center,
                             style: Theme.of(context).textTheme.bodyMedium!
                                 .copyWith(

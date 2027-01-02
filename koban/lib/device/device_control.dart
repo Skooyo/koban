@@ -185,6 +185,15 @@ class DeviceControl {
   Future<String?> openDocument() =>
       _channel.invokeMethod<String>('openDocument');
 
+  /// Opens the speech box of the phone. Gives what it heard, the best guess first, or null when the
+  /// person cancels. [language] is a tag such as "ms-MY"; null is the language of the phone.
+  /// Throws a [PlatformException] when the phone has no speech box.
+  Future<List<String>?> hearSpeech({required String? language}) =>
+      _channel.invokeListMethod<String>('hearSpeech', {
+        'language': language,
+        'prompt': 'Say what you paid, such as "lunch 12 ringgit"',
+      });
+
   /// Gives the phone the full list of reminders. It replaces the list from before:
   /// the alarms of the old list are cancelled and one alarm is set for each reminder.
   Future<void> scheduleSubscriptionReminders(List<Reminder> reminders) =>
