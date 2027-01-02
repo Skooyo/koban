@@ -77,6 +77,7 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
     _s.settings.paymentApps,
     _s.settings.alerts,
     _s.settings.eveningHour,
+    _s.settings.voiceLanguage,
     _s.updates.state,
     _s.backups,
   ];
@@ -236,6 +237,11 @@ class SettingsViewModel extends ChangeNotifier with LoadErrors {
   int? get eveningAlarmHour => _s.settings.eveningAlarmHour;
 
   Future<void> setEveningHour(int hour) => _s.settings.setEveningHour(hour);
+
+  VoiceLanguage get voiceLanguage => _s.settings.voiceLanguage.value;
+
+  Future<void> setVoiceLanguage(VoiceLanguage v) =>
+      _s.settings.setVoiceLanguage(v);
 
   Future<void> setDarkMode(bool on) => _s.settings.setDarkMode(on);
 

@@ -64,7 +64,7 @@ class KobanNativePlugin(private val executor: Executor = Executors.newSingleThre
         device?.onPermissionResult(requestCode, grantResults) ?: false
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean =
-        device?.onActivityResult(requestCode, if (resultCode == Activity.RESULT_OK) data?.data else null) ?: false
+        device?.onActivityResult(requestCode, data.takeIf { resultCode == Activity.RESULT_OK }) ?: false
 
     override fun onAttachedToEngine(binding: FlutterPlugin.FlutterPluginBinding) =
         register(binding.applicationContext, binding.binaryMessenger)

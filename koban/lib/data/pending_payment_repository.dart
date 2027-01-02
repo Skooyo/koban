@@ -2,8 +2,10 @@ import 'package:drift/drift.dart';
 
 import '../rules/amount_formatter.dart';
 import '../rules/dedup_key_generator.dart';
+import '../rules/merchant_normalizer.dart';
 import '../rules/parsed_expense.dart';
 import '../rules/payment_rules.dart';
+import 'spoken_entry.dart';
 import '../rules/types.dart';
 import 'database.dart';
 import 'expense_dedup.dart';
@@ -138,6 +140,40 @@ class PendingPaymentRepository {
     return true;
   }
 
+  /// Makes a card for each payment that the owner said in [heard]. No duplicate check applies:
+  /// the owner said them on purpose. Returns the id of the first card.
+  Future<String> addSpoken(List<SpokenEntry> entries, String heard) =>
+      _db.transaction(() async {
+        String? first;
+        for (final e in entries) {
+          // A saved category of the shop wins over Claude's.
+          final key = MerchantNormalizer.key(e.shop);
+          final saved = key == null
+              ? null
+              : await _db.merchantMappingByKey(key).getSingleOrNull();
+          final id = await _insertCard(
+            ParsedExpense(
+              amount: e.amount!,
+              currency: e.currency,
+              merchant: e.shop.isEmpty ? null : e.shop,
+              confidence: ParseConfidence.high,
+              transactionType: e.type,
+            ),
+            CaptureFormat.known,
+            heard,
+            voiceSource,
+            e.postTime,
+            null,
+            '$forcedDedupPrefix${newId()}',
+            _now(),
+            categoryId: saved == null ? e.categoryId : null,
+            notes: e.notes.isEmpty ? null : e.notes,
+          );
+          first ??= id;
+        }
+        return first!;
+      });
+
   Future<String> _insertCard(
     ParsedExpense parsed,
     CaptureFormat format,
@@ -146,8 +182,10 @@ class PendingPaymentRepository {
     int notificationPostTime,
     String? notificationKey,
     String dedupKey,
-    int now,
-  ) async {
+    int now, {
+    String? categoryId,
+    String? notes,
+  }) async {
     final id = newId();
     await _db
         .into(_db.pendingPayments)
@@ -168,6 +206,8 @@ class PendingPaymentRepository {
             createdAt: now,
             edited: false,
             directionUnclear: Value(!parsed.directionClear),
+            categoryId: Value(categoryId),
+            notes: Value(notes),
           ),
         );
     return id;

@@ -172,6 +172,7 @@ void main() {
       'createdAt': T,
       'edited': 0,
       'directionUnclear': 0,
+      'notes': null,
     });
   });
 

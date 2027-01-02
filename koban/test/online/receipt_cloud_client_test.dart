@@ -234,4 +234,54 @@ void main() {
       expect(shrinks, 0);
     });
   });
+
+  test('a speech check that fails says why', () async {
+    var answer = http.Response('', 500);
+    final (client, _) = await clientFor((r) async => answer);
+    String reply(String unit, String amount, [String? date]) => jsonEncode({
+      'payments': [
+        {
+          'amount': amount,
+          'unit': unit,
+          'shop': '',
+          'notes': '',
+          'type': 'out',
+          'date': date,
+          'category': null,
+        },
+      ],
+    });
+    const notRead = 'Claude could not read this.';
+    for (final (status, body, why, revoked) in [
+      (401, '{}', 'Your invite code is no longer active.', true),
+      (429, '{"limit":"all"}', "Koban reached today's Claude limit.", false),
+      (
+        429,
+        '{"limit":"code"}',
+        'Your invite code used all its Claude reads for today.',
+        false,
+      ),
+      (429, '{}', 'You used your 30 Claude checks for today.', false),
+      (502, '', notRead, false),
+      (504, '', notRead, false),
+      (200, 'not json', notRead, false),
+      (200, reply('bitcoin', '5'), notRead, false),
+      (200, reply('ringgit', '0'), notRead, false),
+      // Not a real day, not a date only, and after today.
+      (200, reply('ringgit', '5', '2026-02-30'), notRead, false),
+      (200, reply('ringgit', '5', '2026-11-12T10:00'), notRead, false),
+      (200, reply('ringgit', '5', '2026-11-14'), notRead, false),
+      (500, '', 'Claude was not reachable.', false),
+    ]) {
+      answer = http.Response(body, status);
+      final r = await client.checkSpeech(
+        ['lunch'],
+        't',
+        today: DateTime(2026, 11, 13, 12),
+        categories: [],
+      ) as SpeechNotChecked;
+      expect(r.why, why, reason: '$status $body');
+      expect(r.tokenRevoked, revoked, reason: '$status $body');
+    }
+  });
 }

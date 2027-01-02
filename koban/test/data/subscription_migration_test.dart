@@ -52,10 +52,13 @@ void main() {
       for (final t in rowsBefore.keys) {
         final rows = [
           for (final r in await db.customSelect('SELECT * FROM $t').get())
-            // Version 4 adds expenses.tripId, which is NULL for every old row.
+            // Version 4 adds expenses.tripId and version 8 adds pending_payments.notes,
+            // which are NULL for every old row.
             [
               for (final c in r.data.entries)
-                if (c.key != 'tripId') c.value,
+                if (c.key != 'tripId' &&
+                    !(t == 'pending_payments' && c.key == 'notes'))
+                  c.value,
             ],
         ];
         expect(rows, rowsBefore[t], reason: t);
@@ -64,7 +67,7 @@ void main() {
         (await db.customSelect('PRAGMA user_version').getSingle()).read<int>(
           'user_version',
         ),
-        7,
+        8,
       );
 
       // The new table works on the upgraded file.
@@ -104,6 +107,7 @@ void main() {
     await fresh.close();
     // The trips table as version 4 had it.
     final v4 = sqlite3.open(file.path);
+    v4.execute('ALTER TABLE pending_payments DROP COLUMN notes');
     v4.execute('DROP TABLE trips');
     v4.execute('''
       CREATE TABLE trips (
@@ -146,6 +150,13 @@ void main() {
     await fresh.customSelect('SELECT 1').get();
     await fresh.close();
     final v6 = sqlite3.open(file.path);
+    v6.execute('ALTER TABLE pending_payments DROP COLUMN notes');
+    v6.execute(
+      'INSERT INTO pending_payments (id, amount, currency, merchant, transactionType, '
+      'sourcePackage, rawNotificationText, notificationPostTime, dedupKey, format, '
+      'likelyPromotion, createdAt, edited) '
+      "VALUES ('w', '7.00', 'MYR', 'Kedai', 'WITHDRAW', 'app', 'raw', 1, 'w', 'KNOWN', 0, 1, 0)",
+    );
     for (final (id, shop, raw) in [
       ('a', 'KEDAI CONTOH at', 'You spent RM 5.00 at KEDAI CONTOH at 12:45'),
       ('b', 'Dinner at', 'You spent RM 5.00 at KEDAI CONTOH at 12:45'),
@@ -194,6 +205,11 @@ void main() {
           m.merchantKey: m.categoryId,
       },
       {'kedai contoh': 'food', 'look at': 'shopping'},
+    );
+    final waiting = await db.select(db.pendingPayments).getSingle();
+    expect(
+      (waiting.id, waiting.amount, waiting.merchant, waiting.notes),
+      ('w', Decimal.parse('7'), 'Kedai', null),
     );
   });
 }

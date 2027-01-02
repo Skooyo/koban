@@ -6580,6 +6580,15 @@ class PendingPayments extends Table
         $customConstraints: 'NOT NULL DEFAULT 0',
         defaultValue: const CustomExpression('0'),
       ).withConverter<bool>(PendingPayments.$converterdirectionUnclear);
+  static const VerificationMeta _notesMeta = const VerificationMeta('notes');
+  late final GeneratedColumn<String> notes = GeneratedColumn<String>(
+    'notes',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -6598,6 +6607,7 @@ class PendingPayments extends Table
     createdAt,
     edited,
     directionUnclear,
+    notes,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -6694,6 +6704,12 @@ class PendingPayments extends Table
     } else if (isInserting) {
       context.missing(_createdAtMeta);
     }
+    if (data.containsKey('notes')) {
+      context.handle(
+        _notesMeta,
+        notes.isAcceptableOrUnknown(data['notes']!, _notesMeta),
+      );
+    }
     return context;
   }
 
@@ -6779,6 +6795,10 @@ class PendingPayments extends Table
           data['${effectivePrefix}directionUnclear'],
         )!,
       ),
+      notes: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}notes'],
+      ),
     );
   }
 
@@ -6819,6 +6839,7 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
   final int createdAt;
   final bool edited;
   final bool directionUnclear;
+  final String? notes;
   const PendingPayment({
     required this.id,
     required this.amount,
@@ -6836,6 +6857,7 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
     required this.createdAt,
     required this.edited,
     required this.directionUnclear,
+    this.notes,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -6886,6 +6908,9 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
         PendingPayments.$converterdirectionUnclear.toSql(directionUnclear),
       );
     }
+    if (!nullToAbsent || notes != null) {
+      map['notes'] = Variable<String>(notes);
+    }
     return map;
   }
 
@@ -6913,6 +6938,9 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
       createdAt: Value(createdAt),
       edited: Value(edited),
       directionUnclear: Value(directionUnclear),
+      notes: notes == null && nullToAbsent
+          ? const Value.absent()
+          : Value(notes),
     );
   }
 
@@ -6944,6 +6972,7 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
       createdAt: serializer.fromJson<int>(json['createdAt']),
       edited: serializer.fromJson<bool>(json['edited']),
       directionUnclear: serializer.fromJson<bool>(json['directionUnclear']),
+      notes: serializer.fromJson<String?>(json['notes']),
     );
   }
   @override
@@ -6966,6 +6995,7 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
       'createdAt': serializer.toJson<int>(createdAt),
       'edited': serializer.toJson<bool>(edited),
       'directionUnclear': serializer.toJson<bool>(directionUnclear),
+      'notes': serializer.toJson<String?>(notes),
     };
   }
 
@@ -6986,6 +7016,7 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
     int? createdAt,
     bool? edited,
     bool? directionUnclear,
+    Value<String?> notes = const Value.absent(),
   }) => PendingPayment(
     id: id ?? this.id,
     amount: amount ?? this.amount,
@@ -7005,6 +7036,7 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
     createdAt: createdAt ?? this.createdAt,
     edited: edited ?? this.edited,
     directionUnclear: directionUnclear ?? this.directionUnclear,
+    notes: notes.present ? notes.value : this.notes,
   );
   PendingPayment copyWithCompanion(PendingPaymentsCompanion data) {
     return PendingPayment(
@@ -7040,6 +7072,7 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
       directionUnclear: data.directionUnclear.present
           ? data.directionUnclear.value
           : this.directionUnclear,
+      notes: data.notes.present ? data.notes.value : this.notes,
     );
   }
 
@@ -7061,7 +7094,8 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
           ..write('likelyPromotion: $likelyPromotion, ')
           ..write('createdAt: $createdAt, ')
           ..write('edited: $edited, ')
-          ..write('directionUnclear: $directionUnclear')
+          ..write('directionUnclear: $directionUnclear, ')
+          ..write('notes: $notes')
           ..write(')'))
         .toString();
   }
@@ -7084,6 +7118,7 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
     createdAt,
     edited,
     directionUnclear,
+    notes,
   );
   @override
   bool operator ==(Object other) =>
@@ -7104,7 +7139,8 @@ class PendingPayment extends DataClass implements Insertable<PendingPayment> {
           other.likelyPromotion == this.likelyPromotion &&
           other.createdAt == this.createdAt &&
           other.edited == this.edited &&
-          other.directionUnclear == this.directionUnclear);
+          other.directionUnclear == this.directionUnclear &&
+          other.notes == this.notes);
 }
 
 class PendingPaymentsCompanion extends UpdateCompanion<PendingPayment> {
@@ -7124,6 +7160,7 @@ class PendingPaymentsCompanion extends UpdateCompanion<PendingPayment> {
   final Value<int> createdAt;
   final Value<bool> edited;
   final Value<bool> directionUnclear;
+  final Value<String?> notes;
   final Value<int> rowid;
   const PendingPaymentsCompanion({
     this.id = const Value.absent(),
@@ -7142,6 +7179,7 @@ class PendingPaymentsCompanion extends UpdateCompanion<PendingPayment> {
     this.createdAt = const Value.absent(),
     this.edited = const Value.absent(),
     this.directionUnclear = const Value.absent(),
+    this.notes = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   PendingPaymentsCompanion.insert({
@@ -7161,6 +7199,7 @@ class PendingPaymentsCompanion extends UpdateCompanion<PendingPayment> {
     required int createdAt,
     required bool edited,
     this.directionUnclear = const Value.absent(),
+    this.notes = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        amount = Value(amount),
@@ -7191,6 +7230,7 @@ class PendingPaymentsCompanion extends UpdateCompanion<PendingPayment> {
     Expression<int>? createdAt,
     Expression<int>? edited,
     Expression<int>? directionUnclear,
+    Expression<String>? notes,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -7212,6 +7252,7 @@ class PendingPaymentsCompanion extends UpdateCompanion<PendingPayment> {
       if (createdAt != null) 'createdAt': createdAt,
       if (edited != null) 'edited': edited,
       if (directionUnclear != null) 'directionUnclear': directionUnclear,
+      if (notes != null) 'notes': notes,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -7233,6 +7274,7 @@ class PendingPaymentsCompanion extends UpdateCompanion<PendingPayment> {
     Value<int>? createdAt,
     Value<bool>? edited,
     Value<bool>? directionUnclear,
+    Value<String?>? notes,
     Value<int>? rowid,
   }) {
     return PendingPaymentsCompanion(
@@ -7252,6 +7294,7 @@ class PendingPaymentsCompanion extends UpdateCompanion<PendingPayment> {
       createdAt: createdAt ?? this.createdAt,
       edited: edited ?? this.edited,
       directionUnclear: directionUnclear ?? this.directionUnclear,
+      notes: notes ?? this.notes,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -7321,6 +7364,9 @@ class PendingPaymentsCompanion extends UpdateCompanion<PendingPayment> {
         ),
       );
     }
+    if (notes.present) {
+      map['notes'] = Variable<String>(notes.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -7346,6 +7392,7 @@ class PendingPaymentsCompanion extends UpdateCompanion<PendingPayment> {
           ..write('createdAt: $createdAt, ')
           ..write('edited: $edited, ')
           ..write('directionUnclear: $directionUnclear, ')
+          ..write('notes: $notes, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11826,6 +11873,7 @@ typedef $PendingPaymentsCreateCompanionBuilder =
       required int createdAt,
       required bool edited,
       Value<bool> directionUnclear,
+      Value<String?> notes,
       Value<int> rowid,
     });
 typedef $PendingPaymentsUpdateCompanionBuilder =
@@ -11846,6 +11894,7 @@ typedef $PendingPaymentsUpdateCompanionBuilder =
       Value<int> createdAt,
       Value<bool> edited,
       Value<bool> directionUnclear,
+      Value<String?> notes,
       Value<int> rowid,
     });
 
@@ -11943,6 +11992,11 @@ class $PendingPaymentsFilterComposer
         column: $table.directionUnclear,
         builder: (column) => ColumnWithTypeConverterFilters(column),
       );
+
+  ColumnFilters<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnFilters(column),
+  );
 }
 
 class $PendingPaymentsOrderingComposer
@@ -12033,6 +12087,11 @@ class $PendingPaymentsOrderingComposer
     column: $table.directionUnclear,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get notes => $composableBuilder(
+    column: $table.notes,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $PendingPaymentsAnnotationComposer
@@ -12110,6 +12169,9 @@ class $PendingPaymentsAnnotationComposer
         column: $table.directionUnclear,
         builder: (column) => column,
       );
+
+  GeneratedColumn<String> get notes =>
+      $composableBuilder(column: $table.notes, builder: (column) => column);
 }
 
 class $PendingPaymentsTableManager
@@ -12159,6 +12221,7 @@ class $PendingPaymentsTableManager
                 Value<int> createdAt = const Value.absent(),
                 Value<bool> edited = const Value.absent(),
                 Value<bool> directionUnclear = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PendingPaymentsCompanion(
                 id: id,
@@ -12177,6 +12240,7 @@ class $PendingPaymentsTableManager
                 createdAt: createdAt,
                 edited: edited,
                 directionUnclear: directionUnclear,
+                notes: notes,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -12197,6 +12261,7 @@ class $PendingPaymentsTableManager
                 required int createdAt,
                 required bool edited,
                 Value<bool> directionUnclear = const Value.absent(),
+                Value<String?> notes = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => PendingPaymentsCompanion.insert(
                 id: id,
@@ -12215,6 +12280,7 @@ class $PendingPaymentsTableManager
                 createdAt: createdAt,
                 edited: edited,
                 directionUnclear: directionUnclear,
+                notes: notes,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

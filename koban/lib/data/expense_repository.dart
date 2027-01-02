@@ -208,6 +208,7 @@ class ExpenseRepository {
       confidence: ParseConfidence.high,
       notificationKey: p.notificationKey,
       categoryId: categoryId,
+      notes: p.notes,
       transactionType: p.transactionType,
       privateToGroups: false,
       tripId: place.trip?.id,

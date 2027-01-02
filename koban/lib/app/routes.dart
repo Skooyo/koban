@@ -237,12 +237,14 @@ Future<void> openSettings(BuildContext context) =>
 Future<bool?> openBackup(BuildContext context, {bool restoreOnly = false}) =>
     pushPage<bool>(context, BackupScreen(restoreOnly: restoreOnly));
 
-/// Opens the sheet that adds a payment. With [receipt], the path of a photo, it fills the form from it.
+/// Opens the sheet that adds a payment. With [receipt], the path of a photo, or
+/// [spoken], a payment that the owner said, it fills the form from it.
 /// With "Split with friends" on, the sheet closes, then the split editor opens for the payment.
 Future<PaymentResult?> openPaymentNew(
   BuildContext context, {
   String? receipt,
-}) => _openPayment(context, PaymentScreen(receipt: receipt));
+  SpokenFill? spoken,
+}) => _openPayment(context, PaymentScreen(receipt: receipt, spoken: spoken));
 
 /// Opens the sheet that edits the payment [expenseId].
 /// "Split this bill" closes the sheet, then the split editor opens for the payment.

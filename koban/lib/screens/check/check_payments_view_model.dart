@@ -8,6 +8,7 @@ import '../../data/category_repository.dart';
 import '../../data/database.dart';
 import '../../data/payment_checks.dart';
 import '../../data/split_repository.dart' show PaybackQuestion;
+import '../../data/spoken_entry.dart' show voiceSource;
 import '../../data/subscription_repository.dart';
 import '../../data/trip_repository.dart';
 import '../../data/user_error.dart';
@@ -119,7 +120,7 @@ class CheckPaymentsViewModel extends ChangeNotifier with LoadErrors {
   final AppServices _s;
   final String? _first;
   final List<StreamSubscription<Object?>> _subs = [];
-  final Map<String, String> _appNames = {};
+  final Map<String, String> _appNames = {voiceSource: 'Say it'};
   List<Category>? _categories;
   List<Trip>? _trips;
   List<PendingPayment>? _rows;

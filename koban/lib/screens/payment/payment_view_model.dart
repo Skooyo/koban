@@ -4,16 +4,19 @@ import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart'
     show ChangeNotifier, debugPrint, immutable;
+import 'package:material_ui/material_ui.dart' show DateUtils;
 
 import '../../app/app_services.dart';
 import '../../data/database.dart';
 import '../../data/expense_repository.dart' show ShopUpdate;
 import '../../data/split_repository.dart' show DraftItem, SplitDraft;
+import '../../data/spoken_entry.dart';
 import '../../data/subscription_repository.dart'
     show SubscriptionMark, SubscriptionMarks;
 import '../../data/trip_repository.dart';
 import '../../data/undoable.dart';
 import '../../data/user_error.dart';
+import '../../online/receipt_cloud_client.dart';
 import '../../receipts/receipt_photos.dart' show deleteIfCache;
 import '../../rules/amount_formatter.dart';
 import '../../rules/split_math.dart' show SplitCharges;
@@ -103,6 +106,27 @@ class PaymentForm {
     tripChoice,
     currency,
   );
+}
+
+/// A payment that the owner said, as the form gets it.
+class SpokenFill {
+  const SpokenFill(
+    this.entry,
+    this.heard, {
+    this.check,
+    this.fromClaude = false,
+  });
+
+  final SpokenEntry entry;
+
+  /// The words that the phone heard.
+  final String heard;
+
+  /// Claude's check of the words when it can still change [entry], else null.
+  final Future<SpeechCheck>? check;
+
+  /// True: [entry] is what Claude read, not what the rules read.
+  final bool fromClaude;
 }
 
 /// A shop from a recent payment, and the category its latest payment had.
@@ -265,7 +289,17 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   (Decimal, String)? _typed;
   bool _saving = false;
   bool _readingReceipt = false;
-  String? _receiptNote;
+  String? _fillNote;
+
+  /// The words that filled the form, null when it was not filled from speech.
+  String? _heard;
+  bool _checking = false;
+
+  /// What the note says about Claude's answer.
+  String _claude = '';
+
+  /// The category that Claude put in the form. It is not a pick of the owner.
+  String? _claudeCategory;
   bool _disposed = false;
   bool _splitWithFriends = false;
   bool _useForShop = true;
@@ -401,6 +435,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   bool _asksShop(PaymentForm f) {
     final shopDefault = _defaultOf(f.merchant);
     return f.categoryId != null &&
+        f.categoryId != _claudeCategory &&
         f.categoryId != _loadedCategoryId &&
         f.merchant.trim().isNotEmpty &&
         f.categoryId != shopDefault &&
@@ -417,6 +452,8 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     if (_asksShop(f)) {
       return _useForShop ? ShopUpdate.setDefaultAndPast : ShopUpdate.none;
     }
+    // A guess that the owner only saved is for this payment.
+    if (f.categoryId == _claudeCategory) return ShopUpdate.none;
     String shop(PaymentForm? f) => f?.merchant.trim().toLowerCase() ?? '';
     final changed =
         f.categoryId != _loadedCategoryId || shop(f) != shop(_initial);
@@ -537,7 +574,11 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   void setTripChoice(String choice) =>
       _edit((f) => f.copyWith(tripChoice: choice));
   void setType(TransactionType t) => _edit((f) => f.copyWith(type: t));
-  void setCategory(String? id) => _edit((f) => f.copyWith(categoryId: id));
+  void setCategory(String? id) {
+    _claudeCategory = null;
+    _edit((f) => f.copyWith(categoryId: id));
+  }
+
   void setDate(int ms) => _edit((f) => f.copyWith(postTime: ms));
 
   /// A recent-shop chip: fills Shop, and the shop's default category, else the one it last had.
@@ -552,8 +593,16 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
   /// True while Koban reads the photo of a receipt.
   bool get readingReceipt => _readingReceipt;
 
-  /// What the read of the receipt found, or null when there is no receipt.
-  String? get receiptNote => _receiptNote;
+  /// What Koban filled in from a receipt or from speech, or null when the owner types it all.
+  String? get fillNote {
+    final heard = _heard;
+    if (heard == null) return _fillNote;
+    final none = amount == null;
+    final start = 'Koban heard “$heard”${none ? ', but no amount' : ''}. ';
+    if (_checking) return '${start}Claude is checking it…';
+    final end = none ? 'Type the amount.' : 'Check it before you save.';
+    return '$start$_claude$end';
+  }
 
   /// Fills the form from the receipt photo at [path]. What the owner typed in the meantime stays.
   // ponytail: the phone read only. The split editor also asks Claude, which costs a read of the day
@@ -570,7 +619,7 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     if (_disposed) return;
     _readingReceipt = false;
     final total = draft?.printedTotal;
-    _receiptNote = draft == null
+    _fillNote = draft == null
         ? 'Could not read this receipt. Type the amount.'
         : total == null
         ? 'No total found on the receipt. Type the amount.'
@@ -590,6 +639,151 @@ class PaymentViewModel extends ChangeNotifier with LoadErrors {
     if (total != null && !typed) {
       setAmount(AmountInput.fromAmount(total, currency: currency));
     }
+  }
+
+  /// Fills the form from what the owner [said], then from Claude's check of it.
+  Future<void> fillSpoken(SpokenFill said) async {
+    final e = said.entry;
+    // The currency of a trip and the category of the shop need these, and the streams can be later.
+    _trips = await _s.trips.getAll();
+    final category = await _s.merchants.categoryIdForMerchant(e.shop);
+    if (_disposed) return;
+    final amount = e.amount;
+    _heard = said.heard;
+    _checking = said.check != null;
+    if (said.fromClaude) {
+      if (category == null) _claudeCategory = e.categoryId;
+      _claude =
+          'Claude read it as one payment of ${AmountFormatter.withSymbol(amount!, e.currency)}. ';
+    }
+    _edit(
+      (f) => f.copyWith(
+        type: e.type,
+        merchant: e.shop,
+        notes: e.notes,
+        categoryId: category ?? e.categoryId,
+        postTime: e.postTime,
+        currency: amount == null ? f.currency : e.currency,
+      ),
+    );
+    if (amount != null) {
+      setAmount(AmountInput.fromAmount(amount, currency: currency));
+    }
+    final check = said.check;
+    if (check == null) return;
+    final filled = _form!;
+    final answer = await check;
+    switch (answer) {
+      case SpeechNotChecked(:final why):
+        _claude = '$why ';
+      case SpeechChecked(:final payments) when payments.length != 1:
+        _claude = payments.isEmpty
+            ? 'Claude found no payment in it. '
+            : 'Claude heard ${payments.length} payments, and this form has one. ';
+      case SpeechChecked(:final payments):
+        final categories = await _s.categories.getAll();
+        final claude = spokenEntries(
+          payments,
+          _trips,
+          categories,
+          _s.now(),
+        ).single;
+        final shopDefault = await _s.merchants.categoryIdForMerchant(
+          claude.shop,
+        );
+        if (_disposed || _saving) return;
+        _claude = _takeClaude(claude, filled, shopDefault);
+    }
+    if (_disposed || _saving) return;
+    _checking = false;
+    notifyListeners();
+  }
+
+  /// Puts the values of [c] in each field that still has the value of [filled], and gives
+  /// the text about it. A value that Claude did not hear clears nothing.
+  String _takeClaude(SpokenEntry c, PaymentForm filled, String? shopDefault) {
+    final f = _form!;
+    bool differs(String heard, String now, String was) =>
+        heard.isNotEmpty &&
+        now == was &&
+        heard.toLowerCase() != was.toLowerCase();
+    DateTime day(int ms) =>
+        DateUtils.dateOnly(DateTime.fromMillisecondsSinceEpoch(ms));
+
+    final shop = differs(c.shop, f.merchant, filled.merchant);
+    final note = differs(c.notes, f.notes, filled.notes);
+    // Claude gives today when it heard no day. That must not undo a day that the phone heard.
+    final otherDay =
+        f.postTime == filled.postTime &&
+        !_isToday(c.postTime) &&
+        day(c.postTime) != day(f.postTime);
+    // A day in or out of a trip can change the currency, and the amount with it. The owner decides that.
+    final movesMoney =
+        otherDay &&
+        _currencyOf(f.copyWith(postTime: c.postTime)) != _currencyOf(f);
+    final date = otherDay && !movesMoney;
+    final type = f.type == filled.type && c.type != f.type;
+    final wasCurrency = _currencyOf(filled);
+    final was = AmountInput.toAmount(filled.amountText, currency: wasCurrency);
+    final untouched =
+        f.amountText == filled.amountText && f.currency == filled.currency;
+    // Claude's category, only when the owner picked none and the shop has no saved one.
+    final guess =
+        f.categoryId == filled.categoryId &&
+            (shop ? shopDefault : f.categoryId ?? _defaultOf(f.merchant)) ==
+                null
+        ? c.categoryId
+        : null;
+    if (guess != null) _claudeCategory = guess;
+    _edit(
+      (f) => f.copyWith(
+        merchant: shop ? c.shop : f.merchant,
+        categoryId:
+            guess ??
+            (shop && f.categoryId == filled.categoryId
+                ? shopDefault
+                : f.categoryId),
+        notes: note ? c.notes : f.notes,
+        postTime: date ? c.postTime : f.postTime,
+        type: type ? c.type : f.type,
+      ),
+    );
+    var money = false;
+    final heard = c.amount;
+    // The owner can have moved the payment to a day or trip that does not take this money.
+    if (heard != null &&
+        !c.needsRate &&
+        !movesMoney &&
+        untouched &&
+        (heard != was || c.currency != wasCurrency) &&
+        _currencyOf(_form!.copyWith(currency: c.currency)) == c.currency) {
+      money = true;
+      _edit((f) => f.copyWith(currency: c.currency));
+      setAmount(AmountInput.fromAmount(heard, currency: c.currency));
+    }
+
+    final changed = [
+      if (money)
+        was == null
+            ? 'the amount'
+            : 'the amount (it was ${AmountFormatter.withSymbol(was, wasCurrency)})',
+      if (shop) 'the shop',
+      if (note) 'the note',
+      if (date) 'the date',
+      if (type) 'Spent or Received',
+    ];
+    final list = changed.length < 2
+        ? changed.join()
+        : '${changed.sublist(0, changed.length - 1).join(', ')} and ${changed.last}';
+    final text = [
+      if (changed.isNotEmpty) 'Claude changed $list. ',
+      if (guess != null) 'Claude picked the category. ',
+      if (movesMoney)
+        'Claude heard another day, so look at the date. '
+      else if (c.needsRate)
+        'Claude heard ${AmountFormatter.withSymbol(heard!, c.currency)}, which needs a trip with a rate. ',
+    ].join();
+    return text.isEmpty ? 'Claude read it too. ' : text;
   }
 
   bool _isToday(int ms) {

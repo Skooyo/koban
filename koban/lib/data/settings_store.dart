@@ -37,6 +37,20 @@ enum KobanAlert {
   };
 }
 
+/// The language that the phone listens for in "Say it".
+enum VoiceLanguage {
+  phone('Same as the phone', null),
+  english('English', 'en-GB'),
+  malay('Malay', 'ms-MY');
+
+  const VoiceLanguage(this.label, this.tag);
+
+  final String label;
+
+  /// Null leaves the choice to the phone.
+  final String? tag;
+}
+
 /// The app settings. The keys and defaults equal `SettingsRepository.kt` of 0.1.1,
 /// except dark mode, which is off by default since the light redesign.
 /// The 0.1.1 import copied the values into the same keys.
@@ -52,6 +66,7 @@ class KobanSettings {
   static const _lastUpdateCheckKey = 'last_update_check';
   static const _budgetAlertsKey = 'budget_alerts_sent';
   static const _eveningHourKey = 'evening_hour';
+  static const _voiceLanguageKey = 'voice_language';
   static const _groupTotalsFromKey = 'group_totals_from';
 
   // Flutter only: 0.1.1 kept these two values in a SavedStateHandle.
@@ -70,6 +85,7 @@ class KobanSettings {
   final _hasDeviceToken = ValueNotifier<bool>(false);
   final _alerts = ValueNotifier<Set<KobanAlert>>(const {});
   final _eveningHour = ValueNotifier<int>(21);
+  final _voiceLanguage = ValueNotifier(VoiceLanguage.phone);
   String? _onboardingStep;
   var _onboardingOpenedSettings = false;
   var _onboardingAutostartChecked = false;
@@ -107,6 +123,8 @@ class KobanSettings {
   /// The hour of the evening message, on the phone clock. 21 until the owner picks another.
   ValueListenable<int> get eveningHour => _eveningHour;
 
+  ValueListenable<VoiceLanguage> get voiceLanguage => _voiceLanguage;
+
   /// The hour to wake at in the evening, or null when every evening message is off.
   int? get eveningAlarmHour =>
       _alerts.value.any((a) => a.isEvening) ? _eveningHour.value : null;
@@ -143,6 +161,11 @@ class KobanSettings {
   Future<void> setEveningHour(int hour) async {
     await _prefs.setInt(_eveningHourKey, hour);
     _eveningHour.value = hour;
+  }
+
+  Future<void> setVoiceLanguage(VoiceLanguage v) async {
+    await _prefs.setString(_voiceLanguageKey, v.name);
+    _voiceLanguage.value = v;
   }
 
   /// Stores the onboarding step and the access settings flag.
@@ -202,6 +225,7 @@ class KobanSettings {
     _onlineFeaturesKey,
     _budgetAlertsKey,
     _eveningHourKey,
+    _voiceLanguageKey,
     for (final a in KobanAlert.values) a.key,
   };
 
@@ -218,6 +242,8 @@ class KobanSettings {
           await _prefs.setBool(key, v);
         case final int v:
           await _prefs.setInt(key, v);
+        case final String v:
+          await _prefs.setString(key, v);
         case final List<Object?> v:
           await _prefs.setStringList(key, v.cast<String>());
         default:
@@ -250,6 +276,11 @@ class KobanSettings {
         if (await _prefs.getBool(a.key) ?? a.on) a,
     };
     _eveningHour.value = await _prefs.getInt(_eveningHourKey) ?? 21;
+    final voice = await _prefs.getString(_voiceLanguageKey);
+    _voiceLanguage.value = VoiceLanguage.values.firstWhere(
+      (v) => v.name == voice,
+      orElse: () => VoiceLanguage.phone,
+    );
     await _secrets.load();
     _readDeviceToken();
   }

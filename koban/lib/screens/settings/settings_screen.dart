@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../app/app_services.dart';
 import '../../app/routes.dart';
+import '../../data/settings_store.dart' show VoiceLanguage;
 import '../../theme/koban_theme.dart';
 import '../../ui/kit.dart';
 import '../../ui/header.dart';
@@ -170,6 +171,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           onChanged: vm.setDarkMode,
                         ),
                         KobanRow(
+                          title: 'Voice language',
+                          subtitle: online
+                              ? vm.voiceLanguage.label
+                              : 'Turn on Online features to say a payment.',
+                          leading: const RowIcon(Icons.mic),
+                          showChevron: online,
+                          onTap: online
+                              ? () => _pickVoiceLanguage(context, vm)
+                              : null,
+                        ),
+                        KobanRow(
                           title: 'Check for updates',
                           subtitle: !online
                               ? 'Turn on Online features to check for updates.'
@@ -207,4 +219,26 @@ class _SettingsScreenState extends State<SettingsScreen> {
       },
     );
   }
+}
+
+Future<void> _pickVoiceLanguage(
+  BuildContext context,
+  SettingsViewModel vm,
+) async {
+  final picked = await showDialog<VoiceLanguage>(
+    context: context,
+    builder: (context) => SimpleDialog(
+      backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
+      title: const Text('Voice language'),
+      children: [
+        for (final v in VoiceLanguage.values)
+          KobanRow(
+            title: v.label,
+            subtitle: v == vm.voiceLanguage ? 'In use' : null,
+            onTap: () => Navigator.pop(context, v),
+          ),
+      ],
+    ),
+  );
+  if (picked != null) await vm.setVoiceLanguage(picked);
 }

@@ -42,13 +42,14 @@ class KobanDatabase extends _$KobanDatabase {
   KobanDatabase(super.executor);
 
   @override
-  int get schemaVersion => 7;
+  int get schemaVersion => 8;
 
   /// Version 2 adds `budget_limits`. Version 3 adds `subscriptions`.
   /// Version 4 adds `trips` and `expenses.tripId`. Version 5 gives a trip a rate for each currency,
   /// where version 4 had only one for rupiah.
   /// Version 6 adds `trip_copies` and `trip_outbox`.
   /// Version 7 changes no table: it takes "at" and the time out of saved shop names.
+  /// Version 8 adds `pending_payments.notes`.
   /// Every other table and row stays.
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -74,6 +75,7 @@ class KobanDatabase extends _$KobanDatabase {
         await m.createTable(tripOutbox);
       }
       if (from < 7) await _cleanShops();
+      if (from < 8) await m.addColumn(pendingPayments, pendingPayments.notes);
       await customStatement('PRAGMA user_version = $to');
     }),
   );

@@ -76,11 +76,12 @@ void main() {
     expect(userTables(fixture).length, 11);
   });
 
-  test('every table has the same columns as Room version 11, and expenses has tripId', () {
+  test('every table has the Room 11 columns, and the two added ones', () {
     for (final t in legacyTableOrder) {
       expect(tableInfo(fresh, t), [
         ...tableInfo(fixture, t),
         if (t == 'expenses') [17, 'tripId', 'TEXT', 0, null, 0],
+        if (t == 'pending_payments') [16, 'notes', 'TEXT', 0, null, 0],
       ], reason: t);
     }
   });
